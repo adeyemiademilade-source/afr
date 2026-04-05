@@ -145,7 +145,7 @@ const Header2 = () => {
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center h-16">
           
-          {/* Logo and Desktop Navigation */}
+          {/* Logo and Desktop Navigation */} 
           <div className="flex w-full items-center justify-between gap-10 mr-18">
             {/* Logo */}
             <a href="#" className="flex items-center gap-2 shrink-0">
