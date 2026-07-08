@@ -1,5 +1,5 @@
-import Light from '../../../../public/build/assets/img/afritex-1.png';
-import Dark from '../../../../public/build/assets/img/afritex-2.png';
+import Light from '../../../assets/img/logo.png';
+import Dark from '../../../assets/img/logo.png';
 
 const Logo = () => {
 

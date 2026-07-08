@@ -10,8 +10,9 @@ export default function AuthLayout({
     children: React.ReactNode;
 }) {
     return (
-        <AuthLayoutTemplate title={title} description={description}>
-            {children}
-        </AuthLayoutTemplate>
+        // <AuthLayoutTemplate title={title} description={description}>
+            
+        // </AuthLayoutTemplate>
+        children
     );
 }

@@ -6,12 +6,13 @@ import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const pageName: string[] = ['welcome', 'about', 'contacts', 'business-registration', 'packages', 'team', 'privacy-policy', 'terms-of-service', 'services', 'faqs', 'blog', 'document-templates','resources','admin-mock'];
 
 createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
-            case name === 'welcome':
+            case pageName.includes(name):
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;

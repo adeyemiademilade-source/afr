@@ -1,0 +1,287 @@
+import React, { useState, useEffect } from "react";
+import {
+  MapPin,
+  Mail,
+  ArrowRight,
+  BadgeCheck,
+  ShieldCheck,
+  Building2,
+  Bell,
+  ChevronRight,
+  Star,
+} from "lucide-react";
+
+/**
+ * Formation — Virtual Address CTA Section
+ * Complements FormationHero.jsx — designed to sit directly below it.
+ * Same design tokens: #0B6E4F green · #D4A954 gold · #0A1F1C near-black · #F7F5F0 cream
+ * Layout: dark bg · photo left · copy right · reversed from hero for page rhythm
+ */
+
+const LOCATIONS = [
+  {
+    id: "lagos",
+    city: "Lagos",
+    address: "14 Bourdillon Road, Ikoyi",
+    state: "Lagos State",
+    flag: "🏙️",
+  },
+  {
+    id: "abuja",
+    city: "Abuja",
+    address: "Plot 1234, Aguiyi Ironsi Street, Maitama",
+    state: "FCT, Abuja",
+    flag: "🏛️",
+  },
+  {
+    id: "ph",
+    city: "Port Harcourt",
+    address: "3 Stadium Road, GRA Phase 2",
+    state: "Rivers State",
+    flag: "⚓",
+  },
+];
+
+const MAIL_ITEMS = [
+  { sender: "Federal Inland Revenue Service", label: "Tax notice", icon: "🏛️" },
+  { sender: "First Bank of Nigeria", label: "Bank correspondence", icon: "🏦" },
+  { sender: "Corporate Affairs Commission", label: "CAC renewal notice", icon: "📋" },
+  { sender: "Zenith Bank Plc", label: "Account statement", icon: "💳" },
+  { sender: "Nigeria Customs Service", label: "Import clearance", icon: "📦" },
+];
+
+const ADDRESS_PERKS = [
+  "Your home address stays completely private",
+  "Mail scanned and emailed same business day",
+  "Use our address on your CAC certificate",
+  "Dedicated WhatsApp notifications per item",
+];
+
+const STATS = [
+  { value: "3", label: "Prime locations\nacross Nigeria" },
+  { value: "24h", label: "Mail scan\nturnaround" },
+  { value: "5,000+", label: "Businesses using\nour address" },
+];
+
+export default function VirtualAddressCTA() {
+  const [selectedLocation, setSelectedLocation] = useState(LOCATIONS[0]);
+  const [activeMailIdx, setActiveMailIdx] = useState(0);
+  const [mailVisible, setMailVisible] = useState(true);
+
+  // Cycle through incoming mail items
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setMailVisible(false);
+      setTimeout(() => {
+        setActiveMailIdx((i) => (i + 1) % MAIL_ITEMS.length);
+        setMailVisible(true);
+      }, 400);
+    }, 2800);
+    return () => clearInterval(interval);
+  }, []);
+
+  const activeMail = MAIL_ITEMS[activeMailIdx];
+
+  return (
+    <section className="relative overflow-hidden bg-[#373461] font-sans antialiased" 
+      style={{ 
+        backgroundImage:
+            "url('https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=900&q=80')",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+       }}>
+        <div className="absolute inset-0 bg-[#373461]/80" />
+
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full opacity-10"
+          style={{
+            background:
+              "radial-gradient(circle, transparent 0%, transparent 55%, #D4A954 56%, #D4A954 58%, transparent 59%)",
+          }}
+        />
+      {/* Decorative ring — mirrors hero's watermark motif, opposite corner */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-28 -left-28 h-[480px] w-[480px] rounded-full opacity-[0.07]"
+        style={{
+          background:
+            "radial-gradient(circle, transparent 0%, transparent 55%, #D4A954 56%, #D4A954 58%, transparent 59%)",
+        }}
+      />
+      {/* Faint grid texture */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-[0.03]"
+        style={{
+          backgroundImage:
+            "linear-gradient(#D4A954 1px, transparent 1px), linear-gradient(90deg, #D4A954 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+        }}
+      />
+      <div className="items-center justify-center text-center order-2 lg:order-1 relative z-10 mx-auto max-w-4xl px-6 py-10 lg:px-10 lg:py-14">
+            <span className="inline-flex justify-center items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-blue-500">
+                <MapPin size={13} />
+                Virtual address service
+            </span>
+
+            <h2 className="mt-5 font-serif text-[2.3rem] leading-[1.1] tracking-tight text-center text-white sm:text-5xl lg:text-[3rem]">
+                A prestigious Nigerian address — without the office cost
+            </h2>
+      </div>
+      <div className="relative z-10 mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-6 lg:grid-cols-2 lg:gap-14 lg:px-10 pb-20 ">
+
+        
+        {/* ===== LEFT: Photo panel ===== */}
+        <div className="order-2 lg:order-1">
+          <div className="relative mx-auto max-w-md lg:max-w-none">
+
+            {/* Main image */}
+            <div className="overflow-hidden rounded-4xl shadow-2xl shadow-black/40">
+              {/* <img
+                src="https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=900&q=80"
+                alt="Modern professional office space in Lagos Nigeria"
+                className="h-[420px] w-full object-cover sm:h-[500px] lg:h-[560px]"
+              /> */}
+              {/* Dark overlay for legibility of overlapping cards */}
+              
+            </div>
+
+            {/* Floating badge — top left: "Professional address" */}
+            {/* <div className="absolute -left-3 -top-5 flex items-center gap-2.5 rounded-2xl bg-[#D4A954] px-4 py-3 shadow-xl shadow-black/30 sm:-left-6">
+              <Building2 size={18} className="text-[#0A1F1C]" />
+              <div className="leading-tight">
+                <p className="text-sm font-semibold text-[#0A1F1C]">Professional Address</p>
+                <p className="text-xs font-medium text-[#0A1F1C]/70">CAC-ready, fully legal</p>
+              </div>
+            </div> */}
+
+            {/* Animated mail notification — bottom overlapping card */}
+            <div className="-bottom-6 w-[88%] rounded-2xl bg-white p-4 shadow-xl shadow-black/30 ">
+              <div className="mb-2.5 flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-blue-500" />
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[#0A1F1C]/50">
+                    New mail received
+                  </span>
+                </div>
+                <Bell size={13} className="text-[#D4A954]" />
+              </div>
+              <div
+                className="transition-all duration-300"
+                style={{ opacity: mailVisible ? 1 : 0, transform: mailVisible ? "translateY(0)" : "translateY(6px)" }}
+              >
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F7F5F0] text-base">
+                    {activeMail.icon}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#0A1F1C]">
+                      {activeMail.sender}
+                    </p>
+                    <p className="text-xs text-[#0A1F1C]/55">{activeMail.label}</p>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-3 flex items-center justify-between border-t border-[#0A1F1C]/8 pt-2.5">
+                <span className="text-xs text-[#0A1F1C]/45">Scanned · Forwarded to your email</span>
+                <span className="text-xs font-medium text-blue-500">Just now</span>
+              </div>
+            </div>
+            {/* CTA row */}
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+                <a href="/contacts" className="group flex items-center gap-2 rounded-full bg-blue-500 px-6 py-3.5 text-[15px] font-semibold text-white shadow-lg shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20">
+                Get my {selectedLocation.city} address
+                <ArrowRight
+                    size={16}
+                    className="transition-transform group-hover:translate-x-0.5"
+                />
+                </a>
+                <a href="/packages" className="flex items-center gap-1.5 text-[15px] font-medium text-white/60 transition-colors hover:text-white">
+                See all packages
+                <ChevronRight size={15} />
+                </a>
+            </div>
+          </div>
+
+        </div>
+
+        {/* ===== RIGHT: Copy + location picker + CTA ===== */}
+        <div className="order-1 max-w-xl lg:order-2">
+
+          {/* Eyebrow badge */}
+          
+
+          <p className="mt-5 text-[17px] leading-relaxed text-white/65">
+            Keep your home address off public CAC records. Get a prime business
+            address in Lagos, Abuja, or Port Harcourt, with every letter scanned
+            and in your inbox the same day.
+          </p>
+
+          {/* Location selector */}
+          {/* <div className="mt-8">
+            <p className="mb-3 text-sm font-semibold text-white/60">
+              Choose your preferred city
+            </p>
+            <div className="flex flex-wrap gap-2.5">
+              {LOCATIONS.map((loc) => (
+                <button
+                  key={loc.id}
+                  onClick={() => setSelectedLocation(loc)}
+                  className={`flex items-center gap-2 rounded-full border px-4 py-2 text-[14px] font-medium transition-all ${
+                    selectedLocation.id === loc.id
+                      ? "border-[#D4A954] bg-[#D4A954] text-[#0A1F1C]"
+                      : "border-white/15 bg-white/5 text-white/70 hover:border-white/30 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <span>{loc.flag}</span>
+                  {loc.city}
+                </button>
+              ))}
+            </div>
+
+            
+            <div className="mt-4 flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-500/20">
+                <MapPin size={16} className="text-blue-500" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-white">
+                  {selectedLocation.address}
+                </p>
+                <p className="mt-0.5 text-xs text-white/50">{selectedLocation.state}</p>
+                <p className="mt-1.5 text-xs font-medium text-[#D4A954]">
+                  Available from ₦12,000/year · CAC-compliant
+                </p>
+              </div>
+            </div>
+          </div> */}
+
+          {/* Trust bullet points */}
+          <ul className="mt-7 space-y-3">
+            {ADDRESS_PERKS.map((perk) => (
+              <li key={perk} className="flex items-start gap-2.5 text-[15px] text-white/70">
+                <BadgeCheck size={18} className="mt-0.5 shrink-0 text-blue-500" />
+                {perk}
+              </li>
+            ))}
+          </ul>
+
+          
+
+          {/* Stats strip */}
+          {/* <div className="mt-10 flex flex-wrap gap-6 border-t border-white/10 pt-8">
+            {STATS.map((stat) => (
+              <div key={stat.label}>
+                <p className="font-serif text-2xl font-semibold text-[#D4A954]">{stat.value}</p>
+                <p className="mt-0.5 whitespace-pre-line text-xs leading-relaxed text-white/45">
+                  {stat.label}
+                </p>
+              </div>
+            ))}
+          </div> */}
+        </div>
+      </div>
+    </section>
+  );
+}

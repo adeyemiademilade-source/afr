@@ -1,0 +1,203 @@
+import React, { useState } from "react";
+import {
+  FileText,
+  Building2,
+  Palette,
+  Monitor,
+  Globe,
+  ShieldCheck,
+  ArrowRight,
+  Gavel,
+} from "lucide-react";
+
+/**
+ * Formation — Services Section (Homepage)
+ * Cream bg (#F7F5F0) — light section between dark neighbours.
+ * Simple: eyebrow · headline · 6 service cards in a responsive grid
+ */
+
+const SERVICES = [
+  {
+    id: "name-reg",
+    icon: FileText,
+    color: "#0B6E4F",
+    title: "Business Name Registration",
+    body: "Reserve and register your business name with the CAC within 24–48 hours. Includes certificate delivery and a free name availability search.",
+    cta: "Register a name",
+    badge: null,
+  },
+  {
+    id: "ltd-company",
+    icon: Building2,
+    color: "#1A3A5C",
+    title: "Private Limited Company",
+    body: "Incorporate a fully compliant RC-numbered company with Memorandum & Articles of Association, share allotment, and director filings.",
+    cta: "Incorporate now",
+    badge: "Most popular",
+  },
+  {
+    id: "compliance",
+    icon: Gavel,
+    color: "#7B2D8B",
+    title: "Compliance",
+    body: "Keep your company in good standing with the CAC and CBN. We handle annual filings, tax registration, and other compliance requirements.",
+    cta: "Stay compliant",
+    badge: null,
+  },
+  {
+    id: "secretarial",
+    icon: Monitor,
+    color: "#B3401F",
+    title: "Secretarial Services",
+    body: "Professional secretarial services to keep your company in good standing, including registered office, statutory records, and annual filings.",
+    cta: "Get secretarial services",
+    badge: null,
+  },
+  {
+    id: "branding",
+    icon: Palette,
+    color: "#0B6E4F",
+    title: "Business Branding",
+    body: "Professional branding services to help your business stand out, including logo design, website development, and marketing materials.",
+    cta: "Get branding services",
+    badge: null,
+  },
+  {
+    id: "global-setup",
+    icon: Globe,
+    color: "#1A3A5C",
+    title: "Global Setup",
+    body: "We help you set up your business in other countries, including company registration, bank account opening, and compliance with local regulations.",
+    cta: "Set up globally",
+    badge: null,
+  },
+];
+
+export default function ServicesSection() {
+  const [hovered, setHovered] = useState(null);
+
+  return (
+    <section className="bg-gray-100 font-sans antialiased">
+      <div className="h-px bg-linear-to-r from-transparent via-[#0A1F1C]/10 to-transparent" />
+
+      <div className="mx-auto max-w-7xl px-6 py-20 lg:px-10 lg:py-24">
+
+        {/* ── Header ── */}
+        <div className="flex gap-16 w-full mx-auto mb-2">
+            <div className="relative bg-[#373461] flex w-full overflow-hidden rounded-3xl shadow-sm shadow-[#373461]/25">
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full opacity-10"
+                    style={{
+                        background:
+                        "radial-gradient(circle, transparent 0%, transparent 55%, #D4A954 56%, #D4A954 58%, transparent 59%)",
+                    }}
+                />
+                <h1 className="text-2xl whitespace-nowrap relative block  py-10 px-7 font-semibold tracking-tight text-center md:text-start text-white">
+                    What we do
+                </h1>
+                <div className="w-full py-10 px-7 ">            
+            
+                    <h2 className="font-serif text-[2.4rem] mb-4 max-w-3xl text-center md:text-start leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-[3rem]">
+                    Everything your business needs —{" "}
+                    <span className="italic">in one place.</span>
+                    </h2>
+                    
+                </div>
+            </div>
+
+          
+          
+        </div>
+        
+
+        {/* ── Service cards grid ── */}
+        <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {SERVICES.map((service) => {
+            const Icon = service.icon;
+            const isHovered = hovered === service.id;
+
+            return (
+              <div
+                key={service.id}
+                onMouseEnter={() => setHovered(service.id)}
+                onMouseLeave={() => setHovered(null)}
+                className="group relative flex flex-col rounded-2xl border bg-white p-6 transition-all duration-200 cursor-pointer"
+                style={{
+                  borderColor: isHovered ? service.color + "30" : "rgba(10,31,28,0.08)",
+                  boxShadow: isHovered
+                    ? `0 8px 32px ${service.color}12`
+                    : "0 2px 12px rgba(10,31,28,0.05)",
+                  transform: isHovered ? "translateY(-2px)" : "translateY(0)",
+                }}
+              >
+                {/* Badge */}
+                {service.badge && (
+                  <span
+                    className="absolute right-4 top-4 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                    style={{ background: service.color + "15", color: service.color }}
+                  >
+                    {service.badge}
+                  </span>
+                )}
+
+                {/* Icon */}
+                <span
+                  className="flex h-11 w-11 items-center justify-center rounded-xl transition-colors duration-200"
+                  style={{
+                    background: isHovered ? service.color + "18" : service.color + "0f",
+                  }}
+                >
+                  <Icon size={20} style={{ color: service.color }} />
+                </span>
+
+                {/* Copy */}
+                <h3 className="mt-4 font-serif text-lg font-semibold text-[#0A1F1C]">
+                  {service.title}
+                </h3>
+                <p className="mt-2 flex-1 text-[14px] leading-relaxed text-[#0A1F1C]/60">
+                  {service.body}
+                </p>
+
+                {/* CTA link */}
+                <div className="mt-5 flex items-center gap-1.5 pt-4 border-t border-[#0A1F1C]/6">
+                  <span
+                    className="text-[13px] font-semibold transition-colors duration-200"
+                    style={{ color: isHovered ? service.color : "#0A1F1C80" }}
+                  >
+                    {service.cta}
+                  </span>
+                  <ArrowRight
+                    size={13}
+                    className="transition-all duration-200"
+                    style={{
+                      color: isHovered ? service.color : "#0A1F1C40",
+                      transform: isHovered ? "translateX(2px)" : "translateX(0)",
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* ── Bottom strip ── */}
+        <div className="mt-10 flex flex-col items-center gap-4 rounded-2xl border border-[#0A1F1C]/8 bg-white px-8 py-6 text-center sm:flex-row sm:justify-between sm:text-left">
+          <p className="text-[14px] text-[#0A1F1C]/55">
+            Want to learn more about our services?{" "}
+            <span className="font-semibold text-[#0A1F1C]/80">
+              
+            </span>
+          </p>
+          <a href="/services" className="group flex items-center gap-2 rounded-full bg-blue-500 px-6 py-3.5 text-[15px] font-semibold text-white shadow-lg shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20">
+            Sell all services
+            <ArrowRight size={14} />
+          </a>
+        </div>
+
+      </div>
+
+      <div className="h-px bg-linear-to-r from-transparent via-[#0A1F1C]/10 to-transparent" />
+    </section>
+  );
+}
