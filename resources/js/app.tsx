@@ -4,13 +4,17 @@ import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import AdminLayout from './layouts/admin/layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
-const pageName: string[] = ['welcome', 'about', 'contacts', 'business-registration', 'packages', 'team', 'privacy-policy', 'terms-of-service', 'services', 'faqs', 'blog', 'document-templates','resources','admin-mock'];
-
+const pageName: string[] = ['welcome', 'about', 'admin-layout', 'contacts', 'business-registration', 'packages', 'team', 'privacy-policy', 'terms-of-service', 'services', 'faqs', 'blog', 'document-templates','resources','admin-mock'];
+//console.log('pageName', pageName);
 createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
-    layout: (name) => {
+    title: (title) => (title ? `${title} - ${appName}` : appName),    
+    layout: (name) => {  
+              
+        const str = name.split('/')[1].charAt(0).toUpperCase() + name.split('/')[1].slice(1);
+        
         switch (true) {
             case pageName.includes(name):
                 return null;
@@ -18,6 +22,9 @@ createInertiaApp({
                 return AuthLayout;
             case name.startsWith('settings/'):
                 return [AppLayout, SettingsLayout];
+            case name.startsWith('admin/'):   
+                if(!str) return [AppLayout, AdminLayout];           
+                return [AppLayout, (props: any) => <AdminLayout page={str} {...props} />];
             default:
                 return AppLayout;
         }

@@ -5,9 +5,13 @@ import type { User } from '@/types';
 export function UserInfo({
     user,
     showEmail = false,
+    showName = true,
+    showRole = false,
 }: {
     user: User;
     showEmail?: boolean;
+    showName?: boolean;
+    showRole?: boolean;
 }) {
     const getInitials = useInitials();
 
@@ -19,14 +23,26 @@ export function UserInfo({
                     {getInitials(user.name)}
                 </AvatarFallback>
             </Avatar>
-            <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">{user.name}</span>
-                {showEmail && (
-                    <span className="truncate text-xs text-muted-foreground">
-                        {user.email}
-                    </span>
-                )}
-            </div>
+            {showName || showEmail || showRole ? (
+                <div className="grid flex-1 text-neutral-400 text-left text-sm leading-tight">
+                    {showName && (
+                        <span className="truncate font-semibold text-sidebar-background">
+                            {user.name}
+                        </span>
+                    )}
+                    {showEmail && (
+                        <span className="truncate text-xs text-muted-foreground">
+                            {user.email}
+                        </span>
+                    )}
+                    {showRole && (
+                        <span className="truncate text-xs text-muted-foreground">
+                            ({user.role} user)
+                        </span>
+                    )}
+                </div>
+                ) : null
+            }
         </>
     );
 }

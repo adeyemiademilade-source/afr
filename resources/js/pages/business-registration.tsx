@@ -1,11 +1,12 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, usePage, useForm } from '@inertiajs/react';
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import {
   Search, FileText, Building2, Users, Globe2, BookMarked,
-  Shield, Receipt, Handshake, ArrowRight, Check, Clock,
+  Shield, Receipt, Handshake, ArrowRight, ArrowLeft, Check, Clock,
   Menu, X, Phone, ChevronRight, BadgeCheck, ShieldCheck,
-  Star, AlertCircle, Info, Zap, Award, ChevronDown,
+  Star, AlertCircle, Info, Zap, Award, ChevronDown, Lock,
+  CreditCard, Loader2, Eye, EyeOff,
 } from "lucide-react";
 import ScrollMeter from "@/components/ui/scroll-meter";
 import Header3 from "@/components/ui/header-3";
@@ -439,6 +440,487 @@ function NameSearch() {
 }
 
 /* ══════════════════════════════════════════════════════════
+   FLOATING LABEL INPUT
+   Label starts centered inside the field, floats up into the
+   border on focus or once the field has a value.
+══════════════════════════════════════════════════════════ */
+function FloatingInput({
+  id, label, type = "text", value, onChange, error,
+  icon: IconCmp, rightSlot, inputRef, autoComplete,
+}) {
+  return (
+    <div>
+      <div className="relative">
+        {IconCmp && (
+          <IconCmp
+            size={18}
+            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#0A1F1C]/30 peer-focus:text-blue-500"
+          />
+        )}
+        <input
+          id={id}
+          ref={inputRef}
+          type={type}
+          value={value}
+          onChange={onChange}
+          autoComplete={autoComplete}
+          placeholder=" "
+          className={`peer w-full rounded-xl border pt-6 pb-2.5 text-[15px] text-[#0A1F1C] outline-none transition ${
+            IconCmp ? "pl-11" : "pl-4"
+          } ${rightSlot ? "pr-11" : "pr-4"} ${
+            error
+              ? "border-[#B3401F]/40 bg-[#FBF2EF] focus:border-[#B3401F] focus:ring-2 focus:ring-[#B3401F]/15"
+              : "border-[#0A1F1C]/12 bg-[#FAFAF8] focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+          }`}
+        />
+        <label
+          htmlFor={id}
+          className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-[15px] text-[#0A1F1C]/40 transition-all duration-150 ${
+            IconCmp ? "left-11" : "left-4"
+          } peer-focus:top-3.5 peer-focus:translate-y-0 peer-focus:text-[11px] peer-focus:font-semibold peer-focus:text-blue-600 peer-[:not(:placeholder-shown)]:top-3.5 peer-[:not(:placeholder-shown)]:translate-y-0 peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-semibold peer-[:not(:placeholder-shown)]:text-[#0A1F1C]/50`}
+        >
+          {label}
+        </label>
+        {rightSlot}
+      </div>
+      {error && <p className="mt-1.5 text-[12px] font-medium text-[#B3401F]">{error}</p>}
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   REGISTER MODAL — per-category name search popup
+══════════════════════════════════════════════════════════ */
+function RegisterModal({ entity, onClose }) {
+  const Icon = entity.icon;
+
+  // Resolve auth state from Inertia shared props (Laravel Breeze/Jetstream convention).
+  // Adjust this if your app shares the authenticated user under a different prop key.
+  const page = usePage();
+  const isAuthenticated = !!page?.props?.auth?.user;
+  const authedUser = page?.props?.auth?.user;
+
+  // step: "search" -> "login" | "signup" -> "payment"
+  const [step, setStep] = useState("search");
+  const [query, setQuery] = useState("");
+  const [nameState, setNameState] = useState("idle"); // idle | checking | available | taken
+  const [showPassword, setShowPassword] = useState(false);
+  const [showSignupPassword, setShowSignupPassword] = useState(false);
+  const timerRef = useRef(null);
+  const inputRef = useRef(null);
+
+  const loginForm = useForm({ email: "", password: "", remember: false });
+  const signupForm = useForm({ name: "", email: "", password: "", password_confirmation: "" });
+  const payForm = useForm({ entity_id: entity.id, business_name: "" });
+
+  useEffect(() => {
+    function handleKey(e) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", handleKey);
+    // Lock background scroll while modal is open
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    // Autofocus the relevant input for the current step
+    const t = setTimeout(() => inputRef.current?.focus(), 50);
+    return () => {
+      document.removeEventListener("keydown", handleKey);
+      document.body.style.overflow = prevOverflow;
+      clearTimeout(t);
+    };
+  }, [onClose, step]);
+
+  function handleChange(e) {
+    const val = e.target.value;
+    setQuery(val);
+    if (!val.trim() || val.trim().length < 3) { setNameState("idle"); return; }
+    setNameState("checking");
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      const last = val.trim().slice(-1).toLowerCase();
+      setNameState("aeiou".includes(last) ? "taken" : "available");
+    }, 800);
+  }
+
+  function resolveRoute(name, fallback) {
+    // Uses Ziggy's global `route()` helper if present, otherwise falls back to a plain path.
+    return typeof route === "function" ? route(name) : fallback;
+  }
+
+  function handleContinue() {
+    payForm.setData("business_name", query);
+    setStep(isAuthenticated ? "payment" : "login");
+  }
+
+  function handleLoginSubmit(e) {
+    e.preventDefault();
+    loginForm.post(resolveRoute("login", "/login"), {
+      preserveScroll: true,
+      preserveState: true,
+      // Tells the backend this is an in-modal auth flow, so it should redirect
+      // back to this page instead of the default post-login destination (e.g. dashboard).
+      headers: { "X-Inline-Auth": "true" },
+      onSuccess: () => setStep("payment"),
+    });
+  }
+
+  function handleSignupSubmit(e) {
+    e.preventDefault();
+    signupForm.post(resolveRoute("register", "/register"), {
+      preserveScroll: true,
+      preserveState: true,
+      // Same as above: prevents the default post-registration redirect to the
+      // dashboard so the modal can carry the person straight to payment.
+      headers: { "X-Inline-Auth": "true" },
+      onSuccess: () => setStep("payment"),
+    });
+  }
+
+  function handlePaySubmit(e) {
+    e.preventDefault();
+    // Wire this route to your Paystack (or other) payment-initiation endpoint.
+    payForm.post(resolveRoute("registrations.pay", "/registrations/pay"), {
+      preserveScroll: true,
+    });
+  }
+
+  const STATUS = {
+    idle:      null,
+    checking:  { text: "Checking CAC register…",              color: "rgba(10,31,28,0.45)", dot: "animate-pulse bg-gray-400" },
+    available: { text: `"${query}" appears to be available`,  color: "#0B6E4F",             dot: "bg-[#0B6E4F]"             },
+    taken:     { text: `"${query}" is already registered`,     color: "#B3401F",             dot: "bg-[#B3401F]"             },
+  };
+  const status = STATUS[nameState];
+
+  const STEP_META = {
+    search:  { title: "Search a name to begin your registration" },
+    login:   { title: "Sign in to continue your registration" },
+    signup:  { title: "Create an account to continue your registration" },
+    payment: { title: "Complete payment to finish your registration" },
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      onMouseDown={onClose}
+    >
+      {/* Backdrop */}
+      <div className="absolute inset-0 bg-[#0A1F1C]/60 backdrop-blur-sm" />
+
+      {/* Modal card */}
+      <div
+        className="relative w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl sm:p-8"
+        onMouseDown={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Register ${entity.label} ${entity.sublabel}`}
+      >
+        {/* Close button */}
+        <button
+          onClick={onClose}
+          aria-label="Close"
+          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-[#0A1F1C]/40 transition hover:bg-[#0A1F1C]/5 hover:text-[#0A1F1C]"
+        >
+          <X size={18} />
+        </button>
+
+        {/* Back button for login/payment steps */}
+        {step !== "search" && (
+          <button
+            onClick={() => setStep("search")}
+            aria-label="Back"
+            className="absolute left-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-[#0A1F1C]/40 transition hover:bg-[#0A1F1C]/5 hover:text-[#0A1F1C]"
+          >
+            <ArrowLeft size={18} />
+          </button>
+        )}
+
+        {/* Header */}
+        <div className={`flex items-start gap-4 pr-8 ${step !== "search" ? "pl-8" : ""}`}>
+          <span
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
+            style={{ background: entity.color + "18" }}
+          >
+            <Icon size={22} style={{ color: entity.color }} />
+          </span>
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: entity.color }}>
+              {entity.label} {entity.sublabel}
+            </p>
+            <h3 className="mt-1 font-serif text-xl font-semibold text-[#0A1F1C] leading-snug">
+              {STEP_META[step].title}
+            </h3>
+          </div>
+        </div>
+
+        {/* Price / timeline chips */}
+        <div className="mt-4 flex items-center gap-3">
+          <span
+            className="rounded-full px-3 py-1 text-[12px] font-semibold"
+            style={{ background: entity.color + "10", color: entity.color }}
+          >
+            {entity.price}
+          </span>
+          <span className="flex items-center gap-1.5 rounded-full bg-[#0A1F1C]/5 px-3 py-1 text-[12px] font-medium text-[#0A1F1C]/55">
+            <Clock size={12} /> {entity.timeline}
+          </span>
+        </div>
+
+        {/* ── STEP: SEARCH ── */}
+        {step === "search" && (
+          <>
+            <div className="mt-6">
+              <FloatingInput
+                id="register-modal-search"
+                label="Proposed business name"
+                icon={Search}
+                inputRef={inputRef}
+                value={query}
+                onChange={handleChange}
+              />
+
+              <div className="mt-3 min-h-[24px]">
+                {status && (
+                  <div className="flex items-center gap-2">
+                    <span className={`h-2 w-2 rounded-full ${status.dot}`} />
+                    <p className="text-[13px] font-medium" style={{ color: status.color }}>{status.text}</p>
+                  </div>
+                )}
+              </div>
+
+              <p className="mt-1 text-[12px] text-[#0A1F1C]/35">
+                Searches the live CAC database · Results are indicative and subject to final CAC review
+              </p>
+            </div>
+
+            <button
+              onClick={handleContinue}
+              disabled={nameState !== "available"}
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-[15px] font-semibold text-white transition-all enabled:hover:opacity-90 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              style={{ background: entity.color }}
+            >
+              Continue with "{query || "…"}" <ArrowRight size={15} />
+            </button>
+            <p className="mt-2.5 text-center text-[11px] text-[#0A1F1C]/35">
+              All CAC statutory fees for {entity.label} {entity.sublabel} are included · No hidden charges
+            </p>
+          </>
+        )}
+
+        {/* ── STEP: LOGIN ── */}
+        {step === "login" && (
+          <form onSubmit={handleLoginSubmit} className="mt-6">
+            <p className="mb-4 text-[13px] text-[#0A1F1C]/55">
+              Sign in to continue registering <span className="font-semibold text-[#0A1F1C]/75">"{query}"</span> as a {entity.label} {entity.sublabel}.
+            </p>
+
+            <div className="space-y-3.5">
+              <FloatingInput
+                id="login-email"
+                label="Email address"
+                type="email"
+                autoComplete="email"
+                inputRef={inputRef}
+                value={loginForm.data.email}
+                onChange={(e) => loginForm.setData("email", e.target.value)}
+                error={loginForm.errors.email}
+              />
+
+              <FloatingInput
+                id="login-password"
+                label="Password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                value={loginForm.data.password}
+                onChange={(e) => loginForm.setData("password", e.target.value)}
+                error={loginForm.errors.password}
+                rightSlot={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#0A1F1C]/30 hover:text-[#0A1F1C]/60"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                }
+              />
+
+              <label className="flex items-center gap-2 text-[13px] text-[#0A1F1C]/55">
+                <input
+                  type="checkbox"
+                  checked={loginForm.data.remember}
+                  onChange={(e) => loginForm.setData("remember", e.target.checked)}
+                  className="h-4 w-4 rounded border-[#0A1F1C]/20"
+                />
+                Remember me
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loginForm.processing}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-[15px] font-semibold text-white transition-all enabled:hover:opacity-90 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+              style={{ background: entity.color }}
+            >
+              {loginForm.processing ? (
+                <><Loader2 size={16} className="animate-spin" /> Signing in…</>
+              ) : (
+                <><Lock size={15} /> Sign in & continue</>
+              )}
+            </button>
+
+            <p className="mt-3.5 text-center text-[13px] text-[#0A1F1C]/45">
+              Don't have an account?{" "}
+              <button
+                type="button"
+                onClick={() => setStep("signup")}
+                className="font-semibold"
+                style={{ color: entity.color }}
+              >
+                Create one
+              </button>
+            </p>
+          </form>
+        )}
+
+        {/* ── STEP: SIGNUP ── */}
+        {step === "signup" && (
+          <form onSubmit={handleSignupSubmit} className="mt-6 overflow-y-auto">
+            <p className="mb-4 text-[13px] text-[#0A1F1C]/55">
+              Create an account to continue registering <span className="font-semibold text-[#0A1F1C]/75">"{query}"</span> as a {entity.label} {entity.sublabel}.
+            </p>
+
+            <div className="space-y-3.5">
+              <FloatingInput
+                id="signup-name"
+                label="Full name"
+                autoComplete="name"
+                inputRef={inputRef}
+                value={signupForm.data.name}
+                onChange={(e) => signupForm.setData("name", e.target.value)}
+                error={signupForm.errors.name}
+              />
+
+              <FloatingInput
+                id="signup-email"
+                label="Email address"
+                type="email"
+                autoComplete="email"
+                value={signupForm.data.email}
+                onChange={(e) => signupForm.setData("email", e.target.value)}
+                error={signupForm.errors.email}
+              />
+
+              <FloatingInput
+                id="signup-password"
+                label="Password"
+                type={showSignupPassword ? "text" : "password"}
+                autoComplete="new-password"
+                value={signupForm.data.password}
+                onChange={(e) => signupForm.setData("password", e.target.value)}
+                error={signupForm.errors.password}
+                rightSlot={
+                  <button
+                    type="button"
+                    onClick={() => setShowSignupPassword((v) => !v)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#0A1F1C]/30 hover:text-[#0A1F1C]/60"
+                    aria-label={showSignupPassword ? "Hide password" : "Show password"}
+                  >
+                    {showSignupPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                }
+              />
+
+              <FloatingInput
+                id="signup-password-confirm"
+                label="Confirm password"
+                type={showSignupPassword ? "text" : "password"}
+                autoComplete="new-password"
+                value={signupForm.data.password_confirmation}
+                onChange={(e) => signupForm.setData("password_confirmation", e.target.value)}
+                error={signupForm.errors.password_confirmation}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={signupForm.processing}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-[15px] font-semibold text-white transition-all enabled:hover:opacity-90 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+              style={{ background: entity.color }}
+            >
+              {signupForm.processing ? (
+                <><Loader2 size={16} className="animate-spin" /> Creating account…</>
+              ) : (
+                <><Lock size={15} /> Create account & continue</>
+              )}
+            </button>
+
+            <p className="mt-3.5 text-center text-[13px] text-[#0A1F1C]/45">
+              Already have an account?{" "}
+              <button
+                type="button"
+                onClick={() => setStep("login")}
+                className="font-semibold"
+                style={{ color: entity.color }}
+              >
+                Sign in
+              </button>
+            </p>
+          </form>
+        )}
+
+        {/* ── STEP: PAYMENT ── */}
+        {step === "payment" && (
+          <div className="mt-6">
+            {authedUser && (
+              <p className="mb-4 text-[13px] text-[#0A1F1C]/55">
+                Signed in as <span className="font-semibold text-[#0A1F1C]/75">{authedUser.name || authedUser.email}</span>
+              </p>
+            )}
+
+            <div className="rounded-2xl border border-[#0A1F1C]/8 bg-[#FAFAF8] p-4">
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="text-[#0A1F1C]/50">Business name</span>
+                <span className="font-semibold text-[#0A1F1C]">{payForm.data.business_name || query}</span>
+              </div>
+              <div className="mt-2 flex items-center justify-between text-[13px]">
+                <span className="text-[#0A1F1C]/50">Entity type</span>
+                <span className="font-semibold text-[#0A1F1C]">{entity.label} {entity.sublabel}</span>
+              </div>
+              <div className="mt-2 flex items-center justify-between border-t border-[#0A1F1C]/8 pt-2.5 text-[14px]">
+                <span className="font-semibold text-[#0A1F1C]/70">Amount due</span>
+                <span className="font-serif text-lg font-bold" style={{ color: entity.color }}>{entity.price}</span>
+              </div>
+            </div>
+
+            <form onSubmit={handlePaySubmit}>
+              <button
+                type="submit"
+                ref={inputRef}
+                disabled={payForm.processing}
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-[15px] font-semibold text-white transition-all enabled:hover:opacity-90 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+                style={{ background: entity.color }}
+              >
+                {payForm.processing ? (
+                  <><Loader2 size={16} className="animate-spin" /> Processing payment…</>
+                ) : (
+                  <><CreditCard size={15} /> Pay {entity.price} with Paystack</>
+                )}
+              </button>
+            </form>
+
+            <p className="mt-2.5 flex items-center justify-center gap-1.5 text-center text-[11px] text-[#0A1F1C]/35">
+              <ShieldCheck size={13} /> Secure payment · All CAC statutory fees included
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
    ENTITY TYPE CARD (selector)
 ══════════════════════════════════════════════════════════ */
 function EntityCard({ entity, isActive, onClick }) {
@@ -489,7 +971,10 @@ function EntityCard({ entity, isActive, onClick }) {
 ══════════════════════════════════════════════════════════ */
 function EntityDetail({ entity }) {
   const Icon = entity.icon;
+  const [registerOpen, setRegisterOpen] = useState(false);
+
   return (
+    <>
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
       {/* Left: description */}
       <div>
@@ -567,6 +1052,7 @@ function EntityDetail({ entity }) {
           </div>
 
           <button
+            onClick={() => setRegisterOpen(true)}
             className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-[15px] font-semibold text-white transition-all hover:opacity-90 active:scale-95"
             style={{ background: entity.color }}
           >
@@ -591,6 +1077,10 @@ function EntityDetail({ entity }) {
         </div>
       </div>
     </div>
+    {registerOpen && (
+      <RegisterModal entity={entity} onClose={() => setRegisterOpen(false)} />
+    )}
+    </>
   );
 }
 

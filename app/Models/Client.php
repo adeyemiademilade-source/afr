@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\HasReference;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Model;
+
+class Client extends Model
+{
+    use HasFactory, HasReference, SoftDeletes;
+
+    protected $fillable = [
+        'reference', 'user_id', 'name', 'email', 'phone',
+        'location', 'kyc_status', 'lifetime_value',
+    ];
+
+    protected $casts = [
+        'lifetime_value' => 'decimal:2',
+    ];
+
+    protected static function referencePrefix(): string
+    {
+        return 'CLT';
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function engagements(): HasMany
+    {
+        return $this->hasMany(Engagement::class);
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(Document::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function complianceObligations(): HasMany
+    {
+        return $this->hasMany(ComplianceObligation::class);
+    }
+
+    public function brandingOrders(): HasMany
+    {
+        return $this->hasMany(BrandingOrder::class);
+    }
+
+    public function virtualAddressOrders(): HasMany
+    {
+        return $this->hasMany(VirtualAddressOrder::class);
+    }
+
+    public function digitalMarketingOrders(): HasMany
+    {
+        return $this->hasMany(DigitalMarketingOrder::class);
+    }
+}

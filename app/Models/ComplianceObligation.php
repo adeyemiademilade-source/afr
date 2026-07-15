@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\HasReference;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Model;
+
+class ComplianceObligation extends Model
+{
+    use HasFactory, HasReference, SoftDeletes;
+
+    protected $fillable = [
+        'reference', 'client_id', 'engagement_id', 'type', 'due_date',
+        'status', 'completed_at', 'reminder_count',
+        'last_reminder_sent_at', 'notes',
+    ];
+
+    protected $casts = [
+        'due_date' => 'date',
+        'completed_at' => 'datetime',
+        'last_reminder_sent_at' => 'datetime',
+    ];
+
+    protected static function referencePrefix(): string
+    {
+        return 'OBL';
+    }
+
+    /**
+     * Matches the daysLeft value computed client-side in ModuleCompliance.
+     * Negative means overdue.
+     */
+    protected function daysLeft(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => now()->startOfDay()->diffInDays($this->due_date, false),
+        );
+    }
+
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(Client::class);
+    }
+
+    public function engagement(): BelongsTo
+    {
+        return $this->belongsTo(Engagement::class);
+    }
+}

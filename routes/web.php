@@ -17,6 +17,7 @@ Route::inertia('team', 'team')->name('team');
 Route::inertia('blog', 'blog')->name('blog');
 Route::inertia('faqs', 'faqs')->name('faqs');
 Route::inertia('admin-mock', 'admin-mock')->name('admin-mock');
+Route::inertia('admin-layout', 'admin-layout')->name('admin-layout');
 Route::inertia('document-templates', 'document-templates')->name('document-templates');
 
 Route::middleware(['auth', 'verified'])->group(function () {

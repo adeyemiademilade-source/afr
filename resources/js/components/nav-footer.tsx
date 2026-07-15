@@ -24,10 +24,10 @@ export function NavFooter({
             <SidebarGroupContent>
                 <SidebarMenu>
                     {items.map((item) => (
-                        <SidebarMenuItem key={item.title}>
+                        <SidebarMenuItem key={item.title} className="hover:bg-[#2a2842]">
                             <SidebarMenuButton
                                 asChild
-                                className="text-neutral-600 hover:text-neutral-800 dark:text-neutral-300 dark:hover:text-neutral-100"
+                                className="text-neutral-300 hover:text-neutral-50 hover:bg-[#2a2842]"
                             >
                                 <a
                                     href={toUrl(item.href)}

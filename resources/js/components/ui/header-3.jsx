@@ -1,3 +1,4 @@
+import { Head, usePage } from '@inertiajs/react';
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   Search, ChevronDown, Menu, X, ShieldCheck, BadgeCheck, Star,
@@ -270,6 +271,8 @@ function MobileNavItem({ item }) {
 
 /* ─── Main component ─────────────────────────────────────────────────── */
 export default function FormationHeader() {
+  const { auth } = usePage().props;
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeNav, setActiveNav] = useState(null);
   const [businessName, setBusinessName] = useState("");
@@ -338,11 +341,20 @@ export default function FormationHeader() {
           </div>
 
           <div className="flex items-center space-x-5">
-            <a href="/contacts" className="hover:text-white transition-colors hidden sm:inline">Contact Us</a>
-            <a href="#login" className="text-slate-200 hover:text-blue-400 font-medium transition-colors">Login</a>
-            <a href="#register" className="bg-blue-500 hover:bg-blue-600 text-slate-950 font-bold px-3 py-1 rounded transition-all shadow-sm">
-              Register
-            </a>
+            { auth.user ? (
+              <a href="/login" className="text-slate-200 hover:text-blue-400 font-medium transition-colors">
+                Dashboard
+              </a>
+            ) : (
+              <>
+                <a href="/login" className="text-slate-200 hover:text-blue-400 font-medium transition-colors">
+                  Login
+                </a>
+                <a href="/register" className="bg-blue-500 hover:bg-blue-600 text-slate-950 font-bold px-3 py-1 rounded transition-all shadow-sm">
+                  Register
+                </a>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -391,9 +403,9 @@ export default function FormationHeader() {
 
           {/* Right actions */}
           <div className="hidden items-center gap-5 lg:flex">
-            <button className="rounded-full bg-[#373461] px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-[#423d9c] active:scale-95">
+            <a href="/business-registration" className="rounded-full bg-[#373461] px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-[#423d9c] active:scale-95">
               Register new business
-            </button>
+            </a>
           </div>
 
           {/* Mobile hamburger */}
@@ -429,9 +441,15 @@ export default function FormationHeader() {
                 <Phone size={15} className="text-[#373461]" />
                 0800 123 4567
               </a>
-              <button className="w-full rounded-full bg-[#373461] px-5 py-3 text-[15px] font-semibold text-white">
-                Register new business
-              </button>
+              { auth.user ? (
+                <a href="/business-registration" className="w-full rounded-full bg-[#373461] px-5 py-3 text-[15px] font-semibold text-white">
+                  Register new business
+                </a>
+              ) : (
+                <a href="/business-registration" className="w-full rounded-full bg-[#373461] px-5 py-3 text-[15px] font-semibold text-white">
+                  Register new business
+                </a>
+              )}
             </div>
           </div>
         </div>
