@@ -13,9 +13,20 @@ class VirtualAddressOrder extends Model
     use HasFactory, HasReference, SoftDeletes;
 
     protected $fillable = [
-        'reference', 'client_id', 'engagement_id', 'advisor_id', 'package_id',
-        'status', 'address_line', 'city', 'state', 'mail_forwarding_enabled',
-        'amount', 'paid', 'start_date', 'end_date', 'auto_renew', 'notes',
+        'reference',
+        'client_id',
+        'engagement_id',
+        'advisor_id',
+        'location_id',
+        'plan',
+        'status',
+        'mail_forwarding_enabled',
+        'amount',
+        'paid',
+        'start_date',
+        'end_date',
+        'auto_renew',
+        'notes',
     ];
 
     protected $casts = [
@@ -50,5 +61,10 @@ class VirtualAddressOrder extends Model
     public function package(): BelongsTo
     {
         return $this->belongsTo(Package::class);
+    }
+
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(Location::class);
     }
 }

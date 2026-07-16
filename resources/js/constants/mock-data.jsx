@@ -18,6 +18,7 @@ import {
   FolderGit2,
   BookOpen,
   User,
+  Pin,
 } from "lucide-react";
 
 
@@ -37,12 +38,80 @@ const COLORS = {
 
 export const Data = {
     ADMIN_SIDE_NAV_ITEMS: {
+        Users: [
+            {
+                title: 'Users',
+                href: '/admin/users',
+                icon: User,
+            },
+            {
+                title: 'Clients',
+                href: '/admin/clients',
+                icon: Users,
+            },
+            {
+                title: 'Advisors',
+                href: '/admin/advisors',
+                icon: UserCog,
+            },
+        ],
         Clients: [
             {
-                title: 'Home',
-                href: '/admin/clients',
+                title: 'Users',
+                href: '/admin/users',
                 icon: User,
-            }
+            },
+            {
+                title: 'Clients',
+                href: '/admin/clients',
+                icon: Users,
+            },
+            {
+                title: 'Advisors',
+                href: '/admin/advisors',
+                icon: UserCog,
+            },
+        ],
+        Advisors: [
+            {
+                title: 'Users',
+                href: '/admin/users',
+                icon: User,
+            },
+            {
+                title: 'Clients',
+                href: '/admin/clients',
+                icon: Users,
+            },
+            {
+                title: 'Advisors',
+                href: '/admin/advisors',
+                icon: UserCog,
+            },
+        ],
+        'Virtual-address': [
+            {
+                title: 'Virtual Address Orders',
+                href: '/admin/virtual-address',
+                icon: MapPin,
+            },
+            {
+                title: 'Locations',
+                href: '/admin/locations',
+                icon: MapPin,
+            },            
+        ],
+        Locations: [
+            {
+                title: 'Virtual Address Orders',
+                href: '/admin/virtual-address',
+                icon: MapPin,
+            },
+            {
+                title: 'Locations',
+                href: '/admin/locations',
+                icon: Pin,
+            },            
         ],
     },
     NAV_ITEMS: [
@@ -92,16 +161,10 @@ export const Data = {
             icon: CreditCard,
         },
         {
-            title: 'Clients',
-            href: "/admin/clients",
-            icon: Users,
-        },
-        {
-            title: 'Advisors',
-            href: "/admin/advisors",
-            icon: UserCog,
-        },
-        
+            title: 'Users',
+            href: "/admin/users",
+            icon: User,
+        }
     ], 
     NAV_FOOTER_ITEMS: [
         {
@@ -122,8 +185,8 @@ export const Data = {
         { label: "Payments",            icon: CreditCard,  route: "admin.payments.index" },
         { label: "Compliance",          icon: ShieldCheck, route: "admin.compliance-obligations.index" },
         { label: "Branding Orders",     icon: Palette,     route: "admin.branding-orders.index" },
-        { label: "Virtual Address",     icon: MapPin,      route: "admin.virtual-address-orders.index" },
-        { label: "Digital Marketing",   icon: Megaphone,   route: "admin.digital-marketing-orders.index" },
+        { label: "Virtual Address",     icon: MapPin,      route: "admin.virtual-address.index" },
+        { label: "Digital Marketing",   icon: Megaphone,   route: "admin.digital-marketing.index" },
         { label: "Packages",            icon: PackageIcon, route: "admin.packages.index" },
         { label: "Advisors",            icon: UserCog,     route: "admin.advisors.index" },
     ],

@@ -7,9 +7,11 @@ use App\Http\Controllers\Admin\ComplianceObligationController;
 use App\Http\Controllers\Admin\DigitalMarketingOrderController;
 use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Admin\EngagementController;
+use App\Http\Controllers\Admin\LocationController;
 use App\Http\Controllers\Admin\PackageController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\VirtualAddressOrderController;
+use App\Http\Controllers\Admin\UserController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -84,12 +86,19 @@ Route::middleware(['auth', 'role:admin,agent'])
             ->parameters(['branding-orders' => 'brandingOrder'])
             ->only(['index', 'store', 'update', 'destroy']);
 
+        // Locations — the physical addresses virtual address orders get
+        // assigned to. No destroy-while-in-use guard here at the route
+        // level; the controller blocks deleting a location that still has
+        // orders attached.
+        Route::resource('locations', LocationController::class)
+            ->only(['index', 'store', 'update', 'destroy']);
+
         // Virtual address orders
         // Controller argument is $virtualAddressOrder, not the resource
         // default {virtual_address_order}.
         Route::resource('virtual-address', VirtualAddressOrderController::class)
             ->parameters(['virtual-address' => 'virtualAddressOrder'])
-            ->only(['index', 'store', 'update', 'destroy']);
+            ->only(['index', 'show', 'store', 'update', 'destroy']);
         Route::patch('virtual-address/{virtualAddressOrder}/renew', [VirtualAddressOrderController::class, 'renew'])
             ->name('virtual-address.renew');
 
@@ -99,4 +108,12 @@ Route::middleware(['auth', 'role:admin,agent'])
         Route::resource('digital-marketing', DigitalMarketingOrderController::class)
             ->parameters(['digital-marketing' => 'digitalMarketingOrder'])
             ->only(['index', 'store', 'update', 'destroy']);
+
+        Route::resource('users', UserController::class)
+            ->except(['create', 'edit']);
+            //->names('admin.users');
+
+        Route::patch('users/{user}/role', [UserController::class, 'updateRole'])
+            ->name('admin.users.updateRole');
+
     });

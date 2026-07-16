@@ -12,9 +12,6 @@ const pageName: string[] = ['welcome', 'about', 'admin-layout', 'contacts', 'bus
 createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),    
     layout: (name) => {  
-              
-        const str = name.split('/')[1].charAt(0).toUpperCase() + name.split('/')[1].slice(1);
-        
         switch (true) {
             case pageName.includes(name):
                 return null;
@@ -22,7 +19,8 @@ createInertiaApp({
                 return AuthLayout;
             case name.startsWith('settings/'):
                 return [AppLayout, SettingsLayout];
-            case name.startsWith('admin/'):   
+            case name.startsWith('admin/'):  
+                const str = name.split('/')[1].charAt(0).toUpperCase() + name.split('/')[1].slice(1);
                 if(!str) return [AppLayout, AdminLayout];           
                 return [AppLayout, (props: any) => <AdminLayout page={str} {...props} />];
             default:

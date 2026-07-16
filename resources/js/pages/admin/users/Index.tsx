@@ -1,0 +1,458 @@
+import { Head, Link, router, useForm } from "@inertiajs/react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Modal from "@/components/admin/modal";
+
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+
+import { route } from "ziggy-js";
+
+// Adjust to match your actual role set.
+const ROLE_OPTIONS = ["admin", "staff", "advisor", "customer"];
+const ROLE_COLOR: Record<string, string> = {
+  admin: "#0F3D2E",
+  staff: "#0B6E4F",
+  advisor: "#C9A227",
+  customer: "rgba(10,31,28,0.5)",
+};
+
+function roleColor(role: string) {
+  return ROLE_COLOR[role] ?? "rgba(10,31,28,0.5)";
+}
+
+function formatDate(value: string | null) {
+  if (!value) return "—";
+  return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+// Floating label field — label sits inside the input until focused/filled,
+// then floats above it. Matches the pattern used on the Advisors page.
+function FloatingField({
+  id,
+  label,
+  type = "text",
+  value,
+  onChange,
+  className = "",
+  required = false,
+  helperText,
+}: {
+  id: string;
+  label: string;
+  type?: string;
+  value: any;
+  onChange: (value: string) => void;
+  className?: string;
+  required?: boolean;
+  helperText?: string;
+}) {
+  return (
+    <div className={className}>
+      <div className="relative">
+        <input
+          id={id}
+          type={type}
+          placeholder=" "
+          required={required}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="peer w-full rounded-lg border border-[#0A1F1C]/12 bg-white px-3 pb-2 pt-5 text-[13.5px] text-[#0A1F1C] placeholder-transparent focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+        />
+        <label
+          htmlFor={id}
+          className="pointer-events-none absolute left-3 top-2 text-[11px] font-medium text-[#0A1F1C]/40 transition-all duration-150 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-[13.5px] peer-placeholder-shown:text-[#0A1F1C]/35 peer-focus:top-2 peer-focus:translate-y-0 peer-focus:text-[11px] peer-focus:text-[#0F3D2E]"
+        >
+          {label}
+        </label>
+      </div>
+      {helperText && <p className="mt-1 text-[11.5px] text-[#0A1F1C]/40">{helperText}</p>}
+    </div>
+  );
+}
+
+function FloatingSelect({
+  id,
+  label,
+  value,
+  onChange,
+  options,
+  className = "",
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: string[];
+  className?: string;
+}) {
+  return (
+    <div className={`relative ${className}`}>
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="peer w-full rounded-lg border border-[#0A1F1C]/12 bg-white px-3 pb-2 pt-5 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+      >
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {o.charAt(0).toUpperCase() + o.slice(1)}
+          </option>
+        ))}
+      </select>
+      <label
+        htmlFor={id}
+        className="pointer-events-none absolute left-3 top-2 text-[11px] font-medium text-[#0F3D2E]/70"
+      >
+        {label}
+      </label>
+    </div>
+  );
+}
+
+function statCard(label: string, value: string | number, accent?: string) {
+  return (
+    <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white px-4 py-3.5">
+      <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">{label}</div>
+      <div className="mt-1 text-[22px] font-semibold" style={accent ? { color: accent } : undefined}>
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function ExportMenu({ onCsv, onPdf }: { onCsv: () => void; onPdf: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/12 bg-white px-4 py-2 text-[13.5px] font-semibold text-[#0A1F1C]/70"
+      >
+        Export
+        <svg width="10" height="6" viewBox="0 0 10 6" fill="none" className={`transition-transform ${open ? "rotate-180" : ""}`}>
+          <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+
+      {open && (
+        <div className="absolute right-0 z-10 mt-2 w-40 overflow-hidden rounded-xl border border-[#0A1F1C]/8 bg-white shadow-lg">
+          <button
+            onClick={() => { onCsv(); setOpen(false); }}
+            className="block w-full px-4 py-2.5 text-left text-[13.5px] font-medium text-[#0A1F1C]/70 hover:bg-[#0A1F1C]/[0.04]"
+          >
+            Export as CSV
+          </button>
+          <button
+            onClick={() => { onPdf(); setOpen(false); }}
+            className="block w-full px-4 py-2.5 text-left text-[13.5px] font-medium text-[#0A1F1C]/70 hover:bg-[#0A1F1C]/[0.04]"
+          >
+            Export as PDF
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function exportUsersCsv(users: any[]) {
+  const headers = ["Name", "Email", "Role", "Verified", "Joined"];
+
+  const escapeCsv = (val: unknown) => {
+    const str = String(val ?? "");
+    return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+  };
+
+  const rows = users.map((u) => [
+    u.name,
+    u.email,
+    u.role,
+    u.email_verified_at ? "Yes" : "No",
+    formatDate(u.created_at),
+  ]);
+
+  const csv = [headers, ...rows].map((row) => row.map(escapeCsv).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const stamp = new Date().toISOString().slice(0, 10);
+  link.href = url;
+  link.download = `users-${stamp}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function exportUsersPdf(users: any[], analytics: { total: number; verified: number; unverified: number; roleCounts: Record<string, number> }) {
+  const headers = ["Name", "Email", "Role", "Verified", "Joined"];
+  const rows = users.map((u) => [
+    u.name,
+    u.email,
+    u.role,
+    u.email_verified_at ? "Yes" : "No",
+    formatDate(u.created_at),
+  ]);
+  const stamp = new Date().toISOString().slice(0, 10);
+
+  const doc = new jsPDF({ orientation: "landscape" });
+
+  doc.setFontSize(16);
+  doc.setTextColor(15, 61, 46); // #0F3D2E
+  doc.text("Users", 14, 16);
+
+  doc.setFontSize(10);
+  doc.setTextColor(10, 31, 28);
+  doc.text(`Generated ${stamp}`, 14, 22);
+  const roleSummary = Object.entries(analytics.roleCounts)
+    .map(([role, count]) => `${role} ${count}`)
+    .join("  ·  ");
+  doc.text(
+    `Total ${analytics.total}  ·  Verified ${analytics.verified}  ·  Unverified ${analytics.unverified}  ·  ${roleSummary}`,
+    14,
+    28
+  );
+
+  autoTable(doc, {
+    startY: 34,
+    head: [headers],
+    body: rows,
+    styles: { fontSize: 9, cellPadding: 3 },
+    headStyles: { fillColor: [15, 61, 46], textColor: 255 },
+    alternateRowStyles: { fillColor: [10, 31, 28, 0.03] },
+  });
+
+  doc.save(`users-${stamp}.pdf`);
+}
+
+export default function Index({ users }: { users: any }) {
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [verifiedFilter, setVerifiedFilter] = useState("all"); // all | verified | unverified
+
+  const createForm = useForm({ name: "", email: "", password: "", role: "customer" });
+  const editForm = useForm({ name: "", email: "", role: "customer", password: "" });
+
+  const filteredUsers = useMemo(() => {
+    const list = users ?? [];
+    const term = search.trim().toLowerCase();
+
+    return list.filter((u: any) => {
+      const matchesRole = roleFilter === "all" || u.role === roleFilter;
+      const matchesVerified =
+        verifiedFilter === "all" ||
+        (verifiedFilter === "verified" ? !!u.email_verified_at : !u.email_verified_at);
+      const matchesSearch =
+        !term || u.name?.toLowerCase().includes(term) || u.email?.toLowerCase().includes(term);
+
+      return matchesRole && matchesVerified && matchesSearch;
+    });
+  }, [users, search, roleFilter, verifiedFilter]);
+
+  const analytics = useMemo(() => {
+    const list = filteredUsers ?? [];
+    const total = list.length;
+    const verified = list.filter((u: any) => !!u.email_verified_at).length;
+    const unverified = total - verified;
+    const roleCounts: Record<string, number> = {};
+    list.forEach((u: any) => {
+      roleCounts[u.role] = (roleCounts[u.role] || 0) + 1;
+    });
+
+    return { total, verified, unverified, roleCounts };
+  }, [filteredUsers]);
+
+  const rolesPresent = useMemo(() => {
+    const set = new Set<string>(ROLE_OPTIONS);
+    (users ?? []).forEach((u: any) => set.add(u.role));
+    return Array.from(set);
+  }, [users]);
+
+  function submitCreate(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    createForm.post(route("admin.users.store"), {
+      onSuccess: () => { createForm.reset(); setCreating(false); },
+    });
+  }
+
+  function openEdit(user: any) {
+    setEditing(user);
+    editForm.setData({ name: user.name, email: user.email, role: user.role, password: "" });
+  }
+
+  function submitEdit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editing) return; // Guard clause: nothing to save if no user is being edited
+
+    editForm.patch(route("admin.users.update", editing.id), {
+      preserveScroll: true,
+      onSuccess: () => setEditing(null),
+    });
+  }
+
+  function destroy(user: any) {
+    if (confirm(`Remove ${user.name}? This can't be undone.`)) {
+      router.delete(route("admin.users.destroy", user.id), { preserveScroll: true });
+    }
+  }
+
+  return (
+    <>
+      <Head title="Users" />
+
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {statCard("Total users", analytics.total)}
+        {statCard("Verified", analytics.verified, "#0B6E4F")}
+        {statCard("Unverified", analytics.unverified, "#B3401F")}
+        {ROLE_OPTIONS.slice(0, 2).map((role) =>
+          statCard(role.charAt(0).toUpperCase() + role.slice(1), analytics.roleCounts[role] || 0, roleColor(role))
+        )}
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-1 flex-wrap items-center gap-2">
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name or email…"
+            className="w-full max-w-xs rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+          />
+          <select
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value)}
+            className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+          >
+            <option value="all">All roles</option>
+            {rolesPresent.map((r) => (
+              <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>
+            ))}
+          </select>
+          <select
+            value={verifiedFilter}
+            onChange={(e) => setVerifiedFilter(e.target.value)}
+            className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+          >
+            <option value="all">All verification</option>
+            <option value="verified">Verified</option>
+            <option value="unverified">Unverified</option>
+          </select>
+          {(search || roleFilter !== "all" || verifiedFilter !== "all") && (
+            <button
+              onClick={() => { setSearch(""); setRoleFilter("all"); setVerifiedFilter("all"); }}
+              className="text-[13px] font-semibold text-[#0A1F1C]/40"
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3">
+          <ExportMenu
+            onCsv={() => exportUsersCsv(filteredUsers)}
+            onPdf={() => exportUsersPdf(filteredUsers, analytics)}
+          />
+          <button onClick={() => setCreating(true)} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+            Add user
+          </button>
+        </div>
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white">
+        <table className="w-full text-left text-[13.5px]">
+          <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
+            <tr>
+              <th className="px-4 py-3">Name</th>
+              <th className="px-4 py-3">Email</th>
+              <th className="px-4 py-3">Role</th>
+              <th className="px-4 py-3">Verified</th>
+              <th className="px-4 py-3">Joined</th>
+              <th className="px-4 py-3"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredUsers.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-[#0A1F1C]/40">
+                  No users match these filters.
+                </td>
+              </tr>
+            )}
+            {filteredUsers?.map((u: any) => (
+              <tr key={u.id} className="border-b border-[#0A1F1C]/6 last:border-0">
+                <td className="px-4 py-3 font-medium">{u.name}</td>
+                <td className="px-4 py-3 text-[#0A1F1C]/70">{u.email}</td>
+                <td className="px-4 py-3">
+                  <span className="text-[13px] font-semibold" style={{ color: roleColor(u.role) }}>{u.role}</span>
+                </td>
+                <td className="px-4 py-3">
+                  {u.email_verified_at ? (
+                    <span className="text-[13px] font-semibold text-[#0B6E4F]">Verified</span>
+                  ) : (
+                    <span className="text-[13px] font-semibold text-[#B3401F]">Unverified</span>
+                  )}
+                </td>
+                <td className="px-4 py-3 text-[#0A1F1C]/60">{formatDate(u.created_at)}</td>
+                <td className="px-4 py-3 text-right">
+                  <div className="flex justify-end gap-3">
+                    <Link href={route("admin.users.show", u.id)} className="font-semibold text-[#0A1F1C]/60">View</Link>
+                    <button onClick={() => openEdit(u)} className="font-semibold text-[#0A1F1C]/60">Edit</button>
+                    <button onClick={() => destroy(u)} className="font-semibold text-[#B3401F]">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {creating && (
+        <Modal title="Add user" onClose={() => setCreating(false)}>
+          <form onSubmit={submitCreate} className="space-y-3">
+            <FloatingField id="create-name" label="Full name" required value={createForm.data.name} onChange={(v) => createForm.setData("name", v)} />
+            <FloatingField id="create-email" label="Email" type="email" required value={createForm.data.email} onChange={(v) => createForm.setData("email", v)} />
+            <FloatingField id="create-password" label="Password" type="password" required helperText="At least 8 characters." value={createForm.data.password} onChange={(v) => createForm.setData("password", v)} />
+            <FloatingSelect id="create-role" label="Role" value={createForm.data.role} onChange={(v) => createForm.setData("role", v)} options={ROLE_OPTIONS} />
+            <button disabled={createForm.processing} className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+              {createForm.processing ? "Saving…" : "Save user"}
+            </button>
+          </form>
+        </Modal>
+      )}
+
+      {editing && (
+        <Modal title={`Edit ${editing.name}`} onClose={() => setEditing(null)}>
+          <form onSubmit={submitEdit} className="space-y-3">
+            <FloatingField id="edit-name" label="Full name" required value={editForm.data.name} onChange={(v) => editForm.setData("name", v)} />
+            <FloatingField id="edit-email" label="Email" type="email" required value={editForm.data.email} onChange={(v) => editForm.setData("email", v)} />
+            <FloatingSelect id="edit-role" label="Role" value={editForm.data.role} onChange={(v) => editForm.setData("role", v)} options={ROLE_OPTIONS} />
+            <FloatingField id="edit-password" label="New password" type="password" helperText="Leave blank to keep the current password." value={editForm.data.password} onChange={(v) => editForm.setData("password", v)} />
+            <button disabled={editForm.processing} className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+              {editForm.processing ? "Saving…" : "Save changes"}
+            </button>
+          </form>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+Index.layout = {
+  breadcrumbs: [
+    {
+      title: 'Users',
+      href: '/admin/users',
+    },
+  ],
+};

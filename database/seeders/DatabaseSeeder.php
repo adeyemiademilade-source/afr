@@ -14,10 +14,12 @@ class DatabaseSeeder extends Seeder
         $this->call([
             UserSeeder::class,
             ClientSeeder::class,
+            ServiceSeeder::class,
             AdvisorSeeder::class,
             PackageSeeder::class,
             EngagementSeeder::class,
             BrandingOrderSeeder::class,
+            LocationSeeder::class,
             VirtualAddressOrderSeeder::class,
             DigitalMarketingOrderSeeder::class,
             DocumentSeeder::class,

@@ -6,6 +6,7 @@ use App\Models\Concerns\HasReference;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Model;
 
@@ -57,5 +58,27 @@ class Package extends Model
     public function digitalMarketingOrders(): HasMany
     {
         return $this->hasMany(DigitalMarketingOrder::class);
+    }
+
+    public function services(): BelongsToMany
+    {
+        return $this->belongsToMany(Service::class)
+            ->withPivot(['price_override', 'quantity', 'sort_order'])
+            ->withTimestamps()
+            ->orderByPivot('sort_order');
+    }
+
+    /**
+     * Sum of what the included services would cost individually
+     * (price_override if set, otherwise the service's own price),
+     * useful for showing "you save ₦X" against the package's flat price.
+     */
+    public function getComputedServicesTotalAttribute(): float
+    {
+        return $this->services->sum(function (Service $service) {
+            $unitPrice = $service->pivot->price_override ?? $service->price;
+
+            return $unitPrice * $service->pivot->quantity;
+        });
     }
 }

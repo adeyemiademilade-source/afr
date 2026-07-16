@@ -1,0 +1,247 @@
+import { Head, Link, router } from "@inertiajs/react";
+import { useEffect, useRef, useState } from "react";
+
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+
+import { route } from "ziggy-js";
+
+// Keep in sync with Admin/Users/Index.tsx.
+const ROLE_OPTIONS = ["admin", "staff", "advisor", "customer"];
+const ROLE_COLOR: Record<string, string> = {
+  admin: "#0F3D2E",
+  staff: "#0B6E4F",
+  advisor: "#C9A227",
+  customer: "rgba(10,31,28,0.5)",
+};
+
+function roleColor(role: string) {
+  return ROLE_COLOR[role] ?? "rgba(10,31,28,0.5)";
+}
+
+function formatDate(value: string | null) {
+  if (!value) return "—";
+  return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+}
+
+function formatDateTime(value: string | null) {
+  if (!value) return "—";
+  return new Date(value).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+function ExportMenu({ onCsv, onPdf }: { onCsv: () => void; onPdf: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/12 bg-white px-4 py-2 text-[13.5px] font-semibold text-[#0A1F1C]/70"
+      >
+        Export
+        <svg width="10" height="6" viewBox="0 0 10 6" fill="none" className={`transition-transform ${open ? "rotate-180" : ""}`}>
+          <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+
+      {open && (
+        <div className="absolute right-0 z-10 mt-2 w-40 overflow-hidden rounded-xl border border-[#0A1F1C]/8 bg-white shadow-lg">
+          <button
+            onClick={() => { onCsv(); setOpen(false); }}
+            className="block w-full px-4 py-2.5 text-left text-[13.5px] font-medium text-[#0A1F1C]/70 hover:bg-[#0A1F1C]/[0.04]"
+          >
+            Export as CSV
+          </button>
+          <button
+            onClick={() => { onPdf(); setOpen(false); }}
+            className="block w-full px-4 py-2.5 text-left text-[13.5px] font-medium text-[#0A1F1C]/70 hover:bg-[#0A1F1C]/[0.04]"
+          >
+            Export as PDF
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function exportUserCsv(user: any) {
+  const headers = ["Name", "Email", "Role", "Verified", "Joined", "Last updated"];
+  const escapeCsv = (val: unknown) => {
+    const str = String(val ?? "");
+    return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+  };
+  const row = [
+    user.name,
+    user.email,
+    user.role,
+    user.email_verified_at ? "Yes" : "No",
+    formatDate(user.created_at),
+    formatDate(user.updated_at),
+  ];
+
+  const csv = [headers, row].map((r) => r.map(escapeCsv).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `user-${user.id}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function exportUserPdf(user: any) {
+  const doc = new jsPDF();
+
+  doc.setFontSize(18);
+  doc.setTextColor(15, 61, 46); // #0F3D2E
+  doc.text(user.name, 14, 18);
+
+  doc.setFontSize(11);
+  doc.setTextColor(10, 31, 28);
+  doc.text(user.email, 14, 26);
+
+  autoTable(doc, {
+    startY: 34,
+    head: [["Field", "Value"]],
+    body: [
+      ["Role", user.role],
+      ["Verified", user.email_verified_at ? "Yes" : "No"],
+      ["Joined", formatDate(user.created_at)],
+      ["Last updated", formatDate(user.updated_at)],
+    ],
+    styles: { fontSize: 10, cellPadding: 4 },
+    headStyles: { fillColor: [15, 61, 46], textColor: 255 },
+    columnStyles: { 0: { fontStyle: "bold", cellWidth: 50 } },
+  });
+
+  doc.save(`user-${user.id}.pdf`);
+}
+
+export default function Show({ user }: { user: any }) {
+  const [role, setRole] = useState(user.role);
+  const [savingRole, setSavingRole] = useState(false);
+  const roleChanged = role !== user.role;
+
+  function saveRole() {
+    setSavingRole(true);
+    router.patch(route("admin.users.updateRole", user.id), { role }, {
+      preserveScroll: true,
+      onFinish: () => setSavingRole(false),
+    });
+  }
+
+  return (
+    <>
+      <Head title={user.name} />
+
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <Link href={route("admin.users.index")} className="text-[13.5px] font-semibold text-[#0A1F1C]/50">
+          ← Back to users
+        </Link>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => window.print()}
+            className="rounded-xl border border-[#0A1F1C]/12 bg-white px-4 py-2 text-[13.5px] font-semibold text-[#0A1F1C]/70"
+          >
+            Print
+          </button>
+          <ExportMenu onCsv={() => exportUserCsv(user)} onPdf={() => exportUserPdf(user)} />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        {/* Profile card */}
+        <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-6 lg:col-span-2">
+          <div className="flex items-start justify-between">
+            <div>
+              <h1 className="text-[22px] font-semibold text-[#0A1F1C]">{user.name}</h1>
+              <p className="mt-1 text-[13.5px] text-[#0A1F1C]/60">{user.email}</p>
+            </div>
+            <span
+              className="rounded-full px-3 py-1 text-[12px] font-semibold"
+              style={{ color: roleColor(user.role), backgroundColor: `${roleColor(user.role)}14` }}
+            >
+              {user.role}
+            </span>
+          </div>
+
+          <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[#0A1F1C]/8 pt-5 text-[13.5px]">
+            <div>
+              <dt className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Verification</dt>
+              <dd className="mt-1 font-medium">
+                {user.email_verified_at ? (
+                  <span className="text-[#0B6E4F]">Verified · {formatDate(user.email_verified_at)}</span>
+                ) : (
+                  <span className="text-[#B3401F]">Not verified</span>
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">User ID</dt>
+              <dd className="mt-1 font-medium text-[#0A1F1C]">#{user.id}</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Joined</dt>
+              <dd className="mt-1 font-medium text-[#0A1F1C]">{formatDate(user.created_at)}</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Last updated</dt>
+              <dd className="mt-1 font-medium text-[#0A1F1C]">{formatDateTime(user.updated_at)}</dd>
+            </div>
+          </dl>
+        </div>
+
+        {/* Role assignment card */}
+        <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-6 print:hidden">
+          <h2 className="text-[13.5px] font-semibold text-[#0A1F1C]">Role assignment</h2>
+          <p className="mt-1 text-[12.5px] text-[#0A1F1C]/50">
+            Change this user's role. This updates permissions immediately.
+          </p>
+
+          <div className="relative mt-4">
+            <select
+              id="role-assignment"
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              className="peer w-full rounded-lg border border-[#0A1F1C]/12 bg-white px-3 pb-2 pt-5 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+            >
+              {ROLE_OPTIONS.map((r) => (
+                <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>
+              ))}
+            </select>
+            <label htmlFor="role-assignment" className="pointer-events-none absolute left-3 top-2 text-[11px] font-medium text-[#0F3D2E]/70">
+              Role
+            </label>
+          </div>
+
+          <button
+            onClick={saveRole}
+            disabled={!roleChanged || savingRole}
+            className="mt-3 w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-40"
+          >
+            {savingRole ? "Saving…" : roleChanged ? "Update role" : "No changes"}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+Show.layout = {
+  breadcrumbs: [
+    { title: "Users", href: '/admin/users' },
+    { title: "User", href: "#" },
+  ],
+};

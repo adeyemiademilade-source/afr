@@ -5,12 +5,12 @@ import { route } from "ziggy-js";
 import clients from "@/routes/admin/clients";
 
 export default function Show({ client } : { client: any }) {
-  function updateKyc(status) {
+  function updateKyc(status: string) {
     router.patch(route("admin.clients.update", client.id), { kyc_status: status }, { preserveScroll: true });
   }
 
   return (
-    <AdminLayout title={client.name}>
+    <>
       <Head title={client.name} />
 
       <div className="mb-6 grid grid-cols-1 gap-4 rounded-2xl border border-[#0A1F1C]/8 bg-white p-6 sm:grid-cols-4">
@@ -63,7 +63,7 @@ export default function Show({ client } : { client: any }) {
           <Row key={o.id} left={`${o.reference} — ${o.type}`} right={<StatusBadge label={o.status} tone={o.status === "overdue" ? "red" : o.status === "completed" ? "green" : "gray"} />} />
         )) : <Empty />}
       </Section>
-    </AdminLayout>
+    </>
   );
 }
 
@@ -81,7 +81,7 @@ Show.layout = {
 };
 
 
-function Section({ title, children }) {
+function Section({ title, children }: { title: string, children: React.ReactNode }) {
   return (
     <div className="mb-4 rounded-2xl border border-[#0A1F1C]/8 bg-white p-5">
       <p className="mb-3 font-serif text-[15px] font-semibold">{title}</p>
@@ -90,7 +90,7 @@ function Section({ title, children }) {
   );
 }
 
-function Row({ left, right }) {
+function Row({ left, right }: { left: string, right: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between border-b border-[#0A1F1C]/6 pb-2 text-[13.5px] last:border-0 last:pb-0">
       <span>{left}</span>
