@@ -21,7 +21,7 @@ class ClientSeeder extends Seeder
         for ($i = 1; $i <= 20; $i++) {
             $user = User::factory()->create([
                 // Adjust 'role' to match your users table's role column/values.
-                'role' => 'user',
+                'role' => 'client',
                 'password' => Hash::make('password'),
             ]);
 

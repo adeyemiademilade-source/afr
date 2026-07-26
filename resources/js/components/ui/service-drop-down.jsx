@@ -1,225 +1,89 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useMemo, useRef, useState } from "react";
+import { usePage } from "@inertiajs/react";
 import {
-  ChevronDown, ArrowRight, Search,
-  Palette, MapPin, Users, Calculator, FileText, Landmark,
-  Building2, Banknote, Shield, Database, Plane, Globe2, BookOpen,
-  Megaphone, ScrollText, X,
-  // sub-icons
-  Image, CreditCard, Globe, AtSign,
-  Building, Archive, DoorOpen, Inbox, Briefcase,
-  Phone, UserCheck, FileSignature, BookText, ShieldAlert, ClipboardList,
-  BookCopy, NotebookPen, Wallet,
-  Stamp, FileBadge,
-  ReceiptText,
-  Handshake,
-  Copyright,
-  Lock,
-  Award, BadgeCheck, FileCheck2,
-  CheckCircle2, FilePlus2, Ticket,
-  Share2, BadgeDollarSign, SearchCheck, MailPlus, PenTool,
-  Gavel, Radio,
+  ChevronDown, ArrowRight, Search, X, FileText, Check,
+  // category icons
+  MapPin, Users, Calculator, ReceiptText, Banknote, Copyright, Lock,
+  Plane, Globe2, Gavel, Palette, Megaphone, Building2, Landmark,
+  Handshake, Shield, Award, FileBadge,
 } from "lucide-react";
+import { groupServicesByType } from "@/lib/package-display";
 
 /**
  * Formation — Services Dropdown Panel
- * Built from the full service catalogue in Services.docx.
- * Designed to slot into the main nav's "Services" trigger (mega-menu style),
- * but also works as a standalone full-page service directory section.
- *
- * 18 categories grouped under colour-coded titles, each expandable.
+ * Renders live categories/services from the database (see
+ * PackagesPageController::activeServices(), shared globally via
+ * HandleInertiaRequests) instead of a hardcoded catalogue. Every service
+ * item uses a plain Check icon; category icons come from a small fixed
+ * lookup below since category names are a known, controlled set.
  */
 
-/* ─── Full service catalogue, grouped under titled categories ───────────── */
-const SERVICE_CATEGORIES = [
-  
-  {
-    id: "address",
-    title: "Address",
-    icon: MapPin,
-    color: "#373461",
-    items: [
-      { icon: Building,   label: "Virtual Office" },
-      { icon: MapPin,     label: "Registered Business Address" },
-      { icon: Inbox,      label: "Digital Mailroom Service" },
-      { icon: DoorOpen,   label: "Meeting Room" },
-      { icon: Archive,    label: "Mail Handling" },
-      { icon: Briefcase,  label: "Coworking Spaces" },
-    ],
-  },
-  {
-    id: "hr",
-    title: "HR Operations",
-    icon: Users,
-    color: "#373461",
-    items: [
-      { icon: Phone,        label: "Call Answering Services" },
-      { icon: UserCheck,    label: "Virtual Personal Assistant" },
-      { icon: FileSignature,label: "Standardized Employment Contract Template" },
-      { icon: BookText,     label: "Employee Handbooks" },
-      { icon: ShieldAlert,  label: "Non-Disclosure Agreement Template" },
-      { icon: ClipboardList,label: "Staff Code of Conduct Templates", sub: "Tailored to Nigerian Labour Law" },
-    ],
-  },
-  {
-    id: "accounting",
-    title: "Accounting",
-    icon: Calculator,
-    color: "#373461",
-    items: [
-      { icon: BookCopy,    label: "Monthly Bookkeeping" },
-      { icon: NotebookPen, label: "Ledger Maintenance" },
-      { icon: Wallet,      label: "Payroll & Statutory Deduction" },
-    ],
-  },
-  {
-    id: "secretarial",
-    title: "Corporate Secretarial",
-    icon: FileText,
-    color: "#373461",
-    items: [
-      { icon: FileBadge,  label: "Corporate Structure Alteration" },
-      { icon: Stamp,      label: "Corporate Seal" },
-    ],
-  },
-  {
-    id: "tax",
-    title: "Tax Advisory & Regularization",
-    icon: ReceiptText,
-    color: "#373461",
-    items: [
-      { icon: FileCheck2, label: "Tax Clearance Certificate Processing" },
-    ],
-  },
-  {
-    id: "banking",
-    title: "Corporate Banking",
-    icon: Banknote,
-    color: "#373461",
-    items: [
-      { icon: Handshake, label: "Banking Integration & Onboarding" },
-      { icon: BadgeDollarSign, label: "Consent-Driven Banking Referrals" },
-    ],
-  },
-  {
-    id: "ip",
-    title: "Intellectual Property Protection",
-    icon: Copyright,
-    color: "#373461",
-    items: [
-      { icon: Award, label: "Trademarks & Patents" },
-    ],
-  },
-  {
-    id: "data",
-    title: "Data Protection & Governance",
-    icon: Lock,
-    color: "#373461",
-    items: [
-      { icon: ShieldAlert, label: "NDPA Compliance Assistance" },
-    ],
-  },
-  {
-    id: "export",
-    title: "Export Licence",
-    icon: Plane,
-    color: "#373461",
-    items: [
-      { icon: FileBadge,  label: "NEPC Registration" },
-      { icon: BadgeCheck, label: "Exporter Certificate" },
-      { icon: ShieldAlert,label: "NAFDAC Advisory Support" },
-    ],
-  },
-  {
-    id: "free-trade",
-    title: "Free Trade Enterprise",
-    icon: Globe2,
-    color: "#373461",
-    items: [
-      { icon: SearchCheck,  label: "Eligibility Assessment" },
-      { icon: FilePlus2,    label: "Documentation Support" },
-      { icon: Ticket,       label: "Permit Application" },
-      { icon: FileCheck2,   label: "Trade License" },
-    ],
-  },
-  {
-    id: "compliance",
-    title: "Compliance, License & Regulatory",
-    icon: Gavel,
-    color: "#373461",
-    items: [
-      { icon: ScrollText, label: "PENCOM License" },
-      { icon: Radio,      label: "NUPRC Permit" },
-    ],
-  },
-  {
-    id: "branding",
-    title: "Branding",
-    icon: Palette,
-    color: "#373461",
-    items: [
-      { icon: Image,     label: "Professional Logo Design" },
-      { icon: FileText,  label: "Letterhead Templates" },
-      { icon: BookOpen,  label: "Business Development Publication" },
-      { icon: CreditCard, label: "Business Card Layout" },
-      { icon: Globe,     label: "Custom Corporate Website Design" },
-      { icon: Globe2,    label: "Domain Name Registration" },
-      { icon: AtSign,    label: "Google Workspace / Microsoft 365 Email Setup", sub: "info@yourcompany.ng" },
-    ],
-  },
-  {
-    id: "digital-marketing",
-    title: "Digital Marketing",
-    icon: Megaphone,
-    color: "#373461",
-    items: [
-      { icon: Share2,    label: "Social Media Marketing" },
-      { icon: BadgeDollarSign, label: "Paid Advertising" },
-      { icon: SearchCheck, label: "Search Engine Marketing" },
-      { icon: PenTool,   label: "Search Engine Optimization" },
-      { icon: MailPlus,  label: "Email Marketing" },
-      { icon: BookOpen,  label: "Content Marketing" },
-    ],
-  },  
-];
+/* ─── Category icon lookup, keyed by service_types.slug ──────────────── */
+const CATEGORY_ICONS = {
+  // corporate services catalogue
+  "address": MapPin,
+  "hr-operations": Users,
+  "accounting": Calculator,
+  "corporate-secretarial": FileText,
+  "tax-advisory-regularization": ReceiptText,
+  "corporate-banking": Banknote,
+  "intellectual-property-protection": Copyright,
+  "data-protection-governance": Lock,
+  "export-licence": Plane,
+  "free-trade-enterprise": Globe2,
+  "compliance-license-regulatory": Gavel,
+  "branding": Palette,
+  "digital-marketing": Megaphone,
+  // registration-type catalogue
+  "business-name": Building2,
+  "private-limited-company": Building2,
+  "public-limited-company": Landmark,
+  "limited-liability-partnership": Handshake,
+  "incorporated-trustees-ngo": Shield,
+  "trademark": Award,
+  "name-reservation": FileBadge,
+  "tin-vat": ReceiptText,
+  "virtual-address": MapPin,
+};
+const DEFAULT_CATEGORY_ICON = FileText;
+const BRAND_COLOR = "#373461";
+
+function iconForCategory(slug) {
+  return CATEGORY_ICONS[slug] ?? DEFAULT_CATEGORY_ICON;
+}
 
 /* ─── Single category column (used in mega-menu desktop view) ───────────── */
 function CategoryColumn({ category }) {
-  const Icon = category.icon;
+  const Icon = iconForCategory(category.id);
   return (
     <div className="min-w-55">
       <div className="mb-3 flex items-center gap-2">
         <span
           className="flex h-7 w-7 items-center justify-center rounded-lg"
-          style={{ background: category.color + "18" }}
+          style={{ background: BRAND_COLOR + "18" }}
         >
-          <Icon size={14} style={{ color: category.color }} />
+          <Icon size={14} style={{ color: BRAND_COLOR }} />
         </span>
         <p className="text-[11px] font-bold uppercase tracking-widest text-[#0A1F1C]/70">
           {category.title}
         </p>
       </div>
       <ul className="space-y-0.5">
-        {category.items.map((item) => {
-          const ItemIcon = item.icon;
-          return (
-            <li key={item.label}>
-              <a
-                href={"/services#" + category.id}
-                className="group/item flex items-start gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-[#373461]/6"
-              >
-                <ItemIcon size={13} className="mt-0.5 shrink-0 text-[#0A1F1C]/35 group-hover/item:text-[#373461]" />
-                <span className="min-w-0">
-                  <span className="block text-[13px] leading-snug text-[#0A1F1C]/75 group-hover/item:text-[#373461]">
-                    {item.label}
-                  </span>
-                  {item.sub && (
-                    <span className="block text-[11px] text-[#0A1F1C]/35">{item.sub}</span>
-                  )}
+        {category.items.map((item) => (
+          <li key={item.id}>
+            <a
+              href={"/services#" + category.id}
+              className="group/item flex items-start gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-[#373461]/6"
+            >
+              <Check size={13} className="mt-0.5 shrink-0 text-[#0A1F1C]/35 group-hover/item:text-[#373461]" />
+              <span className="min-w-0">
+                <span className="block text-[13px] leading-snug text-[#0A1F1C]/75 group-hover/item:text-[#373461]">
+                  {item.name}
                 </span>
-              </a>
-            </li>
-          );
-        })}
+              </span>
+            </a>
+          </li>
+        ))}
       </ul>
     </div>
   );
@@ -227,7 +91,7 @@ function CategoryColumn({ category }) {
 
 /* ─── Accordion category (used in mobile / compact list view) ──────────── */
 function CategoryAccordion({ category, isOpen, onToggle }) {
-  const Icon = category.icon;
+  const Icon = iconForCategory(category.id);
   return (
     <div className="border-b border-[#0A1F1C]/6 last:border-0">
       <button
@@ -235,8 +99,8 @@ function CategoryAccordion({ category, isOpen, onToggle }) {
         className="flex w-full items-center justify-between gap-3 py-4 text-left"
       >
         <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: category.color + "15" }}>
-            <Icon size={16} style={{ color: category.color }} />
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: BRAND_COLOR + "15" }}>
+            <Icon size={16} style={{ color: BRAND_COLOR }} />
           </span>
           <div>
             <p className="text-[14px] font-semibold text-[#0A1F1C]">{category.title}</p>
@@ -259,23 +123,17 @@ function CategoryAccordion({ category, isOpen, onToggle }) {
       >
         <div style={{ overflow: "hidden" }}>
           <ul className="pb-4 pl-12 space-y-1">
-            {category.items.map((item) => {
-              const ItemIcon = item.icon;
-              return (
-                <li key={item.label}>
-                  <a
-                    href={"/services#" + category.id}
-                    className="flex items-start gap-2.5 rounded-lg px-2 py-2 text-[13px] text-[#0A1F1C]/65 hover:bg-[#373461]/5 hover:text-[#373461]"
-                  >
-                    <ItemIcon size={13} className="mt-0.5 shrink-0" style={{ color: category.color }} />
-                    <span>
-                      {item.label}
-                      {item.sub && <span className="block text-[11px] text-[#0A1F1C]/35">{item.sub}</span>}
-                    </span>
-                  </a>
-                </li>
-              );
-            })}
+            {category.items.map((item) => (
+              <li key={item.id}>
+                <a
+                  href={"/services#" + category.id}
+                  className="flex items-start gap-2.5 rounded-lg px-2 py-2 text-[13px] text-[#0A1F1C]/65 hover:bg-[#373461]/5 hover:text-[#373461]"
+                >
+                  <Check size={13} className="mt-0.5 shrink-0" style={{ color: BRAND_COLOR }} />
+                  <span>{item.name}</span>
+                </a>
+              </li>
+            ))}
           </ul>
         </div>
       </div>
@@ -288,16 +146,21 @@ function CategoryAccordion({ category, isOpen, onToggle }) {
    Usage: drop into nav as <ServicesDropdownPanel onClose={...} />
    Also renders standalone (e.g. as a full directory section) via `standalone`.
 ══════════════════════════════════════════════════════════════════════ */
-export default function ServicesDropdownPanel({ onClose, standalone = false }) {
+export default function ServicesDropdownPanel({ onClose, standalone = false, services: servicesProp }) {
+  const pageProps = usePage().props;
+  const services = servicesProp ?? pageProps.services ?? [];
+
   const [query, setQuery] = useState("");
-  const [openIds, setOpenIds] = useState({ branding: true }); // first open by default on mobile
+  const [openIds, setOpenIds] = useState({});
   const panelRef = useRef(null);
 
-  const filtered = SERVICE_CATEGORIES
+  const categories = useMemo(() => groupServicesByType(services), [services]);
+
+  const filtered = categories
     .map((cat) => ({
       ...cat,
       items: cat.items.filter((i) =>
-        (cat.title + " " + i.label).toLowerCase().includes(query.toLowerCase())
+        (cat.title + " " + i.name).toLowerCase().includes(query.toLowerCase())
       ),
     }))
     .filter((cat) => cat.items.length > 0);
@@ -328,11 +191,11 @@ export default function ServicesDropdownPanel({ onClose, standalone = false }) {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search all 50+ services…"
+          placeholder={`Search all ${services.length} services…`}
           className="flex-1 bg-transparent text-[14px] text-[#0A1F1C] placeholder:text-[#0A1F1C]/35 outline-none"
         />
         <span className="hidden shrink-0 rounded-full bg-[#373461]/8 px-2.5 py-0.5 text-[11px] font-bold text-[#373461] sm:block">
-          {SERVICE_CATEGORIES.length} categories
+          {categories.length} categories
         </span>
         {!standalone && onClose && (
           <button onClick={onClose} aria-label="Close" className="text-[#0A1F1C]/30 hover:text-[#0A1F1C]">

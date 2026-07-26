@@ -2,9 +2,14 @@
 
 use App\Providers\AppServiceProvider;
 use App\Providers\FortifyServiceProvider;
+use App\Providers\CacNameSearchServiceProvider;
+use Tighten\Ziggy\ZiggyServiceProvider;
 
 return [
     AppServiceProvider::class,
     FortifyServiceProvider::class,
-    Tighten\Ziggy\ZiggyServiceProvider::class,
+    CacNameSearchServiceProvider::class,
+    ZiggyServiceProvider::class,
 ];
+
+

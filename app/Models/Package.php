@@ -15,15 +15,30 @@ class Package extends Model
     use HasFactory, HasReference, SoftDeletes;
 
     protected $fillable = [
-        'reference', 'service_type', 'name', 'slug', 'description',
-        'price', 'billing_cycle', 'features', 'is_active', 'sort_order',
+        'reference',
+        'service_type',
+        'name',
+        'tagline',
+        'slug',
+        'description',
+        'photo_url',
+        'price',
+        'billing_cycle',
+        'turnaround_estimate',
+        'features',
+        'is_active',
+        'is_featured',
+        'sort_order',
     ];
 
     protected $casts = [
         'price' => 'decimal:2',
         'features' => 'array',
         'is_active' => 'boolean',
+        'is_featured' => 'boolean',
     ];
+
+    protected $appends = ['computed_services_total', 'savings_amount', 'savings_percent'];
 
     protected static function referencePrefix(): string
     {
@@ -80,5 +95,26 @@ class Package extends Model
 
             return $unitPrice * $service->pivot->quantity;
         });
+    }
+
+    /**
+     * How much cheaper the bundle is than buying each service separately.
+     * Zero (never negative) in case a package is priced above its total.
+     */
+    public function getSavingsAmountAttribute(): float
+    {
+        return max(0, $this->computed_services_total - (float) $this->price);
+    }
+
+    /**
+     * Savings expressed as a percentage of the pre-discount total.
+     */
+    public function getSavingsPercentAttribute(): float
+    {
+        if ($this->computed_services_total <= 0) {
+            return 0;
+        }
+
+        return round(($this->savings_amount / $this->computed_services_total) * 100);
     }
 }

@@ -14,7 +14,9 @@ use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 
 use App\Http\Responses\LoginResponse;
+use App\Http\Responses\InlineAwareRegisterResponse;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
+use Laravel\Fortify\Contracts\RegisterResponse as RegisterResponseContract;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -37,6 +39,12 @@ class FortifyServiceProvider extends ServiceProvider
 
         // Register custom login response
         $this->app->singleton(LoginResponseContract::class, LoginResponse::class);
+
+        // Register custom register response — same role-dashboard +
+        // inline-auth handling as LoginResponse (see RedirectsToRoleDashboard).
+        // Without this binding, registration silently falls back to
+        // Fortify's default response and skips the inline-auth/resume flow.
+        $this->app->singleton(RegisterResponseContract::class, InlineAwareRegisterResponse::class);
     }
 
     /**

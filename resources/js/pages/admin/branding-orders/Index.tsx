@@ -7,9 +7,23 @@ import AdminLayout from "@/layouts/admin/layout";
 
 const STATUS_OPTIONS = ["pending_payment", "in_progress", "in_review", "revision_requested", "approved", "delivered", "cancelled"];
 
-export default function Index({ orders, filters, clients, engagements, packages }: { orders: any; filters: any; clients: any[]; engagements: any[]; packages: any[] }) {
+// Displays dates as dd/mm/yy. Uses UTC getters since due_date is a plain
+// date (no time component) — local-timezone getters could shift the
+// displayed day by one depending on the browser's offset from UTC.
+function formatDate(dateStr: string | null | undefined): string {
+  if (!dateStr) return "—";
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return "—";
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const yy = String(d.getUTCFullYear()).slice(-2);
+  return `${dd}/${mm}/${yy}`;
+}
+
+export default function Index({ orders, filters, clients, engagements, packages, vendors }: { orders: any; filters: any; clients: any[]; engagements: any[]; packages: any[]; vendors: any[] }) {
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [vendorPick, setVendorPick] = useState<Record<number, string>>({});
 
   const createForm = useForm({ client_id: "", engagement_id: "", package_id: "", brief: "", due_date: "" });
   const editForm = useForm({ status: "pending_payment", notes: "" });
@@ -20,6 +34,16 @@ export default function Index({ orders, filters, clients, engagements, packages 
 
   function updateStatus(order: any, status: string) {
     router.patch(route("admin.branding-orders.update", order.id), { status }, { preserveScroll: true });
+  }
+
+  function assignVendor(order: any) {
+    const vendorId = vendorPick[order.id];
+    if (!vendorId) return;
+    router.post(
+      route("admin.job-assignments.store"),
+      { vendor_id: vendorId, assignable_type: "branding-order", assignable_id: order.id },
+      { preserveScroll: true }
+    );
   }
 
   function submitCreate(e: React.FormEvent<HTMLFormElement>) {
@@ -73,6 +97,7 @@ export default function Index({ orders, filters, clients, engagements, packages 
                 <th className="px-4 py-3">Revisions</th>
                 <th className="px-4 py-3">Due</th>
                 <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Vendor</th>
                 <th className="px-4 py-3"></th>
                 </tr>
             </thead>
@@ -83,11 +108,37 @@ export default function Index({ orders, filters, clients, engagements, packages 
                     <td className="px-4 py-3">{o.client?.name}</td>
                     <td className="px-4 py-3">{o.package?.name}</td>
                     <td className="px-4 py-3">{o.revisions_used} / {o.revisions_included}</td>
-                    <td className="px-4 py-3">{o.due_date || "—"}</td>
+                    <td className="px-4 py-3">{formatDate(o.due_date)}</td>
                     <td className="px-4 py-3">
                     <select value={o.status} onChange={(e) => updateStatus(o, e.target.value)} className="rounded-lg border-none bg-transparent text-[13px] font-semibold">
                         {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
+                    </td>
+                    <td className="px-4 py-3">
+                    {o.vendor_assignment ? (
+                        <span className="text-[12.5px] text-[#0A1F1C]/70">
+                        {o.vendor_assignment.vendor?.name}
+                        <span className="ml-1 text-[#0A1F1C]/40">({o.vendor_assignment.status})</span>
+                        </span>
+                    ) : (
+                        <div className="flex items-center gap-1.5">
+                        <select
+                            value={vendorPick[o.id] || ""}
+                            onChange={(e) => setVendorPick({ ...vendorPick, [o.id]: e.target.value })}
+                            className="rounded-lg border border-[#0A1F1C]/15 px-1.5 py-1 text-[12px]"
+                        >
+                            <option value="">Assign…</option>
+                            {vendors?.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                        </select>
+                        <button
+                            onClick={() => assignVendor(o)}
+                            disabled={!vendorPick[o.id]}
+                            className="text-[12px] font-medium text-blue-600 hover:underline disabled:text-[#0A1F1C]/20"
+                        >
+                            Go
+                        </button>
+                        </div>
+                    )}
                     </td>
                     <td className="px-4 py-3 text-right">
                     <button onClick={() => openEdit(o)} className="font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]">Edit</button>

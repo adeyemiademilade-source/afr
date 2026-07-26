@@ -3,9 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\BrandingOrder;
+use App\Models\Client;
+use App\Models\Engagement;
+use App\Models\VirtualAddressOrder;
 use App\Models\Payment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -14,7 +19,7 @@ class PaymentController extends Controller
     public function index(Request $request): Response
     {
         $payments = Payment::query()
-            ->with(['client:id,name', 'engagement:id,reference'])
+            ->with(['client:id,name', 'payable'])
             ->when($request->string('status')->toString(), fn ($q, $status) =>
                 $q->where('status', $status)
             )
@@ -34,8 +39,10 @@ class PaymentController extends Controller
                 'pending' => Payment::where('status', 'pending')->count(),
                 'refunded' => Payment::where('status', 'refunded')->count(),
             ],
-            'clients' => \App\Models\Client::select('id', 'name')->orderBy('name')->get(),
-            'engagements' => \App\Models\Engagement::select('id', 'reference', 'client_id', 'amount')->get(),
+            'clients' => Client::select('id', 'name')->orderBy('name')->get(),
+            'engagements' => Engagement::select('id', 'reference', 'client_id', 'amount')->get(),
+            'brandingOrders' => BrandingOrder::select('id', 'reference', 'client_id', 'amount')->get(),
+            'virtualAddressOrders' => VirtualAddressOrder::select('id', 'reference', 'client_id', 'amount')->get(),
         ]);
     }
 
@@ -48,21 +55,31 @@ class PaymentController extends Controller
     {
         $validated = $request->validate([
             'client_id' => ['required', 'exists:clients,id'],
-            'engagement_id' => ['required', 'exists:engagements,id'],
+            'payable_type' => ['required', Rule::in(array_keys(Payment::PAYABLE_TYPES))],
+            'payable_id' => ['required', 'integer'],
             'amount' => ['required', 'numeric', 'min:0'],
             'type' => ['required', 'in:full,deposit,balance,refund'],
             'provider' => ['required', 'in:paystack,bank_transfer,other'],
             'status' => ['required', 'in:pending,success,failed,refunded'],
         ]);
 
+        $modelClass = Payment::PAYABLE_TYPES[$validated['payable_type']];
+        $payable = $modelClass::where('client_id', $validated['client_id'])->findOrFail($validated['payable_id']);
+
         $payment = Payment::create([
-            ...$validated,
+            'client_id' => $validated['client_id'],
+            'payable_type' => $modelClass,
+            'payable_id' => $payable->id,
+            'amount' => $validated['amount'],
+            'type' => $validated['type'],
+            'provider' => $validated['provider'],
+            'status' => $validated['status'],
             'transaction_ref' => 'MANUAL_' . strtoupper(uniqid()),
             'paid_at' => $validated['status'] === 'success' ? now() : null,
         ]);
 
         if ($validated['status'] === 'success') {
-            $payment->engagement?->update(['paid' => true]);
+            $payable->update(['paid' => true]);
         }
 
         return back()->with('status', 'Payment recorded.');
@@ -84,7 +101,7 @@ class PaymentController extends Controller
         $payment->update($validated);
 
         if (($validated['status'] ?? null) === 'success') {
-            $payment->engagement?->update(['paid' => true]);
+            $payment->payable?->update(['paid' => true]);
         }
 
         return back()->with('status', 'Payment updated.');
@@ -107,9 +124,7 @@ class PaymentController extends Controller
             'paid_at' => now(),
         ]);
 
-        if ($payment->engagement) {
-            $payment->engagement->update(['paid' => true]);
-        }
+        $payment->payable?->update(['paid' => true]);
 
         return back()->with('status', 'Payment confirmed.');
     }

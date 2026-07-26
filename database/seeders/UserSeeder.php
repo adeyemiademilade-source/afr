@@ -19,6 +19,7 @@ class UserSeeder extends Seeder
         User::factory()->create([
             'name' => 'Adewale Okafor',
             'email' => 'admin@formation.ng',
+            'phone' => '+2348012345678',
             'role' => 'admin',
             'password' => Hash::make('password'),
             'email_verified_at' => now(),

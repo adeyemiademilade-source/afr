@@ -7,12 +7,13 @@ import autoTable from "jspdf-autotable";
 import { route } from "ziggy-js";
 
 // Keep in sync with Admin/Users/Index.tsx.
-const ROLE_OPTIONS = ["admin", "staff", "advisor", "customer"];
+const ROLE_OPTIONS = ["agent", "staff", "vendor", "client", "admin"];
 const ROLE_COLOR: Record<string, string> = {
   admin: "#0F3D2E",
   staff: "#0B6E4F",
-  advisor: "#C9A227",
-  customer: "rgba(10,31,28,0.5)",
+  vendor: "#C9A227",
+  client: "rgba(10,31,28,0.5)",
+  agent: "rgba(10,31,28,0.5)",
 };
 
 function roleColor(role: string) {

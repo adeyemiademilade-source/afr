@@ -1,9 +1,23 @@
 import { Link } from "@inertiajs/react";
 
+interface PaginationLink {
+  url: string | null;
+  label: string;
+  active: boolean;
+}
+
+interface Paginator {
+  from: number | null;
+  to: number | null;
+  total: number;
+  last_page: number;
+  links: PaginationLink[];
+}
+
 // Expects Laravel's default paginate() shape (the paginator object itself,
 // e.g. the `clients` prop from ClientController@index — NOT a nested
 // `clients.meta`). Has from/to/total/last_page/links at the top level.
-export default function Pagination({ paginator }) {
+export default function Pagination({ paginator }: { paginator?: Paginator | null }) {
   if (!paginator || paginator.last_page <= 1) return null;
 
   return (
@@ -19,9 +33,9 @@ export default function Pagination({ paginator }) {
             preserveScroll
             className={`rounded-lg px-3 py-1.5 ${
               link.active
-                ? "bg-[#0F3D2E] text-white"
+                ? "bg-[#262444] text-white"
                 : link.url
-                ? "hover:bg-[#0A1F1C]/5"
+                ? "hover:bg-[#262444]/5"
                 : "pointer-events-none opacity-30"
             }`}
             dangerouslySetInnerHTML={{ __html: link.label }}

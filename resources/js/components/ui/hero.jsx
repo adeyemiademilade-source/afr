@@ -1,6 +1,12 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
 import { Search, ChevronDown, Menu, X, ShieldCheck, BadgeCheck, Star } from "lucide-react";
 import ImgSided from "../../../assets/img/right-img.png";
+// NOTE: adjust this path to wherever business-registration.tsx actually lives
+// in your Pages directory relative to this file.
+import { RegisterModal, ENTITY_TYPES, consumeResumeParams } from "@/pages/business-registration";
+import { checkBusinessNameAvailability } from "@/lib/checkBusinessName";
+
+const DEFAULT_ENTITY = ENTITY_TYPES.find((e) => e.id === "business-name") || ENTITY_TYPES[0];
 
 /**
  * Formation — Hero Section
@@ -24,7 +30,23 @@ const TRUST_POINTS = [
 export default function FormationHero() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [businessName, setBusinessName] = useState("");
-  const [checkState, setCheckState] = useState("idle"); // idle | checking | available | taken
+  const [checkState, setCheckState] = useState("idle"); // idle | checking | available | taken | error
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [modalStep, setModalStep] = useState("search");
+  const debounceRef = useRef(null);
+  const abortRef = useRef(null);
+
+  // If a mid-registration login/signup redirected back here (see
+  // RegisterModal's redirect_to), reopen the modal at the payment step
+  // instead of losing progress.
+  useEffect(() => {
+    const resume = consumeResumeParams(DEFAULT_ENTITY.id);
+    if (resume) {
+      setBusinessName(resume.name);
+      setModalStep("payment");
+      setRegisterOpen(true);
+    }
+  }, []);
 
   const statusCopy = useMemo(() => {
     switch (checkState) {
@@ -34,27 +56,67 @@ export default function FormationHero() {
         return { text: `"${businessName}" looks available`, tone: "available" };
       case "taken":
         return { text: `"${businessName}" is already registered`, tone: "taken" };
+      case "error":
+        return { text: "Couldn't reach the CAC register — try again", tone: "taken" };
       default:
         return null;
     }
   }, [checkState, businessName]);
 
+  // Clean up any in-flight request/timer on unmount
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(debounceRef.current);
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  function handleCheckName() {
+    if (!businessName.trim()) {
+      document.getElementById("business-name")?.focus();
+      return;
+    }
+    setModalStep("search");
+    setRegisterOpen(true);
+  }
+
+  function runCheck(value) {
+    setCheckState("checking");
+    window.clearTimeout(debounceRef.current);
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    (async () => {
+      try {
+        const result = await checkBusinessNameAvailability(value.trim(), {
+          signal: controller.signal,
+        });
+        setCheckState(result.available ? "available" : "taken");
+      } catch (err) {
+        if (err.name === "AbortError" || err.name === "CanceledError") return;
+        setCheckState("error");
+      }
+    })();
+  }
+
   function handleNameChange(e) {
     const value = e.target.value;
     setBusinessName(value);
+
+    window.clearTimeout(debounceRef.current);
+    abortRef.current?.abort();
+
     if (!value.trim()) {
       setCheckState("idle");
       return;
     }
+
     setCheckState("checking");
-    // Simulated lookup — deterministic on string length so the demo feels alive
-    window.clearTimeout(handleNameChange._t);
-    handleNameChange._t = window.setTimeout(() => {
-      setCheckState(value.trim().length % 4 === 0 ? "taken" : "available");
-    }, 700);
+    debounceRef.current = window.setTimeout(() => runCheck(value), 450);
   }
 
   return (
+    <>
     <div className="bg-[#ececfc] font-sans antialiased">
       
       
@@ -107,7 +169,10 @@ export default function FormationHero() {
                     className="w-full rounded-xl border border-[#0A1F1C]/15 bg-white py-3.5 pl-11 pr-4 text-[15px] text-[#0A1F1C] placeholder:text-[#0A1F1C]/35 shadow-sm outline-none transition-shadow focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15"
                   />
                 </div>
-                <button className="shrink-0 rounded-xl bg-blue-500 px-6 py-3.5 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/15">
+                <button
+                  onClick={handleCheckName}
+                  className="shrink-0 rounded-xl bg-blue-500 px-6 py-3.5 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/15"
+                >
                   Check name
                 </button>
               </div>
@@ -134,6 +199,14 @@ export default function FormationHero() {
                       <span className="h-2 w-2 animate-pulse rounded-full bg-[#0A1F1C]/40" />
                     )}
                     {statusCopy.text}
+                    {checkState === "error" && (
+                      <button
+                        onClick={() => runCheck(businessName)}
+                        className="font-semibold text-blue-500 hover:text-blue-600"
+                      >
+                        Try again
+                      </button>
+                    )}
                   </p>
                 )}
               </div>
@@ -212,5 +285,15 @@ export default function FormationHero() {
         </div>
       </section>
     </div>
+
+    {registerOpen && (
+      <RegisterModal
+        entity={DEFAULT_ENTITY}
+        initialQuery={businessName}
+        initialStep={modalStep}
+        onClose={() => setRegisterOpen(false)}
+      />
+    )}
+    </>
   );
 }

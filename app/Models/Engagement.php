@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasReference;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -64,10 +65,10 @@ class Engagement extends Model
         return $this->hasMany(Document::class);
     }
 
-    public function payments(): HasMany
+    public function payments(): MorphMany
     {
-        return $this->hasMany(Payment::class);
-    }
+        return $this->morphMany(Payment::class, 'payable');
+    }   
 
     public function complianceObligations(): HasMany
     {

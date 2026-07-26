@@ -23,7 +23,8 @@ export default function Index({
   filters, 
   clients = [],     // Added default fallback array
   advisors = [],    // Added default fallback array
-  packages = []     // Added default fallback array
+  packages = [],    // Added default fallback array
+  vendors = [],     // Vendors eligible for job assignment
 }: { 
   engagements: any; 
   boardEngagements: any; 
@@ -31,10 +32,12 @@ export default function Index({
   filters: any; 
   clients?: any[]; 
   advisors?: any[]; 
-  packages?: any[] 
+  packages?: any[];
+  vendors?: any[];
 }) {
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState<any>(null);
+  const [vendorPick, setVendorPick] = useState<Record<number, string>>({});
 
   const createForm = useForm({ client_id: "", advisor_id: "", package_id: "", documents_required: 2, notes: "" });
   const editForm = useForm({ advisor_id: "", sla_status: "on_track", notes: "" });
@@ -49,6 +52,16 @@ export default function Index({
 
   function updateStatus(engagement: any, status: string) {
     router.patch(route("admin.engagements.update", engagement.id), { status }, { preserveScroll: true });
+  }
+
+  function assignVendor(engagement: any) {
+    const vendorId = vendorPick[engagement.id];
+    if (!vendorId) return;
+    router.post(
+      route("admin.job-assignments.store"),
+      { vendor_id: vendorId, assignable_type: "engagement", assignable_id: engagement.id },
+      { preserveScroll: true }
+    );
   }
 
   function submitCreate(e: any) {
@@ -112,6 +125,9 @@ export default function Index({
         </div>
 
         {view === "board" ? (
+            // Board cards show the assigned vendor (read-only) — assigning
+            // a vendor still happens from list view's picker below, since
+            // there's no natural spot for a dropdown+button on a drag card.
             <Board engagements={boardEngagements} />
         ) : (
             <>
@@ -126,6 +142,7 @@ export default function Index({
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3">SLA</th>
                     <th className="px-4 py-3">Amount</th>
+                    <th className="px-4 py-3">Vendor</th>
                     <th className="px-4 py-3"></th>
                     </tr>
                 </thead>
@@ -143,6 +160,32 @@ export default function Index({
                         </td>
                         <td className="px-4 py-3"><StatusBadge label={e.sla_status} tone={SLA_TONE[e.sla_status as keyof typeof SLA_TONE]} /></td>
                         <td className="px-4 py-3">₦{Number(e.amount).toLocaleString()}</td>
+                        <td className="px-4 py-3">
+                        {e.vendor_assignment ? (
+                            <span className="text-[12.5px] text-[#0A1F1C]/70">
+                            {e.vendor_assignment.vendor?.name}
+                            <span className="ml-1 text-[#0A1F1C]/40">({e.vendor_assignment.status})</span>
+                            </span>
+                        ) : (
+                            <div className="flex items-center gap-1.5">
+                            <select
+                                value={vendorPick[e.id] || ""}
+                                onChange={(ev) => setVendorPick({ ...vendorPick, [e.id]: ev.target.value })}
+                                className="rounded-lg border border-[#0A1F1C]/15 px-1.5 py-1 text-[12px]"
+                            >
+                                <option value="">Assign…</option>
+                                {vendors?.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                            </select>
+                            <button
+                                onClick={() => assignVendor(e)}
+                                disabled={!vendorPick[e.id]}
+                                className="text-[12px] font-medium text-blue-600 hover:underline disabled:text-[#0A1F1C]/20"
+                            >
+                                Go
+                            </button>
+                            </div>
+                        )}
+                        </td>
                         <td className="px-4 py-3 text-right">
                         <button onClick={() => openEdit(e)} className="font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]">Edit</button>
                         </td>

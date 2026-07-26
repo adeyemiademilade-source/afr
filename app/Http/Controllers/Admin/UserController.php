@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -13,9 +14,17 @@ use Inertia\Response;
 class UserController extends Controller
 {
     /**
-     * Roles available in the system. Adjust to match your actual role set.
+     * Same { value, label } shape ModulePermissionController already
+     * sends for its roles page — kept consistent so a shared frontend
+     * role-picker component could serve both, if useful.
      */
-    private const ROLES = ['admin', 'staff', 'advisor', 'customer'];
+    private function roleOptions()
+    {
+        return collect(UserRole::cases())->map(fn (UserRole $role) => [
+            'value' => $role->value,
+            'label' => $role->label(),
+        ]);
+    }
 
     public function index(): Response
     {
@@ -23,6 +32,7 @@ class UserController extends Controller
             'users' => User::select('id', 'name', 'email', 'role', 'email_verified_at', 'created_at')
                 ->latest()
                 ->get(),
+            'roles' => $this->roleOptions(),
         ]);
     }
 
@@ -30,6 +40,7 @@ class UserController extends Controller
     {
         return Inertia::render('admin/users/Show', [
             'user' => $user->only(['id', 'name', 'email', 'role', 'email_verified_at', 'created_at', 'updated_at']),
+            'roles' => $this->roleOptions(),
         ]);
     }
 
@@ -39,7 +50,7 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8'],
-            'role' => ['required', 'string', Rule::in(self::ROLES)],
+            'role' => ['required', Rule::enum(UserRole::class)],
         ]);
 
         User::create([
@@ -57,7 +68,7 @@ class UserController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'role' => ['required', 'string', Rule::in(self::ROLES)],
+            'role' => ['required', Rule::enum(UserRole::class)],
             'password' => ['nullable', 'string', 'min:8'],
         ]);
 
@@ -89,8 +100,17 @@ class UserController extends Controller
     public function updateRole(Request $request, User $user)
     {
         $validated = $request->validate([
-            'role' => ['required', 'string', Rule::in(self::ROLES)],
+            'role' => ['required', Rule::enum(UserRole::class)],
         ]);
+
+        // Guard against an admin locking themselves out of the admin
+        // panel by demoting their own account away from 'admin' — same
+        // spirit as the self-delete guard in destroy() above.
+        abort_if(
+            $user->id === auth()->id() && $validated['role'] !== UserRole::Admin->value,
+            403,
+            "You can't change your own role away from admin."
+        );
 
         $user->update(['role' => $validated['role']]);
 

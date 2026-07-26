@@ -35,4 +35,38 @@ return [
         ],
     ],
 
+    'prembly' => [
+        'base_url' => env('PREMBLY_BASE_URL', 'https://api.prembly.com'),
+        'app_id' => env('PREMBLY_APP_ID'),
+        'api_key' => env('PREMBLY_API_KEY'),
+    ],
+
+    'cac_vas' => [
+        'base_url' => env('CAC_VAS_BASE_URL'),
+        'api_key' => env('CAC_VAS_API_KEY'),
+    ],
+    'mono' => [
+        'base_url' => env('MONO_BASE_URL', 'https://api.withmono.com'),
+        'secret_key' => env('MONO_SECRET_KEY'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | CAC Name Search Provider
+    |--------------------------------------------------------------------------
+    |
+    | Which API powers the business-name availability check: 'prembly' or
+    | 'mono'. Bound in CacNameSearchServiceProvider — see that file for how
+    | this value resolves to a concrete App\Contracts\CacNameSearchProvider.
+    |
+    */
+    'cac_name_search' => [
+        'driver' => env('CAC_NAME_SEARCH_DRIVER', 'prembly'),
+    ],
+
+    'paystack' => [
+        'secret_key' => env('PAYSTACK_SECRET_KEY'),
+        'public_key' => env('PAYSTACK_PUBLIC_KEY'),
+    ],
+
 ];

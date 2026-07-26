@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\BrandingOrder;
+use App\Models\JobAssignment;
+use App\Models\Vendor;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,9 +23,26 @@ class BrandingOrderController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        // Attach each order's current vendor assignment (if any) without
+        // needing a morphMany relation on the BrandingOrder model itself —
+        // queried directly against job_assignments by assignable_id.
+        $assignments = JobAssignment::where('assignable_type', BrandingOrder::class)
+            ->whereIn('assignable_id', $orders->pluck('id'))
+            ->with('vendor:id,name')
+            ->latest()
+            ->get()
+            ->unique('assignable_id')
+            ->keyBy('assignable_id');
+
+        $orders->getCollection()->transform(function ($order) use ($assignments) {
+            $order->vendor_assignment = $assignments->get($order->id);
+            return $order;
+        });
+
         return Inertia::render('admin/branding-orders/Index', [
             'orders' => $orders,
             'filters' => $request->only(['status']),
+            'vendors' => Vendor::where('is_active', true)->orderBy('name')->get(['id', 'name']),
         ]);
     }
 

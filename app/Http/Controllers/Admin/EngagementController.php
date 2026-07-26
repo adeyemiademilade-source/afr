@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Advisor;
 use App\Models\Engagement;
+use App\Models\JobAssignment;
+use App\Models\Vendor;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,13 +27,39 @@ class EngagementController extends Controller
             )
             ->latest();
 
+        $engagements = $view === 'board' ? null : $query->paginate(20)->withQueryString();
+        $boardEngagements = $view === 'board' ? $query->get() : null;
+
+        // Attach each engagement's current vendor assignment (if any) —
+        // same approach used for branding/digital-marketing orders, no
+        // morphMany relation needed on Engagement itself. Covers both
+        // the list view (paginated) and board view (plain collection).
+        $ids = $view === 'board'
+            ? $boardEngagements->pluck('id')
+            : collect($engagements->items())->pluck('id');
+
+        $assignments = JobAssignment::where('assignable_type', Engagement::class)
+            ->whereIn('assignable_id', $ids)
+            ->with('vendor:id,name')
+            ->latest()
+            ->get()
+            ->unique('assignable_id')
+            ->keyBy('assignable_id');
+
+        if ($view === 'board') {
+            $boardEngagements->each(fn ($e) => $e->vendor_assignment = $assignments->get($e->id));
+        } else {
+            $engagements->getCollection()->each(fn ($e) => $e->vendor_assignment = $assignments->get($e->id));
+        }
+
         return Inertia::render('admin/engagements/Index', [
             // Board view needs every matching engagement grouped by status,
             // not one paginated page, so it skips paginate() entirely.
-            'engagements' => $view === 'board' ? null : $query->paginate(20)->withQueryString(),
-            'boardEngagements' => $view === 'board' ? $query->get() : null,
+            'engagements' => $engagements,
+            'boardEngagements' => $boardEngagements,
             'view' => $view,
             'filters' => $request->only(['status', 'sla_status']),
+            'vendors' => Vendor::where('is_active', true)->orderBy('name')->get(['id', 'name']),
         ]);
     }
 

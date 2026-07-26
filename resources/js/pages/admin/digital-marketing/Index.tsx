@@ -10,9 +10,10 @@ import AdminLayout from "@/layouts/admin/layout";
 
 const STATUS_OPTIONS = ["pending_payment", "onboarding", "in_progress", "paused", "completed", "cancelled"];
 
-export default function Index({ orders, filters, clients, engagements, packages, advisors }: { orders: any; filters: any; clients: any[]; engagements: any[]; packages: any[]; advisors: any[] }) {
+export default function Index({ orders, filters, clients, engagements, packages, advisors, vendors }: { orders: any; filters: any; clients: any[]; engagements: any[]; packages: any[]; advisors: any[]; vendors: any[] }) {
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [vendorPick, setVendorPick] = useState<Record<number, string>>({});
 
   const createForm = useForm({ client_id: "", engagement_id: "", package_id: "", scope: "" });
   const editForm = useForm({ status: "pending_payment", advisor_id: "", scope: "", notes: "" });
@@ -23,6 +24,16 @@ export default function Index({ orders, filters, clients, engagements, packages,
 
   function updateStatus(order: any, status: string) {
     router.patch(route("admin.digital-marketing.update", order.id), { status }, { preserveScroll: true });
+  }
+
+  function assignVendor(order: any) {
+    const vendorId = vendorPick[order.id];
+    if (!vendorId) return;
+    router.post(
+      route("admin.job-assignments.store"),
+      { vendor_id: vendorId, assignable_type: "digital-marketing-order", assignable_id: order.id },
+      { preserveScroll: true }
+    );
   }
 
   function submitCreate(e: React.FormEvent<HTMLFormElement>) {
@@ -77,6 +88,7 @@ export default function Index({ orders, filters, clients, engagements, packages,
                 <th className="px-4 py-3">Package</th>
                 <th className="px-4 py-3">Cycle</th>
                 <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Vendor</th>
                 <th className="px-4 py-3"></th>
                 </tr>
             </thead>
@@ -91,6 +103,32 @@ export default function Index({ orders, filters, clients, engagements, packages,
                     <select value={o.status} onChange={(e) => updateStatus(o, e.target.value)} className="rounded-lg border-none bg-transparent text-[13px] font-semibold">
                         {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
+                    </td>
+                    <td className="px-4 py-3">
+                    {o.vendor_assignment ? (
+                        <span className="text-[12.5px] text-[#0A1F1C]/70">
+                        {o.vendor_assignment.vendor?.name}
+                        <span className="ml-1 text-[#0A1F1C]/40">({o.vendor_assignment.status})</span>
+                        </span>
+                    ) : (
+                        <div className="flex items-center gap-1.5">
+                        <select
+                            value={vendorPick[o.id] || ""}
+                            onChange={(e) => setVendorPick({ ...vendorPick, [o.id]: e.target.value })}
+                            className="rounded-lg border border-[#0A1F1C]/15 px-1.5 py-1 text-[12px]"
+                        >
+                            <option value="">Assign…</option>
+                            {vendors?.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                        </select>
+                        <button
+                            onClick={() => assignVendor(o)}
+                            disabled={!vendorPick[o.id]}
+                            className="text-[12px] font-medium text-blue-600 hover:underline disabled:text-[#0A1F1C]/20"
+                        >
+                            Go
+                        </button>
+                        </div>
+                    )}
                     </td>
                     <td className="px-4 py-3 text-right">
                     <button onClick={() => openEdit(o)} className="font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]">Edit</button>

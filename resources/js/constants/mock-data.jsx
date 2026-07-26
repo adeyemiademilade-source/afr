@@ -19,6 +19,8 @@ import {
   BookOpen,
   User,
   Pin,
+  PlusCircle,
+  Users2Icon,
 } from "lucide-react";
 
 
@@ -50,9 +52,19 @@ export const Data = {
                 icon: Users,
             },
             {
+                title: 'Vendors',
+                href: '/admin/vendors',
+                icon: Users2Icon,
+            },
+            {
                 title: 'Advisors',
                 href: '/admin/advisors',
                 icon: UserCog,
+            },
+            {
+                title: 'Roles & Permissions',
+                href: '/admin/roles',
+                icon: ShieldCheck,
             },
         ],
         Clients: [
@@ -67,9 +79,46 @@ export const Data = {
                 icon: Users,
             },
             {
+                title: 'Vendors',
+                href: '/admin/vendors',
+                icon: Users2Icon,
+            },
+            {
                 title: 'Advisors',
                 href: '/admin/advisors',
                 icon: UserCog,
+            },
+            {
+                title: 'Roles & Permissions',
+                href: '/admin/roles',
+                icon: ShieldCheck,
+            },
+        ],
+        Vendors: [
+            {
+                title: 'Users',
+                href: '/admin/users',
+                icon: User,
+            },
+            {
+                title: 'Clients',
+                href: '/admin/clients',
+                icon: Users,
+            },
+            {
+                title: 'Vendors',
+                href: '/admin/vendors',
+                icon: Users2Icon,
+            },
+            {
+                title: 'Advisors',
+                href: '/admin/advisors',
+                icon: UserCog,
+            },
+            {
+                title: 'Roles & Permissions',
+                href: '/admin/roles',
+                icon: ShieldCheck,
             },
         ],
         Advisors: [
@@ -84,9 +133,46 @@ export const Data = {
                 icon: Users,
             },
             {
+                title: 'Vendors',
+                href: '/admin/vendors',
+                icon: Users2Icon,
+            },
+            {
                 title: 'Advisors',
                 href: '/admin/advisors',
                 icon: UserCog,
+            },
+            {
+                title: 'Roles & Permissions',
+                href: '/admin/roles',
+                icon: ShieldCheck,
+            },
+        ],
+        Roles: [
+            {
+                title: 'Users',
+                href: '/admin/users',
+                icon: User,
+            },
+            {
+                title: 'Clients',
+                href: '/admin/clients',
+                icon: Users,
+            },
+            {
+                title: 'Vendors',
+                href: '/admin/vendors',
+                icon: Users2Icon,
+            },
+            {
+                title: 'Advisors',
+                href: '/admin/advisors',
+                icon: UserCog,
+            },
+            {
+                title: 'Roles & Permissions',
+                href: '/admin/roles',
+                icon: ShieldCheck,
             },
         ],
         'Virtual-address': [
@@ -111,6 +197,47 @@ export const Data = {
                 title: 'Locations',
                 href: '/admin/locations',
                 icon: Pin,
+            },            
+        ],
+        Packages: [
+            {
+                title: 'Packages',
+                href: '/admin/packages',
+                icon: PackageIcon,
+            },
+            {
+                title: 'Services',
+                href: '/admin/services',
+                icon: Layers,
+            },            
+        ],
+        Services: [
+            {
+                title: 'Packages',
+                href: '/admin/packages',
+                icon: PackageIcon,
+            },
+            {
+                title: 'Services',
+                href: '/admin/services',
+                icon: Layers,
+            },            
+            {
+                title: 'Service Types',
+                href: '/admin/service-types',
+                icon: PlusCircle,
+            },            
+        ],
+        'Service-types': [            
+            {
+                title: 'Services',
+                href: '/admin/services',
+                icon: Layers,
+            },            
+            {
+                title: 'Service Types',
+                href: '/admin/service-types',
+                icon: PlusCircle,
             },            
         ],
     },
@@ -149,7 +276,7 @@ export const Data = {
             title: 'Digital Marketing',
             href: "/admin/digital-marketing",
             icon: Megaphone,
-        },
+        },        
         {
             title: 'Packages',
             href: "/admin/packages",
@@ -167,14 +294,10 @@ export const Data = {
         }
     ], 
     NAV_FOOTER_ITEMS: [
-        {
-            title: 'Repository',
-            href: 'https://github.com/laravel/react-starter-kit',
-            icon: FolderGit2,
-        },
+        
         {
             title: 'Documentation',
-            href: 'https://laravel.com/docs/starter-kits#react',
+            href: '#',
             icon: BookOpen,
         },
     ],

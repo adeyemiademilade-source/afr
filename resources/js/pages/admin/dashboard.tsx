@@ -1,7 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { dashboard } from '@/routes';
 import { route } from 'ziggy-js';
-import { Data } from '@/constants/mock-data'
+import { Data } from '@/constants/nav-data'
 
 export default function Dashboard() {
     

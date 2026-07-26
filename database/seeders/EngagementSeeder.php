@@ -25,27 +25,49 @@ class EngagementSeeder extends Seeder
 
         $advisors = Advisor::all();
         $packages = Package::all();
+        $clients = Client::all();
         $reference = 1;
 
-        foreach (Client::all() as $client) {
-            $numEngagements = fake()->numberBetween(1, 3);
+        if ($clients->isEmpty() || $packages->isEmpty()) {
+            return;
+        }
 
-            for ($j = 0; $j < $numEngagements; $j++) {
-                $package = $packages->random();
-                $requiredDocs = fake()->numberBetween(2, 6);
+        $makeEngagement = function (Client $client, Package $package) use (
+            &$reference, $advisors, $statuses, $slaStatuses
+        ) {
+            $requiredDocs = fake()->numberBetween(2, 6);
 
-                Engagement::create([
-                    'reference' => sprintf('ENG-%03d', $reference++),
-                    'client_id' => $client->id,
-                    'advisor_id' => $advisors->random()->id,
-                    'package_id' => $package->id,
-                    'status' => fake()->randomElement($statuses),
-                    'sla_status' => fake()->randomElement($slaStatuses),
-                    'amount' => $package->price,
-                    'paid' => fake()->boolean(80),
-                    'documents_required' => $requiredDocs,
-                    'documents_uploaded' => fake()->numberBetween(0, $requiredDocs),
-                ]);
+            return Engagement::create([
+                'reference' => sprintf('ENG-%03d', $reference++),
+                'client_id' => $client->id,
+                'advisor_id' => $advisors->random()->id,
+                'package_id' => $package->id,
+                'status' => fake()->randomElement($statuses),
+                'sla_status' => fake()->randomElement($slaStatuses),
+                'amount' => $package->price,
+                'paid' => fake()->boolean(80),
+                'documents_required' => $requiredDocs,
+                'documents_uploaded' => fake()->numberBetween(0, $requiredDocs),
+            ]);
+        };
+
+        // Guaranteed coverage first: every package — including the
+        // branding/virtual_address/digital_marketing bundles — gets at
+        // least one engagement, so BrandingOrderSeeder,
+        // VirtualAddressOrderSeeder, and DigitalMarketingOrderSeeder
+        // always have real engagements to attach orders to, instead of
+        // depending on random chance across Client::all().
+        foreach ($packages as $package) {
+            $makeEngagement($clients->random(), $package);
+        }
+
+        // Then layer on realistic variety: 0–2 additional engagements
+        // per client, picked from the full catalog at random.
+        foreach ($clients as $client) {
+            $extra = fake()->numberBetween(0, 2);
+
+            for ($j = 0; $j < $extra; $j++) {
+                $makeEngagement($client, $packages->random());
             }
         }
     }

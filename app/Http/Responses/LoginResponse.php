@@ -2,10 +2,13 @@
 
 namespace App\Http\Responses;
 
+use App\Http\Responses\Concerns\RedirectsToRoleDashboard;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
 
 class LoginResponse implements LoginResponseContract
 {
+    use RedirectsToRoleDashboard;
+
     /**
      * Create an HTTP response that represents the object.
      *
@@ -14,14 +17,7 @@ class LoginResponse implements LoginResponseContract
      */
     public function toResponse($request)
     {
-        $user = $request->user();
-
-        // Check roles and redirect accordingly
-        if ($user->hasRole('admin')) {
-            return redirect()->route('admin.dashboard');
-        }
-
-        // Default fallback route
-        return redirect()->route('dashboard');
+        return $this->inlineAuthRedirect($request)
+            ?? redirect()->route($this->dashboardRouteFor($request->user()));
     }
 }

@@ -1,0 +1,60 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\ServiceType;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
+
+class ServiceTypeSeeder extends Seeder
+{
+    /**
+     * Run the database seeds.
+     *
+     * The first block is the original registration-type catalogue.
+     * The second block is the corporate-services catalogue from
+     * resources/js/components/nav/service-drop-down.jsx — "Branding" and
+     * "Digital Marketing" already exist above, so updateOrCreate() (keyed
+     * on slug) reuses those two rows instead of duplicating them.
+     */
+    public function run(): void
+    {
+        $types = [
+            'Business Name',
+            'Private Limited Company',
+            'Public Limited Company',
+            'Limited Liability Partnership',
+            'Incorporated Trustees (NGO)',
+            'Trademark',
+            'Name Reservation',
+            'TIN / VAT',
+            'Branding',
+            'Virtual Address',
+            'Digital Marketing',
+
+            // --- corporate services catalogue (service-drop-down.jsx) ---
+            'Address',
+            'HR Operations',
+            'Accounting',
+            'Corporate Secretarial',
+            'Tax Advisory & Regularization',
+            'Corporate Banking',
+            'Intellectual Property Protection',
+            'Data Protection & Governance',
+            'Export Licence',
+            'Free Trade Enterprise',
+            'Compliance, License & Regulatory',
+        ];
+
+        foreach ($types as $index => $name) {
+            ServiceType::updateOrCreate(
+                ['slug' => Str::slug($name)],
+                [
+                    'name' => $name,
+                    'is_active' => true,
+                    'sort_order' => $index,
+                ]
+            );
+        }
+    }
+}

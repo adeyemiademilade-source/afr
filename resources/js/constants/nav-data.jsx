@@ -1,0 +1,221 @@
+import { Link } from "@inertiajs/react";
+import {route} from "ziggy-js";
+import { dashboard } from "@/routes";
+//import { clients } from "@/routes/admin/clients";
+import {
+  FileText, Users, CreditCard,
+  UserCog, Building2, MapPin, Layers,
+  ShieldCheck,
+  Palette,
+  Megaphone,
+  PackageIcon,
+  LayoutGrid,  
+  BookOpen,
+  User,
+  Pin,
+  PlusCircle,
+  Users2Icon,
+  Search,
+} from "lucide-react";
+
+// Shared "Users" section sub-nav. `module` matches the `module:<key>`
+// route middleware in routes/admin.php — that's the single source of
+// truth for who can reach a given resource. `adminOnly: true` is for
+// routes that are gated with the plain `role:admin` middleware instead
+// (i.e. not a toggleable module at all), so they never show up for
+// staff/agent/vendor no matter what /admin/roles grants.
+const USERS_SECTION_NAV = [
+    {
+        title: 'Users',
+        href: '/admin/users',
+        icon: User,
+        module: 'users',
+    },
+    {
+        title: 'Clients',
+        href: '/admin/clients',
+        icon: Users,
+        module: 'clients',
+    },
+    {
+        title: 'Vendors',
+        href: '/admin/vendors',
+        icon: Users2Icon,
+        module: 'vendors',
+    },
+    {
+        title: 'Advisors',
+        href: '/admin/advisors',
+        icon: UserCog,
+        module: 'advisors',
+    },
+    {
+        title: 'Roles & Permissions',
+        href: '/admin/roles',
+        icon: ShieldCheck,
+        adminOnly: true,
+    },
+];
+
+const VIRTUAL_ADDRESS_SECTION_NAV = [
+    {
+        title: 'Virtual Address Orders',
+        href: '/admin/virtual-address',
+        icon: MapPin,
+        module: 'virtual-address',
+    },
+    {
+        title: 'Locations',
+        href: '/admin/locations',
+        icon: Pin,
+        module: 'locations',
+    },
+];
+
+const PACKAGES_SECTION_NAV = [
+    {
+        title: 'Packages',
+        href: '/admin/packages',
+        icon: PackageIcon,
+        module: 'packages',
+    },
+    {
+        title: 'Services',
+        href: '/admin/services',
+        icon: Layers,
+        module: 'services',
+    },
+    {
+        title: 'Service Types',
+        href: '/admin/service-types',
+        icon: PlusCircle,
+        module: 'service-types',
+    },
+];
+
+export const Data = {
+    ADMIN_SIDE_NAV_ITEMS: {
+        Users: USERS_SECTION_NAV,
+        Clients: USERS_SECTION_NAV,
+        Vendors: USERS_SECTION_NAV,
+        Advisors: USERS_SECTION_NAV,
+        Roles: USERS_SECTION_NAV,
+        'Virtual-address': VIRTUAL_ADDRESS_SECTION_NAV,
+        Locations: VIRTUAL_ADDRESS_SECTION_NAV,
+        Packages: PACKAGES_SECTION_NAV,
+        Services: PACKAGES_SECTION_NAV,
+        'Service-types': PACKAGES_SECTION_NAV,
+    },
+    NAV_ITEMS: [
+        {
+            title: 'Dashboard',
+            href: "/admin/dashboard",
+            icon: LayoutGrid,
+            adminOnly: true, // route is role:admin-only (see admin.php)
+        },
+        {
+            title: 'Engagements',
+            href: "/admin/engagements",
+            icon: Building2,
+            module: 'engagements',
+        },
+        {
+            title: 'CAC Name Searches',
+            href: "/admin/cac-name-searches",
+            icon: Search,
+            module: 'cac-name-searches',
+        },
+        {
+            title: 'Compliance',
+            href: "/admin/compliance-obligations",
+            icon: ShieldCheck,
+            module: 'compliance-obligations',
+        },
+        {
+            title: 'Documents',
+            href: "/admin/documents",
+            icon: FileText,
+            module: 'documents',
+        },
+        {
+            title: 'Branding',
+            href: "/admin/branding-orders",
+            icon: Palette,
+            module: 'branding-orders',
+        },
+        {
+            title: 'Virtual Address',
+            href: "/admin/virtual-address",
+            icon: MapPin,
+            module: 'virtual-address',
+        },
+        {
+            title: 'Digital Marketing',
+            href: "/admin/digital-marketing",
+            icon: Megaphone,
+            module: 'digital-marketing',
+        },
+        {
+            title: 'Packages',
+            href: "/admin/packages",
+            icon: PackageIcon,
+            module: 'packages',
+        },
+        {
+            title: 'Payments',
+            href: "/admin/payments",
+            icon: CreditCard,
+            module: 'payments',
+        },
+        {
+            title: 'Users',
+            href: "/admin/users",
+            icon: User,
+            module: 'users',
+        }
+    ], 
+    NAV_FOOTER_ITEMS: [
+        
+        {
+            title: 'Documentation',
+            href: '#',
+            icon: BookOpen,
+        },
+    ],
+    SAMPLE_CARDS: [
+        { label: "Clients",             icon: Users,       route: "admin.clients.index",              module: 'clients' },
+        { label: "Engagements",         icon: Building2,   route: "admin.engagements.index",          module: 'engagements' },
+        { label: "Documents",           icon: FileText,    route: "admin.documents.index",            module: 'documents' },
+        { label: "Payments",            icon: CreditCard,  route: "admin.payments.index",             module: 'payments' },
+        { label: "Compliance",          icon: ShieldCheck, route: "admin.compliance-obligations.index", module: 'compliance-obligations' },
+        { label: "Branding Orders",     icon: Palette,     route: "admin.branding-orders.index",      module: 'branding-orders' },
+        { label: "Virtual Address",     icon: MapPin,      route: "admin.virtual-address.index",      module: 'virtual-address' },
+        { label: "Digital Marketing",   icon: Megaphone,   route: "admin.digital-marketing.index",    module: 'digital-marketing' },
+        { label: "Packages",            icon: PackageIcon, route: "admin.packages.index",              module: 'packages' },
+        { label: "Advisors",            icon: UserCog,     route: "admin.advisors.index",              module: 'advisors' },
+    ],
+};
+
+/**
+ * Filter a nav item list down to what the current user is actually
+ * allowed to see, using the `accessibleModules` prop shared from
+ * HandleInertiaRequests (which mirrors the `module:` route middleware).
+ *
+ * - Items with no `module` and no `adminOnly` are always shown (e.g. a
+ *   footer "Documentation" link).
+ * - `adminOnly` items only show for admins — they map to routes gated by
+ *   plain `role:admin`, not a toggleable module, so no roles-page setting
+ *   can ever surface them for anyone else.
+ * - `module` items show only if that key is in `accessibleModules`.
+ */
+export function filterNavItemsByAccess(items, { accessibleModules = [], isAdmin = false } = {}) {
+    return items.filter((item) => {
+        if (item.adminOnly) {
+            return isAdmin;
+        }
+        if (item.module) {
+            return isAdmin || accessibleModules.includes(item.module);
+        }
+        return true;
+    });
+}
