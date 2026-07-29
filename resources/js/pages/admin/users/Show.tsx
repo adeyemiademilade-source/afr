@@ -1,4 +1,4 @@
-import { Head, Link, router } from "@inertiajs/react";
+import { Head, Link, router, usePage } from "@inertiajs/react";
 import { useEffect, useRef, useState } from "react";
 
 import jsPDF from "jspdf";
@@ -75,7 +75,7 @@ function ExportMenu({ onCsv, onPdf }: { onCsv: () => void; onPdf: () => void }) 
 }
 
 function exportUserCsv(user: any) {
-  const headers = ["Name", "Email", "Role", "Verified", "Joined", "Last updated"];
+  const headers = ["Name", "Email", "Role", "Verified", "Status", "Joined", "Last updated"];
   const escapeCsv = (val: unknown) => {
     const str = String(val ?? "");
     return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
@@ -85,6 +85,7 @@ function exportUserCsv(user: any) {
     user.email,
     user.role,
     user.email_verified_at ? "Yes" : "No",
+    user.disabled_at ? "Disabled" : "Active",
     formatDate(user.created_at),
     formatDate(user.updated_at),
   ];
@@ -118,6 +119,7 @@ function exportUserPdf(user: any) {
     body: [
       ["Role", user.role],
       ["Verified", user.email_verified_at ? "Yes" : "No"],
+      ["Status", user.disabled_at ? "Disabled" : "Active"],
       ["Joined", formatDate(user.created_at)],
       ["Last updated", formatDate(user.updated_at)],
     ],
@@ -130,15 +132,43 @@ function exportUserPdf(user: any) {
 }
 
 export default function Show({ user }: { user: any }) {
+  const { auth } = usePage().props as any;
+  const isSelf = auth?.user?.id === user.id;
+
   const [role, setRole] = useState(user.role);
   const [savingRole, setSavingRole] = useState(false);
   const roleChanged = role !== user.role;
+
+  const [togglingVerification, setTogglingVerification] = useState(false);
+  const [togglingStatus, setTogglingStatus] = useState(false);
+  const isDisabled = !!user.disabled_at;
 
   function saveRole() {
     setSavingRole(true);
     router.patch(route("admin.users.updateRole", user.id), { role }, {
       preserveScroll: true,
       onFinish: () => setSavingRole(false),
+    });
+  }
+
+  function toggleVerification() {
+    setTogglingVerification(true);
+    router.patch(route("admin.users.toggleVerification", user.id), {}, {
+      preserveScroll: true,
+      onFinish: () => setTogglingVerification(false),
+    });
+  }
+
+  function toggleStatus() {
+    const message = isDisabled
+      ? `Re-enable ${user.name}'s account? They'll be able to log in again.`
+      : `Disable ${user.name}'s account? They won't be able to log in until you re-enable it.`;
+    if (!confirm(message)) return;
+
+    setTogglingStatus(true);
+    router.patch(route("admin.users.toggleStatus", user.id), {}, {
+      preserveScroll: true,
+      onFinish: () => setTogglingStatus(false),
     });
   }
 
@@ -170,23 +200,37 @@ export default function Show({ user }: { user: any }) {
               <h1 className="text-[22px] font-semibold text-[#0A1F1C]">{user.name}</h1>
               <p className="mt-1 text-[13.5px] text-[#0A1F1C]/60">{user.email}</p>
             </div>
-            <span
-              className="rounded-full px-3 py-1 text-[12px] font-semibold"
-              style={{ color: roleColor(user.role), backgroundColor: `${roleColor(user.role)}14` }}
-            >
-              {user.role}
-            </span>
+            <div className="flex items-center gap-2">
+              {isDisabled && (
+                <span className="rounded-full bg-[#B3401F]/10 px-3 py-1 text-[12px] font-semibold text-[#B3401F]">
+                  Disabled
+                </span>
+              )}
+              <span
+                className="rounded-full px-3 py-1 text-[12px] font-semibold"
+                style={{ color: roleColor(user.role), backgroundColor: `${roleColor(user.role)}14` }}
+              >
+                {user.role}
+              </span>
+            </div>
           </div>
 
           <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[#0A1F1C]/8 pt-5 text-[13.5px]">
             <div>
               <dt className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Verification</dt>
-              <dd className="mt-1 font-medium">
+              <dd className="mt-1 flex items-center gap-2 font-medium">
                 {user.email_verified_at ? (
                   <span className="text-[#0B6E4F]">Verified · {formatDate(user.email_verified_at)}</span>
                 ) : (
                   <span className="text-[#B3401F]">Not verified</span>
                 )}
+                <button
+                  onClick={toggleVerification}
+                  disabled={togglingVerification}
+                  className="print:hidden text-[12px] font-semibold text-[#0A1F1C]/40 underline decoration-dotted underline-offset-2 disabled:opacity-40"
+                >
+                  {togglingVerification ? "Saving…" : user.email_verified_at ? "Mark unverified" : "Mark verified"}
+                </button>
               </dd>
             </div>
             <div>
@@ -204,36 +248,66 @@ export default function Show({ user }: { user: any }) {
           </dl>
         </div>
 
-        {/* Role assignment card */}
-        <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-6 print:hidden">
-          <h2 className="text-[13.5px] font-semibold text-[#0A1F1C]">Role assignment</h2>
-          <p className="mt-1 text-[12.5px] text-[#0A1F1C]/50">
-            Change this user's role. This updates permissions immediately.
-          </p>
+        <div className="space-y-5 print:hidden">
+          {/* Role assignment card */}
+          <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-6">
+            <h2 className="text-[13.5px] font-semibold text-[#0A1F1C]">Role assignment</h2>
+            <p className="mt-1 text-[12.5px] text-[#0A1F1C]/50">
+              Change this user's role. This updates permissions immediately.
+            </p>
 
-          <div className="relative mt-4">
-            <select
-              id="role-assignment"
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className="peer w-full rounded-lg border border-[#0A1F1C]/12 bg-white px-3 pb-2 pt-5 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+            <div className="relative mt-4">
+              <select
+                id="role-assignment"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                className="peer w-full rounded-lg border border-[#0A1F1C]/12 bg-white px-3 pb-2 pt-5 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+              >
+                {ROLE_OPTIONS.map((r) => (
+                  <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>
+                ))}
+              </select>
+              <label htmlFor="role-assignment" className="pointer-events-none absolute left-3 top-2 text-[11px] font-medium text-[#0F3D2E]/70">
+                Role
+              </label>
+            </div>
+
+            <button
+              onClick={saveRole}
+              disabled={!roleChanged || savingRole}
+              className="mt-3 w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-40"
             >
-              {ROLE_OPTIONS.map((r) => (
-                <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>
-              ))}
-            </select>
-            <label htmlFor="role-assignment" className="pointer-events-none absolute left-3 top-2 text-[11px] font-medium text-[#0F3D2E]/70">
-              Role
-            </label>
+              {savingRole ? "Saving…" : roleChanged ? "Update role" : "No changes"}
+            </button>
           </div>
 
-          <button
-            onClick={saveRole}
-            disabled={!roleChanged || savingRole}
-            className="mt-3 w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-40"
-          >
-            {savingRole ? "Saving…" : roleChanged ? "Update role" : "No changes"}
-          </button>
+          {/* Account status card */}
+          <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-6">
+            <h2 className="text-[13.5px] font-semibold text-[#0A1F1C]">Account status</h2>
+            <p className="mt-1 text-[12.5px] text-[#0A1F1C]/50">
+              {isDisabled
+                ? "This account is disabled and can't log in."
+                : "This account is active and can log in normally."}
+            </p>
+
+            {isSelf ? (
+              <p className="mt-4 text-[12.5px] text-[#0A1F1C]/40">
+                You can't disable your own account.
+              </p>
+            ) : (
+              <button
+                onClick={toggleStatus}
+                disabled={togglingStatus}
+                className={`mt-4 w-full rounded-lg py-2 text-[13.5px] font-semibold disabled:opacity-40 ${
+                  isDisabled
+                    ? "bg-[#0F3D2E] text-white"
+                    : "border border-[#B3401F]/30 bg-[#B3401F]/[0.06] text-[#B3401F]"
+                }`}
+              >
+                {togglingStatus ? "Saving…" : isDisabled ? "Enable account" : "Disable account"}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </>

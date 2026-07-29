@@ -14,7 +14,7 @@ class Client extends Model
     use HasFactory, HasReference, SoftDeletes;
 
     protected $fillable = [
-        'reference', 'user_id', 'name', 'email', 'phone',
+        'reference', 'user_id', 'advisor_id', 'name', 'email', 'phone',
         'location', 'kyc_status', 'lifetime_value',
     ];
 
@@ -66,4 +66,16 @@ class Client extends Model
     {
         return $this->hasMany(DigitalMarketingOrder::class);
     }
+
+    public function advisor(): BelongsTo 
+    { 
+        return $this->belongsTo(Advisor::class); 
+    }
+
+    public function messages(): HasMany 
+    { 
+        return $this->hasMany(Message::class); 
+    }
+
+    
 }

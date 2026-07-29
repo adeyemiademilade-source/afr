@@ -2,8 +2,9 @@ import { usePage } from '@inertiajs/react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { SidebarMenuButton, SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import type { BreadcrumbItem as BreadcrumbItemType } from '@/types';
-import { Bell, ChevronDown, ChevronsUpDown, Search, Settings } from 'lucide-react';
+import { ChevronsUpDown, Search, Settings } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './ui/dropdown-menu';
+import { NotificationBell } from './notification-bell';
 import { UserInfo } from './user-info';
 import { UserMenuContent } from './user-menu-content';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -32,10 +33,8 @@ export function AppSidebarHeader({
                     className="w-full rounded-xl border border-[#0A1F1C]/10 bg-[#F7F9F8] py-2 pl-9 pr-4 text-[13px] outline-none focus:border-[#0B6E4F]/40 focus:bg-white transition-colors" />
                 </div>
                 <div className="ml-auto flex items-center justify-end gap-2.5 ">
-                    <button className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/50 hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
-                        <Bell size={16} />
-                        <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#B3401F] text-[9px] font-bold text-white">3</span>
-                    </button>
+                    {/* Notification and Settings buttons */}
+                    <NotificationBell />
                     <button className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/50 hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
                         <Settings size={16} />
                     </button>
@@ -56,13 +55,7 @@ export function AppSidebarHeader({
                             <DropdownMenuContent
                                 className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg border-none bg-white"
                                 align="end"
-                                side={
-                                    isMobile
-                                        ? 'bottom'
-                                        : state === 'collapsed'
-                                        ? 'left'
-                                        : 'bottom'
-                                }
+                                side={'bottom'}
                             >
                                 <UserMenuContent user={auth.user} />
                             </DropdownMenuContent>

@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\CacNameSearchController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PackagesPageController;
+use App\Http\Controllers\GuestChatController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
 use Inertia\Inertia;
@@ -30,8 +32,24 @@ Route::inertia('admin-mock', 'admin-mock')->name('admin-mock');
 Route::inertia('admin-layout', 'admin-layout')->name('admin-layout');
 Route::inertia('document-templates', 'document-templates')->name('document-templates');
 
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
+
+    // Notifications — shared across every role (admin/staff/agent/vendor/
+    // client all pass through this same 'auth','verified' gate before
+    // hitting their own role-specific prefix in admin.php/client.php), so
+    // this lives here rather than in either of those files.
+    Route::get('notifications', [NotificationController::class, 'page'])
+        ->name('notifications.index');
+    Route::get('notifications/feed', [NotificationController::class, 'feed'])
+        ->name('notifications.feed');
+    Route::get('notifications/unread-count', [NotificationController::class, 'unreadCount'])
+        ->name('notifications.unread-count');
+    Route::post('notifications/{notification}/read', [NotificationController::class, 'markAsRead'])
+        ->name('notifications.read');
+    Route::post('notifications/read-all', [NotificationController::class, 'markAllAsRead'])
+        ->name('notifications.read-all');
 });
 
 Route::middleware(['auth', 'role:admin'])->prefix('admin')
@@ -40,5 +58,12 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')
             Route::inertia('dashboard', 'admin/dashboard')->name('admin.dashboard');
         }
     );
+
+Route::prefix('guest-chat')->name('guest-chat.')->group(function () {
+    Route::get('availability', [GuestChatController::class, 'availability'])->name('availability');
+    Route::post('/', [GuestChatController::class, 'store'])->name('store');
+    Route::get('{guestConversation}', [GuestChatController::class, 'show'])->name('show');
+    Route::post('{guestConversation}/messages', [GuestChatController::class, 'sendMessage'])->name('messages.store');
+});
 
 require __DIR__.'/settings.php';

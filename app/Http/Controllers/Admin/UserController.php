@@ -29,7 +29,7 @@ class UserController extends Controller
     public function index(): Response
     {
         return Inertia::render('admin/users/Index', [
-            'users' => User::select('id', 'name', 'email', 'role', 'email_verified_at', 'created_at')
+            'users' => User::select('id', 'name', 'email', 'role', 'email_verified_at', 'disabled_at', 'created_at')
                 ->latest()
                 ->get(),
             'roles' => $this->roleOptions(),
@@ -39,7 +39,7 @@ class UserController extends Controller
     public function show(User $user): Response
     {
         return Inertia::render('admin/users/Show', [
-            'user' => $user->only(['id', 'name', 'email', 'role', 'email_verified_at', 'created_at', 'updated_at']),
+            'user' => $user->only(['id', 'name', 'email', 'role', 'email_verified_at', 'disabled_at', 'created_at', 'updated_at']),
             'roles' => $this->roleOptions(),
         ]);
     }
@@ -113,6 +113,42 @@ class UserController extends Controller
         );
 
         $user->update(['role' => $validated['role']]);
+
+        return back();
+    }
+
+    /**
+     * Manually flip a user's email verification flag. Lets an admin mark
+     * someone verified (e.g. confirmed identity out-of-band) or revoke a
+     * verification, without touching name/email/role.
+     */
+    public function toggleVerification(User $user)
+    {
+        // Deliberately not $user->update([...]) — email_verified_at isn't
+        // in User's #[Fillable] list on purpose (it shouldn't be settable
+        // via any request-validated array), so mass assignment would
+        // silently no-op here. Direct attribute + save() bypasses that.
+        $user->email_verified_at = $user->email_verified_at ? null : now();
+        $user->save();
+
+        return back();
+    }
+
+    /**
+     * Enable/disable a user's account. Disabling doesn't delete anything —
+     * it just blocks future logins (enforced in FortifyServiceProvider's
+     * authenticateUsing callback) until an admin re-enables it.
+     */
+    public function toggleStatus(User $user)
+    {
+        // Same spirit as the self-delete and self-demote guards above:
+        // an admin shouldn't be able to lock themselves out.
+        abort_if($user->id === auth()->id(), 403, "You can't disable your own account.");
+
+        // Same reasoning as toggleVerification above: disabled_at isn't
+        // fillable on purpose, so update() would silently no-op.
+        $user->disabled_at = $user->disabled_at ? null : now();
+        $user->save();
 
         return back();
     }

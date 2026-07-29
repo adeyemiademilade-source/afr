@@ -1,12 +1,13 @@
 import { Head, Link } from "@inertiajs/react";
 import { route } from "ziggy-js";
-import { Building2, Palette, Megaphone, MapPin } from "lucide-react";
+import { Building2, Palette, Megaphone, MapPin, ShoppingBag } from "lucide-react";
 
 const MODULES = [
   { label: "Business Registration", icon: Building2, routeName: "portal.business-registration.index" },
   { label: "Virtual Address", icon: MapPin, routeName: "portal.virtual-address.index" },
   { label: "Branding Orders", icon: Palette, routeName: "portal.branding-orders.index" },
   { label: "Digital Marketing", icon: Megaphone, routeName: "portal.digital-marketing.index" },
+  { label: "Individual Services", icon: ShoppingBag, routeName: "portal.services.browse" },
 ];
 
 export default function Dashboard() {

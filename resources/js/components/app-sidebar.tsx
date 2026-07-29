@@ -4,7 +4,7 @@ import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
-import { Data, filterNavItemsByAccess } from "@/constants/nav-data";
+import { Data, filterNavItemsByAccess, getDashboardHref } from "@/constants/nav-data";
 import {
     Sidebar,
     SidebarContent,
@@ -14,7 +14,6 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
 
 // `accessibleModules` and `auth.user` are shared from every request by
@@ -29,16 +28,20 @@ interface SidebarPageProps {
 export function AppSidebar() {
     const { props } = usePage<SidebarPageProps>();
     const accessibleModules = props.accessibleModules ?? [];
-    const isAdmin = props.auth?.user?.role === 'admin';
+    const role = props.auth?.user?.role;
+    const isAdmin = role === 'admin';
+    const isAgent = role === 'agent';
 
     const mainNavItems: NavItem[] = filterNavItemsByAccess(Data.NAV_ITEMS, {
         accessibleModules,
         isAdmin,
+        isAgent,
     });
 
     const footerNavItems: NavItem[] = filterNavItemsByAccess(Data.NAV_FOOTER_ITEMS, {
         accessibleModules,
         isAdmin,
+        isAgent,
     });
 
     return (
@@ -47,7 +50,7 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton className="hover:bg-transparent" size="lg" asChild>
-                            <Link href={dashboard()} prefetch>
+                            <Link href={getDashboardHref(role)} prefetch>
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>

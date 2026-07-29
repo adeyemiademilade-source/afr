@@ -37,7 +37,7 @@ export function UserInfo({
                     )}
                     {showRole && (
                         <span className="truncate text-xs text-muted-foreground">
-                            ({user.role} user)
+                            {user.role}
                         </span>
                     )}
                 </div>

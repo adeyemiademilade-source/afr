@@ -29,6 +29,9 @@ class ModuleSeeder extends Seeder
             ['key' => 'virtual-address', 'label' => 'Virtual Address Orders', 'description' => 'Virtual address subscriptions.', 'route_name' => 'admin.virtual-address.index', 'roles' => [$admin, $agent, $vendor]],
             ['key' => 'digital-marketing', 'label' => 'Digital Marketing Orders', 'description' => 'Digital marketing engagements.', 'route_name' => 'admin.digital-marketing.index', 'roles' => [$admin, $agent]],
             ['key' => 'users', 'label' => 'Users', 'description' => 'User accounts and role assignment.', 'route_name' => 'admin.users.index', 'roles' => [$admin]],
+            ['key' => 'service-orders', 'label' => 'Service Orders', 'description' => 'A la carte service purchases outside of packages.', 'route_name' => 'admin.service-orders.index', 'roles' => [$admin, $agent, $vendor]],
+            ['key' => 'advisor-chat', 'label' => 'Client Messages', 'description' => 'Chat with your assigned clients.', 'route_name' => 'admin.advisor-chat.index', 'roles' => [$agent]],
+            ['key' => 'guest-chat', 'label' => 'Website Visitor Chats', 'description' => 'Live chat with website visitors.', 'route_name' => 'admin.guest-chat.index', 'roles' => [$agent]],
         ];
 
         foreach ($modules as $module) {

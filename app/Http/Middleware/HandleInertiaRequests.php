@@ -63,7 +63,30 @@ class HandleInertiaRequests extends Middleware
                 'packages' => fn () => PackagesPageController::activePackages(),
                 'services' => fn () => PackagesPageController::activeServices(),
             ]),
+            // Feeds ChatWidget, mounted in ClientLayout for every client-role
+            // page. Guarded to the client role (rather than a route prefix,
+            // since — per ClientLayout's own note — the client role sits
+            // outside the module-permission system routes/client.php is
+            // grouped under) so admin/staff requests skip the extra queries.
+            ...($this->isClient($user) ? [
+                'client' => fn () => $user->client,
+                'advisor' => fn () => $user->client?->advisor,
+                'chatMessages' => fn () => $user->client
+                    ? $user->client->messages()->with('sender')->latest()->take(50)->get()->reverse()->values()
+                    : [],
+            ] : []),
         ];
+    }
+
+    private function isClient(?object $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        $role = $user->role instanceof UserRole ? $user->role->value : $user->role;
+
+        return $role === UserRole::Client->value;
     }
 
     /**

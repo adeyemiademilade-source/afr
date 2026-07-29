@@ -15,7 +15,11 @@ class Advisor extends Model
 
     protected $fillable = [
         'reference', 'user_id', 'title', 'department',
-        'location', 'status', 'max_cases',
+        'location', 'status', 'max_cases', 'last_seen_at',
+    ];
+
+    protected $casts = [
+        'last_seen_at' => 'datetime',
     ];
 
     protected static function referencePrefix(): string
@@ -33,11 +37,6 @@ class Advisor extends Model
         return $this->hasMany(Engagement::class);
     }
 
-    /**
-     * Engagements still open, i.e. the advisor's current caseload. Used to
-     * render the "cases / max_cases" progress bar without denormalizing a
-     * stored count that could drift.
-     */
     public function activeEngagements(): HasMany
     {
         return $this->engagements()->whereNotIn('status', ['completed', 'cancelled']);

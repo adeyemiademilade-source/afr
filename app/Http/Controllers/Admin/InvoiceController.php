@@ -12,10 +12,15 @@ class InvoiceController extends Controller
     {
         abort_unless($payment->status === 'success', 404, 'Invoice is only available for successful payments.');
 
-        $payment->load(['client', 'payable']);
+        return Pdf::loadView('invoices.payment', ['payment' => $payment->load(['client', 'payable'])])
+            ->download("invoice-{$payment->reference}.pdf");
+    }
 
-        $pdf = Pdf::loadView('invoices.payment', ['payment' => $payment]);
+    public function preview(Payment $payment)
+    {
+        abort_unless($payment->status === 'success', 404, 'Invoice is only available for successful payments.');
 
-        return $pdf->download("invoice-{$payment->reference}.pdf");
+        return Pdf::loadView('invoices.payment', ['payment' => $payment->load(['client', 'payable'])])
+            ->stream("invoice-{$payment->reference}.pdf");
     }
 }

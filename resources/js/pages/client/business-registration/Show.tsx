@@ -1,4 +1,5 @@
 import { Head, useForm } from "@inertiajs/react";
+import { Download, Receipt, Save } from "lucide-react";
 import { route } from "ziggy-js";
 
 export default function Show({ engagement }: { engagement: any }) {
@@ -40,12 +41,18 @@ export default function Show({ engagement }: { engagement: any }) {
             <div className="flex items-center gap-2">
               <p className="text-[14px] font-semibold text-[#0B6E4F]">Paid</p>
               {successfulPayment && (
-                <a
-                  href={route("portal.payments.invoice.download", successfulPayment.id)}
-                  className="text-[12px] font-semibold text-[#0A1F1C]/50 hover:text-[#0A1F1C] hover:underline"
-                >
-                  Download invoice
-                </a>
+                <>
+                    <a
+                      href={route("portal.payments.invoice.preview", successfulPayment.id)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[12px] font-semibold text-[#0A1F1C]/50 hover:text-[#0A1F1C] hover:underline"
+                      title="View invoice"
+                    >
+                      <Save className="mr-1 inline h-3 w-3" /> 
+                    </a>
+                    
+                  </>
               )}
             </div>
           ) : pendingPayment ? (

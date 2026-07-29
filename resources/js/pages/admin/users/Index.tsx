@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from "@inertiajs/react";
+import { Head, Link, router, useForm, usePage } from "@inertiajs/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Modal from "@/components/admin/modal";
 
@@ -19,6 +19,37 @@ const ROLE_COLOR: Record<string, string> = {
 
 function roleColor(role: string) {
   return ROLE_COLOR[role] ?? "rgba(10,31,28,0.5)";
+}
+
+// Small 16px action icons — kept as plain inline SVG so this file has no
+// icon-library dependency. All use currentColor so they inherit button color.
+function IconPencil() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  );
+}
+
+function IconPower() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 2v10" />
+      <path d="M18.4 6.6a9 9 0 1 1-12.8 0" />
+    </svg>
+  );
+}
+
+function IconTrash() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 6h18" />
+      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6" />
+      <path d="M14 11v6" />
+    </svg>
+  );
 }
 
 function formatDate(value: string | null) {
@@ -166,7 +197,7 @@ function ExportMenu({ onCsv, onPdf }: { onCsv: () => void; onPdf: () => void }) 
 }
 
 function exportUsersCsv(users: any[]) {
-  const headers = ["Name", "Email", "Role", "Verified", "Joined"];
+  const headers = ["Name", "Email", "Role", "Verified", "Status", "Joined"];
 
   const escapeCsv = (val: unknown) => {
     const str = String(val ?? "");
@@ -178,6 +209,7 @@ function exportUsersCsv(users: any[]) {
     u.email,
     u.role,
     u.email_verified_at ? "Yes" : "No",
+    u.disabled_at ? "Disabled" : "Active",
     formatDate(u.created_at),
   ]);
 
@@ -194,13 +226,14 @@ function exportUsersCsv(users: any[]) {
   URL.revokeObjectURL(url);
 }
 
-function exportUsersPdf(users: any[], analytics: { total: number; verified: number; unverified: number; roleCounts: Record<string, number> }) {
-  const headers = ["Name", "Email", "Role", "Verified", "Joined"];
+function exportUsersPdf(users: any[], analytics: { total: number; verified: number; unverified: number; disabled: number; roleCounts: Record<string, number> }) {
+  const headers = ["Name", "Email", "Role", "Verified", "Status", "Joined"];
   const rows = users.map((u) => [
     u.name,
     u.email,
     u.role,
     u.email_verified_at ? "Yes" : "No",
+    u.disabled_at ? "Disabled" : "Active",
     formatDate(u.created_at),
   ]);
   const stamp = new Date().toISOString().slice(0, 10);
@@ -218,7 +251,7 @@ function exportUsersPdf(users: any[], analytics: { total: number; verified: numb
     .map(([role, count]) => `${role} ${count}`)
     .join("  ·  ");
   doc.text(
-    `Total ${analytics.total}  ·  Verified ${analytics.verified}  ·  Unverified ${analytics.unverified}  ·  ${roleSummary}`,
+    `Total ${analytics.total}  ·  Verified ${analytics.verified}  ·  Unverified ${analytics.unverified}  ·  Disabled ${analytics.disabled}  ·  ${roleSummary}`,
     14,
     28
   );
@@ -236,12 +269,16 @@ function exportUsersPdf(users: any[], analytics: { total: number; verified: numb
 }
 
 export default function Index({ users }: { users: any }) {
+  const { auth } = usePage().props as any;
+  const currentUserId = auth?.user?.id;
+
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<any>(null);
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [verifiedFilter, setVerifiedFilter] = useState("all"); // all | verified | unverified
+  const [statusFilter, setStatusFilter] = useState("all"); // all | active | disabled
 
   const createForm = useForm({ name: "", email: "", password: "", role: "customer" });
   const editForm = useForm({ name: "", email: "", role: "customer", password: "" });
@@ -255,24 +292,28 @@ export default function Index({ users }: { users: any }) {
       const matchesVerified =
         verifiedFilter === "all" ||
         (verifiedFilter === "verified" ? !!u.email_verified_at : !u.email_verified_at);
+      const matchesStatus =
+        statusFilter === "all" ||
+        (statusFilter === "disabled" ? !!u.disabled_at : !u.disabled_at);
       const matchesSearch =
         !term || u.name?.toLowerCase().includes(term) || u.email?.toLowerCase().includes(term);
 
-      return matchesRole && matchesVerified && matchesSearch;
+      return matchesRole && matchesVerified && matchesStatus && matchesSearch;
     });
-  }, [users, search, roleFilter, verifiedFilter]);
+  }, [users, search, roleFilter, verifiedFilter, statusFilter]);
 
   const analytics = useMemo(() => {
     const list = filteredUsers ?? [];
     const total = list.length;
     const verified = list.filter((u: any) => !!u.email_verified_at).length;
     const unverified = total - verified;
+    const disabled = list.filter((u: any) => !!u.disabled_at).length;
     const roleCounts: Record<string, number> = {};
     list.forEach((u: any) => {
       roleCounts[u.role] = (roleCounts[u.role] || 0) + 1;
     });
 
-    return { total, verified, unverified, roleCounts };
+    return { total, verified, unverified, disabled, roleCounts };
   }, [filteredUsers]);
 
   const rolesPresent = useMemo(() => {
@@ -309,14 +350,24 @@ export default function Index({ users }: { users: any }) {
     }
   }
 
+  function toggleStatus(user: any) {
+    const message = user.disabled_at
+      ? `Re-enable ${user.name}'s account? They'll be able to log in again.`
+      : `Disable ${user.name}'s account? They won't be able to log in until you re-enable it.`;
+    if (!confirm(message)) return;
+
+    router.patch(route("admin.users.toggleStatus", user.id), {}, { preserveScroll: true });
+  }
+
   return (
     <>
       <Head title="Users" />
 
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {statCard("Total users", analytics.total)}
         {statCard("Verified", analytics.verified, "#0B6E4F")}
         {statCard("Unverified", analytics.unverified, "#B3401F")}
+        {statCard("Disabled", analytics.disabled, "#B3401F")}
         {ROLE_OPTIONS.slice(0, 2).map((role) =>
           statCard(role.charAt(0).toUpperCase() + role.slice(1), analytics.roleCounts[role] || 0, roleColor(role))
         )}
@@ -349,9 +400,18 @@ export default function Index({ users }: { users: any }) {
             <option value="verified">Verified</option>
             <option value="unverified">Unverified</option>
           </select>
-          {(search || roleFilter !== "all" || verifiedFilter !== "all") && (
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+          >
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="disabled">Disabled</option>
+          </select>
+          {(search || roleFilter !== "all" || verifiedFilter !== "all" || statusFilter !== "all") && (
             <button
-              onClick={() => { setSearch(""); setRoleFilter("all"); setVerifiedFilter("all"); }}
+              onClick={() => { setSearch(""); setRoleFilter("all"); setVerifiedFilter("all"); setStatusFilter("all"); }}
               className="text-[13px] font-semibold text-[#0A1F1C]/40"
             >
               Clear filters
@@ -374,10 +434,9 @@ export default function Index({ users }: { users: any }) {
         <table className="w-full text-left text-[13.5px]">
           <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
             <tr>
-              <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Email</th>
+              <th className="px-4 py-3">User</th>
               <th className="px-4 py-3">Role</th>
-              <th className="px-4 py-3">Verified</th>
+              <th className="px-4 py-3">Verification</th>
               <th className="px-4 py-3">Joined</th>
               <th className="px-4 py-3"></th>
             </tr>
@@ -385,31 +444,61 @@ export default function Index({ users }: { users: any }) {
           <tbody>
             {filteredUsers.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-[#0A1F1C]/40">
+                <td colSpan={5} className="px-4 py-8 text-center text-[#0A1F1C]/40">
                   No users match these filters.
                 </td>
               </tr>
             )}
             {filteredUsers?.map((u: any) => (
               <tr key={u.id} className="border-b border-[#0A1F1C]/6 last:border-0">
-                <td className="px-4 py-3 font-medium">{u.name}</td>
-                <td className="px-4 py-3 text-[#0A1F1C]/70">{u.email}</td>
+                <td className="px-4 py-3">
+                  <Link href={route("admin.users.show", u.id)} className="font-medium text-[#0A1F1C] hover:underline">
+                    {u.name}
+                  </Link>
+                  <div className="text-[12.5px] text-[#0A1F1C]/50">{u.email}</div>
+                </td>
                 <td className="px-4 py-3">
                   <span className="text-[13px] font-semibold" style={{ color: roleColor(u.role) }}>{u.role}</span>
                 </td>
                 <td className="px-4 py-3">
-                  {u.email_verified_at ? (
-                    <span className="text-[13px] font-semibold text-[#0B6E4F]">Verified</span>
-                  ) : (
-                    <span className="text-[13px] font-semibold text-[#B3401F]">Unverified</span>
-                  )}
+                  <div className="flex flex-col gap-0.5">
+                    <span className={`text-[13px] font-semibold ${u.email_verified_at ? "text-[#0B6E4F]" : "text-[#B3401F]"}`}>
+                      {u.email_verified_at ? "Verified" : "Unverified"}
+                    </span>
+                    <span className={`text-[12px] font-medium ${u.disabled_at ? "text-[#B3401F]" : "text-[#0A1F1C]/40"}`}>
+                      {u.disabled_at ? "Disabled" : "Active"}
+                    </span>
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-[#0A1F1C]/60">{formatDate(u.created_at)}</td>
                 <td className="px-4 py-3 text-right">
-                  <div className="flex justify-end gap-3">
-                    <Link href={route("admin.users.show", u.id)} className="font-semibold text-[#0A1F1C]/60">View</Link>
-                    <button onClick={() => openEdit(u)} className="font-semibold text-[#0A1F1C]/60">Edit</button>
-                    <button onClick={() => destroy(u)} className="font-semibold text-[#B3401F]">Delete</button>
+                  <div className="flex justify-end gap-1">
+                    <button
+                      onClick={() => openEdit(u)}
+                      title="Edit"
+                      aria-label="Edit"
+                      className="rounded-lg p-1.5 text-[#0A1F1C]/50 hover:bg-[#0A1F1C]/[0.06] hover:text-[#0A1F1C]"
+                    >
+                      <IconPencil />
+                    </button>
+                    {u.id !== currentUserId && (
+                      <button
+                        onClick={() => toggleStatus(u)}
+                        title={u.disabled_at ? "Enable" : "Disable"}
+                        aria-label={u.disabled_at ? "Enable" : "Disable"}
+                        className={`rounded-lg p-1.5 hover:bg-[#0A1F1C]/[0.06] ${u.disabled_at ? "text-[#0B6E4F]" : "text-[#B3401F]/80"}`}
+                      >
+                        <IconPower />
+                      </button>
+                    )}
+                    <button
+                      onClick={() => destroy(u)}
+                      title="Delete"
+                      aria-label="Delete"
+                      className="rounded-lg p-1.5 text-[#B3401F]/80 hover:bg-[#B3401F]/10"
+                    >
+                      <IconTrash />
+                    </button>
                   </div>
                 </td>
               </tr>

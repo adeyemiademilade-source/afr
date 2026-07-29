@@ -10,6 +10,7 @@ use App\Models\JobAssignment;
 use App\Models\Vendor;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use App\Models\ServiceOrder;
 
 /**
  * Lets staff/admin assign a vendor to a record from any of the modules
@@ -42,6 +43,7 @@ class JobAssignmentController extends Controller
         'branding-order' => BrandingOrder::class,
         'digital-marketing-order' => DigitalMarketingOrder::class,
         'engagement' => Engagement::class,
+        'service-order' => ServiceOrder::class,
     ];
 
     public function store(Request $request)

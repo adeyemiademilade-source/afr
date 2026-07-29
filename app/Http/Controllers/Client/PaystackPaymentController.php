@@ -12,6 +12,7 @@ use App\Services\PaystackService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
+use App\Models\ServiceOrder;
 
 class PaystackPaymentController extends Controller
 {
@@ -104,6 +105,7 @@ class PaystackPaymentController extends Controller
         return redirect($this->returnRoute($payment))->with('status', 'Payment confirmed.');
     }
 
+    
     protected function returnRoute(Payment $payment): string
     {
         return match ($payment->payable_type) {
@@ -111,6 +113,7 @@ class PaystackPaymentController extends Controller
             BrandingOrder::class => route('portal.branding-orders.show', $payment->payable_id),
             VirtualAddressOrder::class => route('portal.virtual-address.show', $payment->payable_id),
             DigitalMarketingOrder::class => route('portal.digital-marketing.show', $payment->payable_id),
+            ServiceOrder::class => route('portal.services.show', $payment->payable_id),
             default => route('portal.dashboard'),
         };
     }

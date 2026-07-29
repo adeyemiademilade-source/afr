@@ -21,6 +21,7 @@ import {
   Pin,
   PlusCircle,
   Users2Icon,
+  Globe,
 } from "lucide-react";
 
 
@@ -294,7 +295,11 @@ export const Data = {
         }
     ], 
     NAV_FOOTER_ITEMS: [
-        
+        {
+            title: 'Homepage',
+            href: '/',
+            icon: Globe,
+        },        
         {
             title: 'Documentation',
             href: '#',

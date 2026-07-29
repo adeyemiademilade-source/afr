@@ -1,0 +1,60 @@
+import { Head, Link, router } from "@inertiajs/react";
+import { route } from "ziggy-js";
+import { useEcho } from "@laravel/echo-react";
+import { useState } from "react";
+import { useAdvisorHeartbeat } from "@/hooks/use-advisor-heartbeat";
+
+export default function GuestIndex({ conversations: initial, advisorId, isAdmin }: { conversations: any[]; advisorId: number | null; isAdmin: boolean }) {
+  useAdvisorHeartbeat();
+  const [conversations, setConversations] = useState(initial);
+
+  useEcho("guest-chat-queue", "GuestConversationStarted", (e: any) => {
+    setConversations((prev) => [{ id: e.id, name: e.name, status: "open", claimed_by_advisor_id: null, last_message_at: e.created_at }, ...prev]);
+  });
+
+  function claim(conversationId: number) {
+    router.patch(route("admin.guest-chat.claim", conversationId), {}, { preserveScroll: true });
+  }
+
+  return (
+    <>
+      <Head title="Website Visitor Chats" />
+
+      <div className="mb-4">
+        <h1 className="text-[16px] font-semibold">Website visitor chats</h1>
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white">
+        {conversations.length === 0 ? (
+          <div className="p-6 text-[13.5px] text-[#0A1F1C]/50">No visitor chats right now.</div>
+        ) : (
+          <div className="divide-y divide-[#0A1F1C]/6">
+            {conversations.map((c) => (
+              <div key={c.id} className="flex items-center justify-between px-4 py-3.5">
+                <div>
+                  <div className="text-[14px] font-semibold">{c.name}</div>
+                  <div className="text-[12px] text-[#0A1F1C]/40">
+                    {c.status === "open"
+                      ? "Unclaimed"
+                      : isAdmin || c.claimed_by_advisor_id === advisorId
+                      ? "Claimed"
+                      : "Claimed by another advisor"}
+                  </div>
+                </div>
+                {c.status === "open" ? (
+                  <button onClick={() => claim(c.id)} className="rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-[12.5px] font-semibold text-white">
+                    Claim
+                  </button>
+                ) : isAdmin || c.claimed_by_advisor_id === advisorId ? (
+                  <Link href={route("admin.guest-chat.show", c.id)} className="text-[12.5px] font-semibold text-[#0F3D2E]">
+                    Open
+                  </Link>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

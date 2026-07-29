@@ -16,6 +16,10 @@ import {
   PlusCircle,
   Users2Icon,
   Search,
+  ClipboardList,
+  MessageCircle,
+  Headset,
+  Globe,
 } from "lucide-react";
 
 // Shared "Users" section sub-nav. `module` matches the `module:<key>`
@@ -162,6 +166,12 @@ export const Data = {
             module: 'packages',
         },
         {
+            title: 'Service Orders',
+            href: "/admin/service-orders",
+            icon: ClipboardList,
+            module: 'service-orders',
+        },
+        {
             title: 'Payments',
             href: "/admin/payments",
             icon: CreditCard,
@@ -172,7 +182,19 @@ export const Data = {
             href: "/admin/users",
             icon: User,
             module: 'users',
-        }
+        },
+        {
+            title: 'Client Messages',
+            href: "/admin/advisor-chat",
+            icon: MessageCircle,
+            agentOnly: true, // route is role:agent-only (see routes/admin.php)
+        },
+        {
+            title: 'Website Visitor Chats',
+            href: "/admin/guest-chat",
+            icon: Headset,
+            agentOnly: true, // route is role:agent-only (see routes/admin.php)
+        },
     ], 
     NAV_FOOTER_ITEMS: [
         
@@ -194,6 +216,59 @@ export const Data = {
         { label: "Packages",            icon: PackageIcon, route: "admin.packages.index",              module: 'packages' },
         { label: "Advisors",            icon: UserCog,     route: "admin.advisors.index",              module: 'advisors' },
     ],
+    // Client-portal sidebar (routes/client.php, prefix('portal'),
+    // role:client only). Unlike the admin nav above, none of this is
+    // module-gated — the client route group has no `module:` middleware
+    // at all, so every item here is visible to any authenticated client.
+    PORTAL_NAV_ITEMS: [
+        {
+            title: 'Dashboard',
+            href: '/portal',
+            icon: LayoutGrid,
+        },
+        {
+            title: 'Business Registration',
+            href: '/portal/business-registration',
+            icon: Building2,
+        },
+        {
+            title: 'Virtual Address',
+            href: '/portal/virtual-address',
+            icon: MapPin,
+        },
+        {
+            title: 'Branding',
+            href: '/portal/branding-orders',
+            icon: Palette,
+        },
+        {
+            title: 'Digital Marketing',
+            href: '/portal/digital-marketing',
+            icon: Megaphone,
+        },
+        {
+            title: 'Services',
+            href: '/portal/services',
+            icon: PackageIcon,
+        },
+        {
+            title: 'My Orders',
+            href: '/portal/services/orders',
+            icon: ClipboardList,
+        },
+    ],
+    PORTAL_FOOTER_ITEMS: [
+        {
+            title: 'Documentation',
+            href: '#',
+            icon: BookOpen,
+        },
+        {
+            title: 'Homepage',
+            href: '/',
+            icon: Globe,
+        },
+    ],
 };
 
 /**
@@ -201,21 +276,59 @@ export const Data = {
  * allowed to see, using the `accessibleModules` prop shared from
  * HandleInertiaRequests (which mirrors the `module:` route middleware).
  *
- * - Items with no `module` and no `adminOnly` are always shown (e.g. a
- *   footer "Documentation" link).
+ * - Items with no `module`, `adminOnly`, or `agentOnly` are always shown
+ *   (e.g. a footer "Documentation" link).
  * - `adminOnly` items only show for admins — they map to routes gated by
  *   plain `role:admin`, not a toggleable module, so no roles-page setting
  *   can ever surface them for anyone else.
+ * - `agentOnly` items only show for agents (advisors) — same idea, for
+ *   routes gated by plain `role:agent` (e.g. the advisor chat inbox).
  * - `module` items show only if that key is in `accessibleModules`.
  */
-export function filterNavItemsByAccess(items, { accessibleModules = [], isAdmin = false } = {}) {
+export function filterNavItemsByAccess(items, { accessibleModules = [], isAdmin = false, isAgent = false } = {}) {
     return items.filter((item) => {
         if (item.adminOnly) {
             return isAdmin;
+        }
+        if (item.agentOnly) {
+            return isAdmin || isAgent;
         }
         if (item.module) {
             return isAdmin || accessibleModules.includes(item.module);
         }
         return true;
     });
+}
+
+/**
+ * Map a user's role to their actual landing dashboard, per the
+ * per-role routes defined in routes/admin.php and routes/client.php:
+ *
+ *   admin  -> admin.dashboard        /admin
+ *   staff  -> admin.staff.dashboard  /admin/staff
+ *   agent  -> admin.advisor.dashboard /admin/agent
+ *   vendor -> admin.vendor.dashboard /admin/vendor
+ *   client -> portal.dashboard       /portal
+ *
+ * Used in place of the generic `dashboard()` Wayfinder route (the
+ * plain auth+verified /dashboard page from routes/web.php) so the
+ * sidebar logo and the "Dashboard" menu item send each role to the
+ * module-driven dashboard built for them, instead of the generic one.
+ * Falls back to the generic /dashboard for any unrecognized role.
+ */
+export function getDashboardHref(role) {
+    switch (role) {
+        case 'admin':
+            return '/admin';
+        case 'staff':
+            return '/admin/staff';
+        case 'agent':
+            return '/admin/agent';
+        case 'vendor':
+            return '/admin/vendor';
+        case 'client':
+            return '/portal';
+        default:
+            return '/dashboard';
+    }
 }

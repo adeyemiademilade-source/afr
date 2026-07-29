@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\ServiceOrder;
 
 class Payment extends Model
 {
@@ -41,6 +42,7 @@ class Payment extends Model
         'branding-order' => BrandingOrder::class,
         'virtual-address-order' => VirtualAddressOrder::class,
         'digital-marketing-order' => DigitalMarketingOrder::class,
+        'service-order' => ServiceOrder::class,
     ];
 
     public function client(): BelongsTo
@@ -68,12 +70,13 @@ class Payment extends Model
         if (! $this->payable) {
             return 'N/A';
         }
-
+        
         $moduleLabel = match ($this->payable_type) {
             Engagement::class => 'Business Registration',
             BrandingOrder::class => 'Branding Order',
             VirtualAddressOrder::class => 'Virtual Address',
             DigitalMarketingOrder::class => 'Digital Marketing',
+            ServiceOrder::class => 'Service Order',
             default => 'Order',
         };
 

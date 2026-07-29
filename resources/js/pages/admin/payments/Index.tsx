@@ -4,6 +4,7 @@ import Modal from "@/components/admin/modal";
 import Pagination from "@/components/admin/pagination";
 import { route } from "ziggy-js";
 import StatusBadge from "@/components/admin/status-badge";
+import { BookCheck, Check, Download, Pencil, Receipt, Save, } from "lucide-react";
 
 const STATUS_TONE: Record<string, string> = { pending: "gray", success: "green", failed: "red", refunded: "gold" };
 const STATUS_OPTIONS = Object.keys(STATUS_TONE);
@@ -110,13 +111,25 @@ export default function Index({ payments, filters, stats, clients, engagements, 
                 <td className="px-4 py-3"><StatusBadge label={p.status} tone={STATUS_TONE[p.status]} /></td>
                 <td className="px-4 py-3 text-right">
                   <div className="flex justify-end gap-3">
-                    <button onClick={() => openEdit(p)} className="font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]">Edit</button>
-                    {p.provider === "bank_transfer" && p.status === "pending" && (
-                      <button onClick={() => confirm(p)} className="rounded-lg bg-[#EAF4EF] px-2.5 py-1 text-[12px] font-semibold text-[#0B6E4F]">Confirm</button>
-                    )}
                     {p.status === "success" && (
-                      <a href={route("admin.payments.invoice.download", p.id)} className="font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]">Invoice</a>
+                      <>
+                        <a href={route("admin.payments.invoice.preview", p.id)} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]" title="Preview Invoice">
+                          <Save className="h-4 w-4" />
+                        </a>
+                        {/* <a href={route("admin.payments.invoice.download", p.id)} className="font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]" title="Download Invoice">
+                          <Download className="h-4 w-4" />
+                        </a> */}
+                      </>
                     )}
+                    <button onClick={() => openEdit(p)} className="font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]">
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    {p.provider === "bank_transfer" && p.status === "pending" && (
+                      <button onClick={() => confirm(p)} className="rounded-lg bg-[#EAF4EF] px-2.5 py-1 text-[12px] font-semibold text-[#0B6E4F]">
+                        <Check className="h-4 w-4" />
+                      </button>
+                    )}
+                    
                   </div>
                 </td>
               </tr>

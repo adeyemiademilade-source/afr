@@ -38,6 +38,7 @@ import ServiceSection from '@/components/ui/service-section';
 import FormationHeader from '@/components/ui/header-3';
 import ServicesDropdownPanel from '@/components/ui/service-drop-down';
 import ScrollMeter from '@/components/ui/scroll-meter';
+import GuestChatWidget from '@/components/guest-chat-widget';
 
 export default function Welcome({
     canRegister = true,
@@ -146,6 +147,7 @@ export default function Welcome({
             <BrandingSection />
             <PricingSection />
             <CtaFooter />
+            <GuestChatWidget />
 
         </>
     );

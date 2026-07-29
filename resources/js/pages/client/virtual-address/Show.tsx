@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import StatusBadge from "@/components/admin/status-badge";
+import { Download, Receipt, Save } from "lucide-react";
 
 const STATUS_TONE = { pending_payment: "gray", active: "green", expiring_soon: "gold", expired: "red", cancelled: "red" };
 
@@ -141,12 +142,18 @@ export default function Show({ order }: { order: any }) {
               <div className="flex items-center gap-2">
                 <span>Yes</span>
                 {successfulPayment && (
-                  <a
-                    href={route("portal.payments.invoice.download", successfulPayment.id)}
-                    className="text-[12px] font-semibold text-[#0A1F1C]/50 hover:text-[#0A1F1C] hover:underline"
-                  >
-                    Download invoice
-                  </a>
+                  <>
+                    <a
+                      href={route("portal.payments.invoice.preview", successfulPayment.id)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[12px] font-semibold text-[#0A1F1C]/50 hover:text-[#0A1F1C] hover:underline"
+                      title="View invoice"
+                    >
+                      <Save className="mr-1 inline h-3 w-3" /> 
+                    </a>
+                    
+                  </>
                 )}
               </div>
             ) : "No"}

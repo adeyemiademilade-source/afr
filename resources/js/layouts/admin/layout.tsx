@@ -10,11 +10,13 @@ import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import type { NavItem } from '@/types';
 import { Data } from '@/constants/mock-data';
+import AdminChatWidget from '@/components/admin/admin-chat-widget';
 
 
 export default function AdminLayout({ children, page }: PropsWithChildren<{ page?: string }>) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
     const sidebarNavItems: NavItem[] = Data?.ADMIN_SIDE_NAV_ITEMS[page as keyof typeof Data.ADMIN_SIDE_NAV_ITEMS] || [];
+    const { auth, advisorClients } = usePage().props as any;
 
     return (
         <div className="px-4 py-6 overflow-y-auto">
@@ -58,6 +60,10 @@ export default function AdminLayout({ children, page }: PropsWithChildren<{ page
                     </section>
                 </div>
             </div>
+
+            {advisorClients && (
+                <AdminChatWidget clients={advisorClients} selfId={auth?.user?.id} />
+            )}
         </div>
     );
 }

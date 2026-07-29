@@ -5,7 +5,6 @@ import Pagination from "@/components/admin/pagination";
 import StatusBadge from "@/components/admin/status-badge";
 
 import { route } from "ziggy-js";
-import clients from "@/routes/admin/clients";
 import {
   Edit,
   Eye,
@@ -96,7 +95,7 @@ function FloatingSelect({
   );
 }
 
-export default function Index({ clients, filters }: { clients: any; filters: any }) {
+export default function Index({ clients, filters, advisors }: { clients: any; filters: any; advisors: any[] }) {
   const [search, setSearch] = useState(filters.search || "");
   const [editing, setEditing] = useState(null);
   const form = useForm({ name: "", phone: "", location: "", kyc_status: "pending" });
@@ -117,23 +116,22 @@ export default function Index({ clients, filters }: { clients: any; filters: any
 
   function submitEdit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-
-    // Guard clause: If there is no active client being edited, do nothing
     if (!editing) return;
-
-    // Capture the ID in a local variable so it remains stable
     const clientId = editing.id;
-
     form.patch(route("admin.clients.update", clientId), {
       preserveScroll: true,
       onSuccess: () => setEditing(null),
     });
   }
 
-  // Analytics derived from the currently loaded page of clients.
-  // If the backend later exposes aggregate totals (e.g. clients.stats), swap these
-  // computed values out for the server-provided ones so the cards reflect the full dataset,
-  // not just the rows on the current page.
+  function assignAdvisor(client: any, advisorId: string) {
+    router.patch(
+      route("admin.clients.assign-advisor", client.id),
+      { advisor_id: advisorId || null },
+      { preserveScroll: true }
+    );
+  }
+
   const stats = useMemo(() => {
     const data = clients.data ?? [];
     const verified = data.filter((c: any) => c.kyc_status === "verified").length;
@@ -143,7 +141,7 @@ export default function Index({ clients, filters }: { clients: any; filters: any
   }, [clients.data]);
 
   function exportCsv() {
-    const headers = ["Reference", "Name", "Email", "Phone", "Location", "KYC Status", "Engagements", "Lifetime Value"];
+    const headers = ["Reference", "Name", "Email", "Phone", "Location", "KYC Status", "Advisor", "Engagements", "Lifetime Value"];
     const rows = clients.data.map((c: any) => [
       c.reference,
       c.name,
@@ -151,6 +149,7 @@ export default function Index({ clients, filters }: { clients: any; filters: any
       c.phone || "",
       c.location || "",
       c.kyc_status,
+      c.advisor?.user?.name || "",
       c.engagements_count,
       c.lifetime_value,
     ]);
@@ -170,7 +169,6 @@ export default function Index({ clients, filters }: { clients: any; filters: any
     window.print();
   }
 
-  // Requires: npm install jspdf jspdf-autotable
   async function exportPdf() {
     const { default: jsPDF } = await import("jspdf");
     const autoTable = (await import("jspdf-autotable")).default;
@@ -181,18 +179,19 @@ export default function Index({ clients, filters }: { clients: any; filters: any
 
     autoTable(doc, {
       startY: 20,
-      head: [["Reference", "Name", "Email", "Location", "KYC", "Engagements", "LTV"]],
+      head: [["Reference", "Name", "Email", "Location", "KYC", "Advisor", "Engagements", "LTV"]],
       body: clients.data.map((c: any) => [
         c.reference,
         c.name,
         c.email,
         c.location || "—",
         c.kyc_status,
+        c.advisor?.user?.name || "Unassigned",
         c.engagements_count,
         `NGN ${Number(c.lifetime_value).toLocaleString()}`,
       ]),
       styles: { fontSize: 9 },
-      headStyles: { fillColor: [15, 61, 46] }, // #0F3D2E
+      headStyles: { fillColor: [15, 61, 46] },
     });
 
     doc.save(`clients-${new Date().toISOString().slice(0, 10)}.pdf`);
@@ -202,7 +201,6 @@ export default function Index({ clients, filters }: { clients: any; filters: any
     <>
       <Head title="Clients" />
 
-      {/* Analytics */}
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4 print:hidden">
         <AnalyticsCard icon={<Users size={16} />} label="Total clients" value={clients.total ?? clients.data.length} />
         <AnalyticsCard icon={<ShieldCheck size={16} />} label="Verified" value={stats.verified} sub="this page" />
@@ -264,10 +262,9 @@ export default function Index({ clients, filters }: { clients: any; filters: any
         <table className="w-full text-left text-[13.5px]">
           <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
             <tr>
-              <th className="px-4 py-3">Reference</th>
-              <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Location</th>
+              <th className="px-4 py-3">Client</th>
               <th className="px-4 py-3">KYC</th>
+              <th className="px-4 py-3">Advisor</th>
               <th className="px-4 py-3">Engagements</th>
               <th className="px-4 py-3">LTV</th>
               <th className="px-4 py-3 print:hidden"></th>
@@ -276,8 +273,8 @@ export default function Index({ clients, filters }: { clients: any; filters: any
           <tbody>
             {clients.data.map((c) => (
               <tr key={c.id} className="border-b border-[#0A1F1C]/6 last:border-0">
-                <td className="px-4 py-3 font-medium">{c.reference}</td>
                 <td className="px-4 py-3">
+                  <div className="text-[11px] font-medium text-[#0A1F1C]/40">{c.reference}</div>
                   <Link
                     href={route("admin.clients.show", c.id)}
                     className="font-medium text-[#0A1F1C] hover:text-[#0F3D2E] hover:underline"
@@ -286,11 +283,24 @@ export default function Index({ clients, filters }: { clients: any; filters: any
                     {c.name}
                   </Link>
                   <div className="text-[12px] text-[#0A1F1C]/40">{c.email}</div>
+                  <div className="text-[12px] text-[#0A1F1C]/40">{c.location || "—"}</div>
                 </td>
-                <td className="px-4 py-3">{c.location || "—"}</td>
                 <td className="px-4 py-3">
                   <StatusBadge label={c.kyc_status} tone={KYC_TONE[c.kyc_status]} />
                 </td>
+                <td className="px-4 py-3 print:hidden">
+                  <select
+                    value={c.advisor_id ?? ""}
+                    onChange={(e) => assignAdvisor(c, e.target.value)}
+                    className="rounded-lg border border-[#0A1F1C]/15 px-2 py-1 text-[12.5px]"
+                  >
+                    <option value="">Unassigned</option>
+                    {advisors.map((a: any) => (
+                      <option key={a.id} value={a.id}>{a.user?.name} — {a.title}</option>
+                    ))}
+                  </select>
+                </td>
+                <td className="px-4 py-3 hidden print:table-cell">{c.advisor?.user?.name || "Unassigned"}</td>
                 <td className="px-4 py-3">{c.engagements_count}</td>
                 <td className="px-4 py-3">₦{Number(c.lifetime_value).toLocaleString()}</td>
                 <td className="px-4 py-3 text-right print:hidden">

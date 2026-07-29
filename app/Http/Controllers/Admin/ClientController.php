@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Advisor;
 use App\Models\Client;
 use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -14,6 +16,7 @@ class ClientController extends Controller
     {
         $clients = Client::query()
             ->withCount('engagements')
+            ->with('advisor.user:id,name')
             ->when($request->string('search')->toString(), fn ($q, $search) =>
                 $q->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")
             )
@@ -27,19 +30,21 @@ class ClientController extends Controller
         return Inertia::render('admin/clients/Index', [
             'clients' => $clients,
             'filters' => $request->only(['search', 'kyc_status']),
+            'advisors' => Advisor::with('user:id,name')->get(['id', 'user_id', 'title']),
         ]);
     }
 
     public function show(Client $client): Response
     {
-        $client->load(['engagements.package', 'documents', 'payments', 'complianceObligations']);
+        $client->load(['engagements.package', 'documents', 'payments', 'complianceObligations', 'advisor.user:id,name']);
 
         return Inertia::render('admin/clients/Show', [
             'client' => $client,
+            'advisors' => Advisor::with('user:id,name')->get(['id', 'user_id', 'title']),
         ]);
     }
 
-    public function update(Request $request, Client $client): \Illuminate\Http\RedirectResponse
+    public function update(Request $request, Client $client): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:255'],
@@ -53,7 +58,24 @@ class ClientController extends Controller
         return back()->with('status', 'Client updated.');
     }
 
-    public function destroy(Client $client): \Illuminate\Http\RedirectResponse
+    /**
+     * Assigns (or clears) the client's primary advisor — the point of
+     * contact shown on the client-portal advisor/chat page. Separate
+     * from the per-order advisor_id fields on Engagement/BrandingOrder/
+     * etc., which govern who does the work on a specific order.
+     */
+    public function assignAdvisor(Request $request, Client $client): RedirectResponse
+    {
+        $validated = $request->validate([
+            'advisor_id' => ['nullable', 'exists:advisors,id'],
+        ]);
+
+        $client->update(['advisor_id' => $validated['advisor_id'] ?? null]);
+
+        return back()->with('status', 'Advisor assignment updated.');
+    }
+
+    public function destroy(Client $client): RedirectResponse
     {
         $client->delete();
 

@@ -11,6 +11,7 @@ use App\Models\Payment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use App\Models\ServiceOrder;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -43,6 +44,7 @@ class PaymentController extends Controller
             'engagements' => Engagement::select('id', 'reference', 'client_id', 'amount')->get(),
             'brandingOrders' => BrandingOrder::select('id', 'reference', 'client_id', 'amount')->get(),
             'virtualAddressOrders' => VirtualAddressOrder::select('id', 'reference', 'client_id', 'amount')->get(),
+            'serviceOrders' => ServiceOrder::select('id', 'reference', 'client_id', 'amount')->get(),
         ]);
     }
 

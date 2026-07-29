@@ -20,9 +20,14 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VendorController;
 use App\Http\Controllers\Admin\JobAssignmentController;
 use App\Http\Controllers\Admin\VendorJobController;
+use App\Http\Controllers\Admin\InvoiceController;
+use App\Http\Controllers\Admin\ServiceOrderController;
+use App\Http\Controllers\Admin\AdvisorHeartbeatController;
+use App\Http\Controllers\Admin\GuestChatController;
 use App\Models\Module;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+use App\Http\Controllers\Admin\AdvisorChatController;
 
 /*
 |--------------------------------------------------------------------------
@@ -94,6 +99,10 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::resource('clients', ClientController::class)
             ->only(['index', 'show', 'update', 'destroy'])
             ->middleware('module:clients');
+
+        Route::patch('clients/{client}/assign-advisor', [ClientController::class, 'assignAdvisor'])
+            ->middleware('module:clients')
+            ->name('clients.assign-advisor');
 
         // Advisors
         Route::resource('advisors', AdvisorController::class)
@@ -176,13 +185,13 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
             ->middleware('module:documents')
             ->name('documents.reject');
 
-        // Payments — read-only list plus the manual bank-transfer confirm action.
-        Route::resource('payments', PaymentController::class)
-            ->only(['index'])
-            ->middleware('module:payments');
-        Route::patch('payments/{payment}/confirm', [PaymentController::class, 'confirm'])
-            ->middleware('module:payments')
-            ->name('payments.confirm');
+        // // Payments — read-only list plus the manual bank-transfer confirm action.
+        // Route::resource('payments', PaymentController::class)
+        //     ->only(['index'])
+        //     ->middleware('module:payments');
+        // Route::patch('payments/{payment}/confirm', [PaymentController::class, 'confirm'])
+        //     ->middleware('module:payments')
+        //     ->name('payments.confirm');
 
         // Payments — read-only list plus the manual bank-transfer confirm action.
         Route::resource('payments', PaymentController::class)
@@ -194,6 +203,10 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::get('payments/{payment}/invoice', [InvoiceController::class, 'download'])
             ->middleware('module:payments')
             ->name('payments.invoice.download');
+
+        Route::get('payments/{payment}/invoice/preview', [InvoiceController::class, 'preview'])
+            ->middleware('module:payments')
+            ->name('payments.invoice.preview');
 
         // CAC name searches — log of business-name availability checks run
         // through the public name-search tool (Prembly API). Read-only for
@@ -259,6 +272,13 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
             ->only(['index', 'store', 'update', 'destroy'])
             ->middleware('module:digital-marketing');
 
+        // Individual service orders — a la carte purchases from the
+        // service catalog, not bundled into a Package.
+        Route::resource('service-orders', ServiceOrderController::class)
+            ->parameters(['service-orders' => 'serviceOrder'])
+            ->only(['index', 'show', 'store', 'update', 'destroy'])
+            ->middleware('module:service-orders');
+
         Route::resource('users', UserController::class)
             ->except(['create', 'edit'])
             ->middleware('module:users');
@@ -266,7 +286,14 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
 
         Route::patch('users/{user}/role', [UserController::class, 'updateRole'])
             ->middleware('module:users')
-            ->name('admin.users.updateRole');
+            ->name('users.updateRole');
+
+        Route::patch('users/{user}/verification', [UserController::class, 'toggleVerification'])
+            ->middleware('module:users')
+            ->name('users.toggleVerification');
+        Route::patch('users/{user}/status', [UserController::class, 'toggleStatus'])
+            ->middleware('module:users')
+            ->name('users.toggleStatus');
 
         // Job assignments — staff/admin assign a vendor to a record from
         // branding/digital-marketing/engagements (business registration).
@@ -289,6 +316,21 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
             ->middleware('role:vendor')
             ->name('vendor.jobs.update-progress');
 
-        
+       Route::middleware('role:agent,admin')->prefix('advisor-chat')->name('advisor-chat.')->group(function () {
+            Route::get('/', [AdvisorChatController::class, 'index'])->name('index');
+            Route::get('{client}', [AdvisorChatController::class, 'show'])->name('show');
+            Route::post('{client}/messages', [AdvisorChatController::class, 'store'])->name('messages.store');
+        });
+
+        Route::middleware('role:agent,admin')->prefix('guest-chat')->name('guest-chat.')->group(function () {
+            Route::get('/', [GuestChatController::class, 'index'])->name('index');
+            Route::patch('{guestConversation}/claim', [GuestChatController::class, 'claim'])->name('claim');
+            Route::get('{guestConversation}', [GuestChatController::class, 'show'])->name('show');
+            Route::post('{guestConversation}/messages', [GuestChatController::class, 'store'])->name('messages.store');
+        });
+
+        Route::post('advisor/heartbeat', [AdvisorHeartbeatController::class, 'ping'])
+            ->middleware('role:agent,admin')
+            ->name('advisor.heartbeat');
 
     });
