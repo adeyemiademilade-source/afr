@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Client;
 
+use App\Http\Controllers\Concerns\InitializesPaystackPayment;
 use App\Http\Controllers\Controller;
 use App\Models\Service;
 use App\Models\ServiceOrder;
+use App\Services\PaystackService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rule;
@@ -19,6 +21,10 @@ use Inertia\Response;
  */
 class ServiceOrderController extends Controller
 {
+    use InitializesPaystackPayment;
+
+    public function __construct(protected PaystackService $paystack) {}
+
     /**
      * Browse the service catalog — a separate page from "my orders".
      */
@@ -89,11 +95,12 @@ class ServiceOrderController extends Controller
             'service_id' => ['required', Rule::exists('services', 'id')->where('is_active', true)],
             'engagement_id' => ['nullable', Rule::exists('engagements', 'id')->where('client_id', $client->id)],
             'notes' => ['nullable', 'string'],
+            'pay_now' => ['boolean'],
         ]);
 
         $service = Service::findOrFail($validated['service_id']);
 
-        ServiceOrder::create([
+        $order = ServiceOrder::create([
             'client_id' => $client->id,
             'engagement_id' => $validated['engagement_id'] ?? null,
             'service_id' => $service->id,
@@ -102,6 +109,16 @@ class ServiceOrderController extends Controller
             'amount' => $service->price,
             'paid' => false,
         ]);
+
+        // The public virtual-address CTA modal (and any other public
+        // "buy this service now" flow) creates the order and pays for it
+        // in a single request — it has no portal page to land on between
+        // creating the order and initiating payment, so it flags pay_now
+        // instead of relying on a second visit to
+        // PaystackPaymentController::initialize().
+        if ($request->boolean('pay_now')) {
+            return $this->initializePaystackPayment($request, $order, 'service-order');
+        }
 
         return redirect()->route('portal.services.index')->with('status', 'Service order submitted.');
     }

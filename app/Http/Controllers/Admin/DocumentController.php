@@ -37,7 +37,7 @@ class DocumentController extends Controller
             'file' => ['required', 'file', 'max:10240'], // 10 MB
         ]);
 
-        $path = $request->file('file')->store('documents', 'private');
+        $path = $request->file('file')->store('documents', 'local');
 
         Document::create([
             'client_id' => $validated['client_id'],
@@ -48,9 +48,19 @@ class DocumentController extends Controller
             'mime_type' => $request->file('file')->getMimeType(),
             'size_bytes' => $request->file('file')->getSize(),
             'status' => 'pending',
+            'uploaded_by' => $this->currentAdvisorId(),
         ]);
 
         return back()->with('status', 'Document uploaded.');
+    }
+
+    public function preview(Document $document)
+    {
+        return \Illuminate\Support\Facades\Storage::disk('local')->response(
+            $document->file_path,
+            $document->original_filename,
+            ['Content-Type' => $document->mime_type]
+        );
     }
 
     public function approve(Document $document): \Illuminate\Http\RedirectResponse
@@ -75,6 +85,8 @@ class DocumentController extends Controller
             'rejection_reason' => ['required', 'string', 'max:500'],
         ]);
 
+        $wasApproved = $document->status === 'approved';
+
         $document->update([
             'status' => 'rejected',
             'rejection_reason' => $validated['rejection_reason'],
@@ -82,11 +94,19 @@ class DocumentController extends Controller
             'reviewed_at' => now(),
         ]);
 
+        if ($wasApproved && $document->engagement) {
+            $document->engagement->decrement('documents_uploaded');
+        }
+
         return back()->with('status', 'Document rejected.');
     }
 
     public function destroy(Document $document): \Illuminate\Http\RedirectResponse
     {
+        if ($document->status === 'approved' && $document->engagement) {
+            $document->engagement->decrement('documents_uploaded');
+        }
+
         $document->delete();
 
         return back()->with('status', 'Document removed.');

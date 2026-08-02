@@ -19,6 +19,7 @@ class VirtualAddressOrder extends Model
         'engagement_id',
         'advisor_id',
         'location_id',
+        'package_id',
         'plan',
         'status',
         'mail_forwarding_enabled',

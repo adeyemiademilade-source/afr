@@ -256,6 +256,11 @@ export const Data = {
             href: '/portal/services/orders',
             icon: ClipboardList,
         },
+        {
+            title: 'Support Team',
+            href: '/portal/advisor',
+            icon: UserCog,
+        },
     ],
     PORTAL_FOOTER_ITEMS: [
         {

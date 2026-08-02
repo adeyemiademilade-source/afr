@@ -8,6 +8,8 @@ use App\Http\Controllers\Client\PaymentController;
 use App\Http\Controllers\Client\PaystackPaymentController;
 use App\Http\Controllers\Client\InvoiceController;
 use App\Http\Controllers\Client\ServiceOrderController;
+use App\Http\Controllers\Client\OrderWizardController;
+use App\Http\Controllers\Client\DocumentController;
 use App\Http\Controllers\Client\AdvisorController;
 use App\Http\Controllers\Client\MessageController;
 use Illuminate\Support\Facades\Route;
@@ -55,6 +57,25 @@ Route::middleware(['auth', 'verified', 'role:client'])
 
         Route::get('payments/{payment}/invoice/preview', [InvoiceController::class, 'preview'])
             ->name('payments.invoice.preview');
+
+        // Single guided entry point for both business-registration
+        // packages and a-la-carte services. Submission still goes
+        // through the existing business-registration/services store
+        // routes below — this only renders the step-by-step UI.
+        Route::get('orders/new', [OrderWizardController::class, 'create'])
+            ->name('orders.new');
+
+        // Documents — a client uploads supporting docs against their own
+        // engagement (business-registration order). Deliberately no
+        // index/update here: clients see their docs inline on the
+        // engagement's own Show page, and can only replace a rejected/
+        // missing doc by re-posting store(), not edit an existing row.
+        Route::post('documents', [DocumentController::class, 'store'])
+            ->name('documents.store');
+        Route::get('documents/{document}/preview', [DocumentController::class, 'preview'])
+            ->name('documents.preview');
+        Route::delete('documents/{document}', [DocumentController::class, 'destroy'])
+            ->name('documents.destroy');
 
         Route::get('services', [ServiceOrderController::class, 'browse'])
             ->name('services.browse');

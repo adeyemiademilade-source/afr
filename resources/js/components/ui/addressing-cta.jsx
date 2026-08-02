@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { usePage } from "@inertiajs/react";
 import {
   MapPin,
   Mail,
@@ -10,6 +11,9 @@ import {
   ChevronRight,
   Star,
 } from "lucide-react";
+// NOTE: adjust this path to wherever virtual-address-modal.jsx actually
+// lives in your components directory relative to this file.
+import VirtualAddressModal, { consumeVirtualAddressResume } from "./virtual-address-modal";
 
 /**
  * Formation — Virtual Address CTA Section
@@ -64,9 +68,38 @@ const STATS = [
 ];
 
 export default function VirtualAddressCTA() {
+  const { props: pageProps } = usePage();
   const [selectedLocation, setSelectedLocation] = useState(LOCATIONS[0]);
   const [activeMailIdx, setActiveMailIdx] = useState(0);
   const [mailVisible, setMailVisible] = useState(true);
+
+  const [orderModalOpen, setOrderModalOpen] = useState(false);
+  const [orderModalStep, setOrderModalStep] = useState("select");
+  const [orderModalSelection, setOrderModalSelection] = useState(null);
+
+  // If a mid-order login/signup redirected back here (see
+  // VirtualAddressModal's redirect_to), reopen the modal at the payment
+  // step with the same package/service selected instead of losing
+  // progress — mirrors FormationHero's consumeResumeParams effect.
+  useEffect(() => {
+    const resume = consumeVirtualAddressResume();
+    if (!resume) return;
+
+    const pool = resume.kind === "package" ? pageProps?.packages || [] : pageProps?.services || [];
+    const item = pool.find((entry) => String(entry.id) === String(resume.id));
+    if (!item) return;
+
+    setOrderModalSelection({ kind: resume.kind, item });
+    setOrderModalStep("payment");
+    setOrderModalOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function openOrderModal() {
+    setOrderModalStep("select");
+    setOrderModalSelection(null);
+    setOrderModalOpen(true);
+  }
 
   // Cycle through incoming mail items
   useEffect(() => {
@@ -83,6 +116,7 @@ export default function VirtualAddressCTA() {
   const activeMail = MAIL_ITEMS[activeMailIdx];
 
   return (
+    <>
     <section className="relative overflow-hidden bg-[#373461] font-sans antialiased" 
       style={{ 
         backgroundImage:
@@ -190,13 +224,17 @@ export default function VirtualAddressCTA() {
             </div>
             {/* CTA row */}
             <div className="mt-8 flex flex-wrap items-center gap-4">
-                <a href="/contacts" className="group flex items-center gap-2 rounded-full bg-blue-500 px-6 py-3.5 text-[15px] font-semibold text-white shadow-lg shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20">
+                <button
+                  type="button"
+                  onClick={openOrderModal}
+                  className="group flex items-center gap-2 rounded-full bg-blue-500 px-6 py-3.5 text-[15px] font-semibold text-white shadow-lg shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20"
+                >
                 Get my {selectedLocation.city} address
                 <ArrowRight
                     size={16}
                     className="transition-transform group-hover:translate-x-0.5"
                 />
-                </a>
+                </button>
                 <a href="/packages" className="flex items-center gap-1.5 text-[15px] font-medium text-white/60 transition-colors hover:text-white">
                 See all packages
                 <ChevronRight size={15} />
@@ -283,5 +321,14 @@ export default function VirtualAddressCTA() {
         </div>
       </div>
     </section>
+
+    {orderModalOpen && (
+      <VirtualAddressModal
+        initialStep={orderModalStep}
+        initialSelection={orderModalSelection}
+        onClose={() => setOrderModalOpen(false)}
+      />
+    )}
+    </>
   );
 }

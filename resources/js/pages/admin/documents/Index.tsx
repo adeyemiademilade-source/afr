@@ -5,6 +5,7 @@ import Pagination from "@/components/admin/pagination";
 import { route } from "ziggy-js";
 import AdminLayout from "@/layouts/admin/layout";
 import StatusBadge from "@/components/admin/status-badge";
+import { documentTypeLabel } from "@/lib/document-requirements";
 
 const STATUS_TONE = { pending: "gray", approved: "green", rejected: "red" };
 
@@ -68,11 +69,20 @@ export default function Index({ documents, filters, clients, engagements }: { do
                 </tr>
             </thead>
             <tbody>
-                {documents?.data.map((d) => (
+                {documents?.data?.map((d) => (
                 <tr key={d.id} className="border-b border-[#0A1F1C]/6 last:border-0">
                     <td className="px-4 py-3 font-medium">{d.reference}</td>
                     <td className="px-4 py-3">{d.client?.name}</td>
-                    <td className="px-4 py-3">{d.type}</td>
+                    <td className="px-4 py-3">
+                      <a
+                        href={route("admin.documents.preview", d.id)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#0B6E4F] hover:underline"
+                      >
+                        {documentTypeLabel(d.type)}
+                      </a>
+                    </td>
                     <td className="px-4 py-3">{d.engagement?.reference || "—"}</td>
                     <td className="px-4 py-3"><StatusBadge label={d.status} tone={STATUS_TONE[d.status]} /></td>
                     <td className="px-4 py-3 text-right">
@@ -109,7 +119,7 @@ export default function Index({ documents, filters, clients, engagements }: { do
                 {relevantEngagements?.map((e) => <option key={e.id} value={e.id}>{e.reference}</option>)}
                 </select>
                 <input placeholder="Document type (e.g. National ID)" value={uploadForm.data.type} onChange={(e) => uploadForm.setData("type", e.target.value)} className="input" />
-                <input type="file" onChange={(e) => uploadForm.setData("file", e.target.files[0])} className="input" />
+                <input type="file" onChange={(e) => uploadForm.setData("file", e.target.files?.[0] ?? null)} className="input" />
                 {uploadForm.errors.file && <p className="text-[12px] font-medium text-[#B3401F]">{uploadForm.errors.file}</p>}
                 <button disabled={uploadForm.processing} className="btn-primary">{uploadForm.processing ? "Uploading…" : "Upload"}</button>
             </form>

@@ -16,13 +16,15 @@ class Document extends Model
     protected $fillable = [
         'reference', 'client_id', 'engagement_id', 'type', 'file_path',
         'original_filename', 'mime_type', 'size_bytes', 'status',
-        'rejection_reason', 'reviewed_by', 'reviewed_at',
+        'rejection_reason', 'reviewed_by', 'reviewed_at', 'uploaded_by',
     ];
 
     protected $casts = [
         'size_bytes' => 'integer',
         'reviewed_at' => 'datetime',
     ];
+
+    protected $appends = ['source'];
 
     protected static function referencePrefix(): string
     {
@@ -46,6 +48,19 @@ class Document extends Model
         });
     }
 
+    /**
+     * Replaces the earlier frontend heuristic ("type doesn't match a
+     * known client checklist slug = probably staff") with a real fact:
+     * uploaded_by is set only when a staff member uploaded this via the
+     * admin document module.
+     */
+    protected function source(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => $this->uploaded_by ? 'staff' : 'client',
+        );
+    }
+
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);
@@ -59,5 +74,10 @@ class Document extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(Advisor::class, 'reviewed_by');
+    }
+
+    public function uploader(): BelongsTo
+    {
+        return $this->belongsTo(Advisor::class, 'uploaded_by');
     }
 }

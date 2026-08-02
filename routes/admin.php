@@ -184,6 +184,9 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::patch('documents/{document}/reject', [DocumentController::class, 'reject'])
             ->middleware('module:documents')
             ->name('documents.reject');
+        Route::get('documents/{document}/preview', [DocumentController::class, 'preview'])
+            ->middleware('module:documents')
+            ->name('documents.preview');
 
         // // Payments — read-only list plus the manual bank-transfer confirm action.
         // Route::resource('payments', PaymentController::class)

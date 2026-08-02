@@ -4,6 +4,7 @@ use App\Http\Controllers\CacNameSearchController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PackagesPageController;
 use App\Http\Controllers\GuestChatController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
 use Inertia\Inertia;
@@ -32,6 +33,18 @@ Route::inertia('admin-mock', 'admin-mock')->name('admin-mock');
 Route::inertia('admin-layout', 'admin-layout')->name('admin-layout');
 Route::inertia('document-templates', 'document-templates')->name('document-templates');
 
+
+// Polled by the verify-email modal on the register page (via plain axios,
+// not an Inertia visit) to detect when the user finishes verifying. Guarded
+// only by 'auth', not 'verified' — the whole point is checking status for
+// users who AREN'T verified yet — and deliberately not under a route an
+// Inertia visit would ever hit, since 'guest'-guarded routes like
+// /register would redirect an authenticated-but-unverified user away.
+Route::middleware('auth')->get('email/verification-status', function (Request $request) {
+    return response()->json([
+        'verified' => $request->user()->hasVerifiedEmail(),
+    ]);
+})->name('verification.status');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');

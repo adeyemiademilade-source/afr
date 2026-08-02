@@ -82,4 +82,15 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->phone;
     }
+
+    /**
+     * Overrides MustVerifyEmail's default so verification emails go
+     * through the queue instead of sending inline — a transient mail
+     * failure (provider rate limit, etc.) then retries in the
+     * background instead of 500ing the registration/resend request.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new \App\Notifications\QueuedVerifyEmail());
+    }
 }

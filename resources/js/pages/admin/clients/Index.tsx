@@ -292,7 +292,7 @@ export default function Index({ clients, filters, advisors }: { clients: any; fi
                   <select
                     value={c.advisor_id ?? ""}
                     onChange={(e) => assignAdvisor(c, e.target.value)}
-                    className="rounded-lg border border-[#0A1F1C]/15 px-2 py-1 text-[12.5px]"
+                    className="rounded-lg max-w-22 border-0 px-2 py-1 text-[12.5px]"
                   >
                     <option value="">Unassigned</option>
                     {advisors.map((a: any) => (

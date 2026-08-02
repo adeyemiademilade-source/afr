@@ -1,4 +1,4 @@
-import { Head, Link, useForm, Form } from '@inertiajs/react';
+import { Head, Link, useForm, Form, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { VerifyEmailModal } from '@/components/verify-email-modal';
 import { login } from '@/routes';
 import { store } from '@/routes/register';
 import Logo from '../../../assets/img/logo.jpg';
@@ -24,6 +25,11 @@ import { EyeIcon, EyeOffIcon } from 'lucide-react';
 export default function Register() {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirm, setShowConfirm] = useState(false);
+
+    // Set only by InlineAwareRegisterResponse, in response to the POST
+    // itself (no redirect/navigation happens) — its presence is what
+    // triggers the verify-email modal over this same page.
+    const { verifiedRedirectUrl } = usePage<{ verifiedRedirectUrl?: string }>().props;
 
     const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
@@ -52,6 +58,8 @@ export default function Register() {
 
     return (
         <>
+            {verifiedRedirectUrl && <VerifyEmailModal redirectUrl={verifiedRedirectUrl} />}
+
             <Head title="Create an account — DASFORMATION" >
                 <link rel="preconnect" href="https://fonts.bunny.net" />
                 <link

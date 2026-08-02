@@ -83,7 +83,13 @@ class EngagementController extends Controller
             'That package is not a business registration package.'
         );
 
-        Engagement::create([
+        // CHANGED: capture the created row and redirect straight to its
+        // show page (same pattern as Client\ServiceOrderController::store()
+        // redirecting to portal.services.show), instead of back(). This is
+        // what the client order wizard's review step needs — submitting a
+        // business-registration order should land the client on the page
+        // that has the DocumentUploader, not back on the wizard/catalog.
+        $engagement = Engagement::create([
             'client_id' => $client->id,
             'package_id' => $package->id,
             'notes' => $validated['notes'] ?? null,
@@ -95,7 +101,12 @@ class EngagementController extends Controller
             'documents_uploaded' => 0,
         ]);
 
-        return back()->with('status', 'Registration order submitted.');
+        // ASSUMPTION: route name is portal.business-registration.show,
+        // mirroring portal.business-registration.store/.index already
+        // referenced in the handoff. Confirm against routes/client.php.
+        return redirect()
+            ->route('portal.business-registration.show', $engagement)
+            ->with('status', 'Registration order submitted.');
     }
 
     /** Blocks viewing another client's engagement via URL guessing on the bound id. */

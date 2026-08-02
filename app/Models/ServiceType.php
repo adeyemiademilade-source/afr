@@ -14,6 +14,7 @@ class ServiceType extends Model
         'name',
         'slug',
         'description',
+        'intake_schema',
         'is_active',
         'sort_order',
     ];
@@ -21,6 +22,7 @@ class ServiceType extends Model
     protected $casts = [
         'is_active' => 'boolean',
         'sort_order' => 'integer',
+        'intake_schema' => 'array',
     ];
 
     /**
@@ -30,5 +32,26 @@ class ServiceType extends Model
     public function services(): HasMany
     {
         return $this->hasMany(Service::class);
+    }
+
+    /**
+     * The step-by-step intake questions for this type, e.g.
+     * [{ "key": "logo_type", "label": "...", "type": "select", "options": [...] }, ...].
+     * Empty array (not null) when no schema has been set yet, so the
+     * wizard/admin form never has to null-check this itself.
+     */
+    public function getIntakeQuestionsAttribute(): array
+    {
+        return $this->intake_schema['questions'] ?? [];
+    }
+
+    /**
+     * The required documents for this type, e.g.
+     * [{ "type": "brand_guidelines", "label": "...", "required": false }, ...].
+     * Empty array when unset, same reasoning as above.
+     */
+    public function getIntakeRequiredDocumentsAttribute(): array
+    {
+        return $this->intake_schema['required_documents'] ?? [];
     }
 }

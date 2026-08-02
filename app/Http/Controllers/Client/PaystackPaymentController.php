@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Client;
 
+use App\Http\Controllers\Concerns\InitializesPaystackPayment;
 use App\Http\Controllers\Controller;
 use App\Models\BrandingOrder;
 use App\Models\DigitalMarketingOrder;
@@ -11,13 +12,20 @@ use App\Models\VirtualAddressOrder;
 use App\Services\PaystackService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Str;
 use App\Models\ServiceOrder;
 
 class PaystackPaymentController extends Controller
 {
+    use InitializesPaystackPayment;
+
     public function __construct(protected PaystackService $paystack) {}
 
+    /**
+     * Pay for an order that already exists (the normal portal-page path).
+     * The create-and-pay-in-one-request path used by public flows like the
+     * virtual-address CTA modal goes through initializePaystackPayment()
+     * directly from the relevant store() method instead of this action.
+     */
     public function initialize(Request $request, string $type, int $id): RedirectResponse
     {
         abort_unless(array_key_exists($type, Payment::PAYABLE_TYPES), 404);
@@ -30,44 +38,7 @@ class PaystackPaymentController extends Controller
 
         abort_unless($payable->client_id === $client->id, 403);
 
-        if ($payable->paid) {
-            return back()->withErrors(['payment' => 'This order is already paid.']);
-        }
-
-        if ($payable->payments()->whereIn('status', ['pending', 'success'])->exists()) {
-            return back()->withErrors(['payment' => 'A payment for this order is already pending review.']);
-        }
-
-        $transactionRef = 'PSK_' . strtoupper(Str::uuid()->toString());
-
-        $payment = Payment::create([
-            'client_id' => $payable->client_id,
-            'payable_type' => get_class($payable),
-            'payable_id' => $payable->id,
-            'amount' => $payable->amount,
-            'type' => 'full',
-            'provider' => 'paystack',
-            'status' => 'pending',
-            'transaction_ref' => $transactionRef,
-        ]);
-
-        try {
-            $data = $this->paystack->initialize(
-                email: $request->user()->email,
-                amountNaira: (float) $payable->amount,
-                reference: $transactionRef,
-                callbackUrl: route('portal.payments.paystack.callback'),
-                metadata: ['payment_id' => $payment->id, 'payable_type' => $type, 'payable_id' => $payable->id],
-            );
-        } catch (\RuntimeException $e) {
-            $payment->update(['status' => 'failed']);
-
-            return back()->withErrors(['payment' => 'Could not start payment: ' . $e->getMessage()]);
-        }
-
-        $payment->update(['meta' => ['access_code' => $data['access_code']]]);
-
-        return redirect()->away($data['authorization_url']);
+        return $this->initializePaystackPayment($request, $payable, $type);
     }
 
     public function callback(Request $request): RedirectResponse

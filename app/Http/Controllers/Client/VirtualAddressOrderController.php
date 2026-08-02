@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Client;
 
+use App\Http\Controllers\Concerns\InitializesPaystackPayment;
 use App\Http\Controllers\Controller;
 use App\Models\Engagement;
 use App\Models\Package;
 use App\Models\VirtualAddressOrder;
+use App\Services\PaystackService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,6 +16,10 @@ use Inertia\Response;
 
 class VirtualAddressOrderController extends Controller
 {
+    use InitializesPaystackPayment;
+
+    public function __construct(protected PaystackService $paystack) {}
+
     /**
      * Display the authenticated client's virtual address orders.
      */
@@ -79,6 +85,7 @@ class VirtualAddressOrderController extends Controller
             'package_id' => ['required', 'exists:packages,id'],
             'mail_forwarding_enabled' => ['boolean'],
             'auto_renew' => ['boolean'],
+            'pay_now' => ['boolean'],
         ]);
 
         // Guard against a client passing someone else's engagement_id.
@@ -92,7 +99,7 @@ class VirtualAddressOrderController extends Controller
 
         $package = Package::where('service_type', 'virtual_address')->findOrFail($validated['package_id']);
 
-        VirtualAddressOrder::create([
+        $order = VirtualAddressOrder::create([
             'reference' => $this->nextReference(),
             'client_id' => $client->id,
             'engagement_id' => $validated['engagement_id'] ?? null,
@@ -104,6 +111,15 @@ class VirtualAddressOrderController extends Controller
             'paid' => false,
             'auto_renew' => $validated['auto_renew'] ?? false,
         ]);
+
+        // The public virtual-address CTA modal creates the order and pays
+        // for it in one request — unlike the portal page, it has nowhere
+        // to redirect back to mid-flow, so it flags pay_now instead of
+        // relying on a second visit to
+        // PaystackPaymentController::initialize().
+        if ($request->boolean('pay_now')) {
+            return $this->initializePaystackPayment($request, $order, 'virtual-address-order');
+        }
 
         return back();
     }
