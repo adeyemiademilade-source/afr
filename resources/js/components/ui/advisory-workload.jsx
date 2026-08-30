@@ -11,7 +11,7 @@ export default function AdvisoryWorkload() {
                         <h3 className="font-semibold text-[#0A1F1C]">Advisor Workload</h3>
                         <p className="text-[11px] text-[#0A1F1C]/40 mt-0.5">Active cases vs capacity</p>
                     </div>
-                    <button className="text-[12px] font-semibold text-[#0B6E4F] hover:underline">Manage advisors →</button>
+                    <button className="text-[12px] font-semibold text-[#373461] hover:underline">Manage advisors →</button>
                 </div>
                 <div className="divide-y divide-[#0A1F1C]/5">
                 {Data.ADVISORS.map(adv => {
@@ -21,7 +21,7 @@ export default function AdvisoryWorkload() {
                     return (
                     <div key={adv.name} className="flex items-center gap-4 px-5 py-3.5 hover:bg-[#F7F9F8] transition-colors">
                         {/* Avatar */}
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-bold text-[11px] text-[#0B6E4F]"
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-bold text-[11px] text-[#373461]"
                             style={{ background: Data.C.green + "12" }}>
                             {adv.initials}
                         </div>

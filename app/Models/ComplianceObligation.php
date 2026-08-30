@@ -14,7 +14,7 @@ class ComplianceObligation extends Model
     use HasFactory, HasReference, SoftDeletes;
 
     protected $fillable = [
-        'reference', 'client_id', 'engagement_id', 'type', 'due_date',
+        'reference', 'client_id', 'engagement_id', 'service_order_id', 'type', 'due_date',
         'status', 'completed_at', 'reminder_count',
         'last_reminder_sent_at', 'notes',
     ];
@@ -49,5 +49,16 @@ class ComplianceObligation extends Model
     public function engagement(): BelongsTo
     {
         return $this->belongsTo(Engagement::class);
+    }
+
+    /**
+     * The specific filing that generated this obligation, when there is
+     * one — see ComplianceObligationGenerator, which auto-creates
+     * obligations when a qualifying ServiceOrder completes. Null for
+     * obligations created manually or not tied to a specific order.
+     */
+    public function serviceOrder(): BelongsTo
+    {
+        return $this->belongsTo(ServiceOrder::class);
     }
 }

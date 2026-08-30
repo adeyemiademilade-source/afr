@@ -7,11 +7,17 @@ import autoTable from "jspdf-autotable";
 
 import { route } from "ziggy-js";
 
-// Adjust to match your actual role set.
-const ROLE_OPTIONS = ["client", "staff", "agent", "vendor", "admin"];
+// Per-role color for badges/stat-cards below. Keyed by role VALUE
+// (matches UserRole::value on the backend) — separate from the actual
+// list of roles that exist, which now comes from the `roles` prop
+// (UserController::roleOptions(), sourced from the UserRole enum) rather
+// than being hardcoded here too. A role with no entry here just falls
+// back to the default color below rather than breaking, so adding a new
+// role to the enum doesn't require touching this file to avoid a crash —
+// only to pick a nicer color for it.
 const ROLE_COLOR: Record<string, string> = {
-  admin: "#0F3D2E",
-  staff: "#0B6E4F",
+  admin: "#373461",
+  staff: "#373461",
   vendor: "#C9A227",
   client: "rgba(10,31,28,0.5)",
   agent: "rgba(10,31,28,0.5)",
@@ -57,6 +63,11 @@ function formatDate(value: string | null) {
   return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
+interface RoleOption {
+  value: string;
+  label: string;
+}
+
 // Floating label field — label sits inside the input until focused/filled,
 // then floats above it. Matches the pattern used on the Advisors page.
 function FloatingField({
@@ -88,11 +99,11 @@ function FloatingField({
           required={required}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="peer w-full rounded-lg border border-[#0A1F1C]/12 bg-white px-3 pb-2 pt-5 text-[13.5px] text-[#0A1F1C] placeholder-transparent focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+          className="peer w-full rounded-lg border border-[#0A1F1C]/12 bg-white px-3 pb-2 pt-5 text-[13.5px] text-[#0A1F1C] placeholder-transparent focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
         />
         <label
           htmlFor={id}
-          className="pointer-events-none absolute left-3 top-2 text-[11px] font-medium text-[#0A1F1C]/40 transition-all duration-150 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-[13.5px] peer-placeholder-shown:text-[#0A1F1C]/35 peer-focus:top-2 peer-focus:translate-y-0 peer-focus:text-[11px] peer-focus:text-[#0F3D2E]"
+          className="pointer-events-none absolute left-3 top-2 text-[11px] font-medium text-[#0A1F1C]/40 transition-all duration-150 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-[13.5px] peer-placeholder-shown:text-[#0A1F1C]/35 peer-focus:top-2 peer-focus:translate-y-0 peer-focus:text-[11px] peer-focus:text-[#373461]"
         >
           {label}
         </label>
@@ -114,7 +125,7 @@ function FloatingSelect({
   label: string;
   value: string;
   onChange: (value: string) => void;
-  options: string[];
+  options: { value: string; label: string }[];
   className?: string;
 }) {
   return (
@@ -123,17 +134,17 @@ function FloatingSelect({
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="peer w-full rounded-lg border border-[#0A1F1C]/12 bg-white px-3 pb-2 pt-5 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+        className="peer w-full rounded-lg border border-[#0A1F1C]/12 bg-white px-3 pb-2 pt-5 text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
       >
         {options.map((o) => (
-          <option key={o} value={o}>
-            {o.charAt(0).toUpperCase() + o.slice(1)}
+          <option key={o.value} value={o.value}>
+            {o.label}
           </option>
         ))}
       </select>
       <label
         htmlFor={id}
-        className="pointer-events-none absolute left-3 top-2 text-[11px] font-medium text-[#0F3D2E]/70"
+        className="pointer-events-none absolute left-3 top-2 text-[11px] font-medium text-[#373461]/70"
       >
         {label}
       </label>
@@ -241,7 +252,7 @@ function exportUsersPdf(users: any[], analytics: { total: number; verified: numb
   const doc = new jsPDF({ orientation: "landscape" });
 
   doc.setFontSize(16);
-  doc.setTextColor(15, 61, 46); // #0F3D2E
+  doc.setTextColor(15, 61, 46); // #373461
   doc.text("Users", 14, 16);
 
   doc.setFontSize(10);
@@ -268,7 +279,7 @@ function exportUsersPdf(users: any[], analytics: { total: number; verified: numb
   doc.save(`users-${stamp}.pdf`);
 }
 
-export default function Index({ users }: { users: any }) {
+export default function Index({ users, roles }: { users: any; roles: RoleOption[] }) {
   const { auth } = usePage().props as any;
   const currentUserId = auth?.user?.id;
 
@@ -280,8 +291,14 @@ export default function Index({ users }: { users: any }) {
   const [verifiedFilter, setVerifiedFilter] = useState("all"); // all | verified | unverified
   const [statusFilter, setStatusFilter] = useState("all"); // all | active | disabled
 
-  const createForm = useForm({ name: "", email: "", password: "", role: "customer" });
-  const editForm = useForm({ name: "", email: "", role: "customer", password: "" });
+  // Default role for a brand-new user — was hardcoded to "customer",
+  // which isn't one of UserRole's actual cases (admin/staff/client/
+  // vendor/agent) and would've failed backend validation unless the
+  // admin remembered to change the select first. roles[0] is whatever
+  // UserRole::cases() lists first (currently 'admin' — see the enum),
+  // so this is now guaranteed to be a real, valid role.
+  const createForm = useForm({ name: "", email: "", password: "", role: roles[0]?.value ?? "" });
+  const editForm = useForm({ name: "", email: "", role: roles[0]?.value ?? "", password: "" });
 
   const filteredUsers = useMemo(() => {
     const list = users ?? [];
@@ -316,11 +333,16 @@ export default function Index({ users }: { users: any }) {
     return { total, verified, unverified, disabled, roleCounts };
   }, [filteredUsers]);
 
+  // Filter dropdown's option list: every real role (from the `roles`
+  // prop) unioned with any role value actually present in `users` — the
+  // union matters if a user somehow has a role value that's since been
+  // retired from the enum; without it, that user would be unfilterable
+  // (present in the table, but no dropdown option ever matches them).
   const rolesPresent = useMemo(() => {
-    const set = new Set<string>(ROLE_OPTIONS);
+    const set = new Set<string>(roles.map((r) => r.value));
     (users ?? []).forEach((u: any) => set.add(u.role));
     return Array.from(set);
-  }, [users]);
+  }, [users, roles]);
 
   function submitCreate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -365,12 +387,10 @@ export default function Index({ users }: { users: any }) {
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {statCard("Total users", analytics.total)}
-        {statCard("Verified", analytics.verified, "#0B6E4F")}
+        {statCard("Verified", analytics.verified, "#373461")}
         {statCard("Unverified", analytics.unverified, "#B3401F")}
         {statCard("Disabled", analytics.disabled, "#B3401F")}
-        {ROLE_OPTIONS.slice(0, 2).map((role) =>
-          statCard(role.charAt(0).toUpperCase() + role.slice(1), analytics.roleCounts[role] || 0, roleColor(role))
-        )}
+        {roles.slice(0, 2).map((r) => statCard(r.label, analytics.roleCounts[r.value] || 0, roleColor(r.value)))}
       </div>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -379,12 +399,12 @@ export default function Index({ users }: { users: any }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name or email…"
-            className="w-full max-w-xs rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+            className="w-full max-w-xs rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
           />
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+            className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
           >
             <option value="all">All roles</option>
             {rolesPresent.map((r) => (
@@ -394,7 +414,7 @@ export default function Index({ users }: { users: any }) {
           <select
             value={verifiedFilter}
             onChange={(e) => setVerifiedFilter(e.target.value)}
-            className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+            className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
           >
             <option value="all">All verification</option>
             <option value="verified">Verified</option>
@@ -403,7 +423,7 @@ export default function Index({ users }: { users: any }) {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+            className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
           >
             <option value="all">All statuses</option>
             <option value="active">Active</option>
@@ -424,7 +444,7 @@ export default function Index({ users }: { users: any }) {
             onCsv={() => exportUsersCsv(filteredUsers)}
             onPdf={() => exportUsersPdf(filteredUsers, analytics)}
           />
-          <button onClick={() => setCreating(true)} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+          <button onClick={() => setCreating(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
             Add user
           </button>
         </div>
@@ -462,7 +482,7 @@ export default function Index({ users }: { users: any }) {
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex flex-col gap-0.5">
-                    <span className={`text-[13px] font-semibold ${u.email_verified_at ? "text-[#0B6E4F]" : "text-[#B3401F]"}`}>
+                    <span className={`text-[13px] font-semibold ${u.email_verified_at ? "text-[#373461]" : "text-[#B3401F]"}`}>
                       {u.email_verified_at ? "Verified" : "Unverified"}
                     </span>
                     <span className={`text-[12px] font-medium ${u.disabled_at ? "text-[#B3401F]" : "text-[#0A1F1C]/40"}`}>
@@ -486,7 +506,7 @@ export default function Index({ users }: { users: any }) {
                         onClick={() => toggleStatus(u)}
                         title={u.disabled_at ? "Enable" : "Disable"}
                         aria-label={u.disabled_at ? "Enable" : "Disable"}
-                        className={`rounded-lg p-1.5 hover:bg-[#0A1F1C]/[0.06] ${u.disabled_at ? "text-[#0B6E4F]" : "text-[#B3401F]/80"}`}
+                        className={`rounded-lg p-1.5 hover:bg-[#0A1F1C]/[0.06] ${u.disabled_at ? "text-[#373461]" : "text-[#B3401F]/80"}`}
                       >
                         <IconPower />
                       </button>
@@ -513,8 +533,8 @@ export default function Index({ users }: { users: any }) {
             <FloatingField id="create-name" label="Full name" required value={createForm.data.name} onChange={(v) => createForm.setData("name", v)} />
             <FloatingField id="create-email" label="Email" type="email" required value={createForm.data.email} onChange={(v) => createForm.setData("email", v)} />
             <FloatingField id="create-password" label="Password" type="password" required helperText="At least 8 characters." value={createForm.data.password} onChange={(v) => createForm.setData("password", v)} />
-            <FloatingSelect id="create-role" label="Role" value={createForm.data.role} onChange={(v) => createForm.setData("role", v)} options={ROLE_OPTIONS} />
-            <button disabled={createForm.processing} className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <FloatingSelect id="create-role" label="Role" value={createForm.data.role} onChange={(v) => createForm.setData("role", v)} options={roles} />
+            <button disabled={createForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
               {createForm.processing ? "Saving…" : "Save user"}
             </button>
           </form>
@@ -526,9 +546,9 @@ export default function Index({ users }: { users: any }) {
           <form onSubmit={submitEdit} className="space-y-3">
             <FloatingField id="edit-name" label="Full name" required value={editForm.data.name} onChange={(v) => editForm.setData("name", v)} />
             <FloatingField id="edit-email" label="Email" type="email" required value={editForm.data.email} onChange={(v) => editForm.setData("email", v)} />
-            <FloatingSelect id="edit-role" label="Role" value={editForm.data.role} onChange={(v) => editForm.setData("role", v)} options={ROLE_OPTIONS} />
+            <FloatingSelect id="edit-role" label="Role" value={editForm.data.role} onChange={(v) => editForm.setData("role", v)} options={roles} />
             <FloatingField id="edit-password" label="New password" type="password" helperText="Leave blank to keep the current password." value={editForm.data.password} onChange={(v) => editForm.setData("password", v)} />
-            <button disabled={editForm.processing} className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
               {editForm.processing ? "Saving…" : "Save changes"}
             </button>
           </form>

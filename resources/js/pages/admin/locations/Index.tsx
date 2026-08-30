@@ -232,7 +232,7 @@ export default function Index({ locations, filters }: { locations: any; filters:
           <button onClick={handleExportPDF} className="rounded-xl border border-[#0A1F1C]/12 px-3 py-2 text-[13px] font-semibold text-[#0A1F1C]/70 hover:text-[#0A1F1C]">
             Export PDF
           </button>
-          <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+          <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
             New location
           </button>
         </div>

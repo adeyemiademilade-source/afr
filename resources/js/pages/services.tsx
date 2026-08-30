@@ -1,5 +1,4 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-
 import React, { useState, useEffect, useRef } from "react";
 import {
     Palette, MapPin, Users, Calculator, FileText, Landmark,
@@ -17,14 +16,35 @@ import Header3 from '@/components/ui/header-3';
 import CTAFooter from '@/components/ui/cta-footer';
 import ScrollMeter from '@/components/ui/scroll-meter';
 
-/**
- * DAS Formation — Full Services Page
- * All 13 service categories from Services.docx with rich descriptions.
- * Sticky sidebar nav (desktop) + horizontal pill nav (mobile).
- */
+/* ══════════════════════════════════════════════════════════════
+   SCROLL REVEAL HOOK
+══════════════════════════════════════════════════════════════ */
+function useScrollReveal() {
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("reveal-active");
+          }
+        });
+      },
+      { threshold: 0.1, rootMargin: "0px 0px -40px 0px" }
+    );
+
+    const elements = containerRef.current?.querySelectorAll(".reveal-on-scroll");
+    elements?.forEach((el) => observer.observe(el));
+
+    return () => observer.disconnect();
+  }, []);
+
+  return containerRef;
+}
 
 /* ══════════════════════════════════════════════════════════════
-   SERVICE CATALOGUE — full descriptions per service
+   SERVICE CATALOGUE
 ══════════════════════════════════════════════════════════════ */
 const CATEGORIES = [
     {
@@ -484,26 +504,29 @@ const CATEGORIES = [
    COMPONENTS
 ══════════════════════════════════════════════════════════════ */
 
-function ServiceCard({ service, color }) {
+function ServiceCard({ service, color, index }) {
     const Icon = service.icon;
     return (
-        <div className="group rounded-2xl border border-[#0A1F1C]/8 bg-white p-7 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:shadow-[#0A1F1C]/8">
-            <div className="flex items-start gap-4">
+        <div 
+            style={{ transitionDelay: `${(index % 3) * 75}ms` }}
+            className="reveal-on-scroll group rounded-2xl border border-[#0A1F1C]/8 bg-white p-5 sm:p-7 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md hover:shadow-[#0A1F1C]/8"
+        >
+            <div className="flex flex-col sm:flex-row items-start gap-4">
                 <span
-                    className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors duration-200"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors duration-200"
                     style={{ background: color + "12" }}
                 >
                     <Icon size={20} style={{ color }} />
                 </span>
-                <div className="min-w-0">
-                    <h4 className="font-serif text-lg font-semibold text-[#0A1F1C] leading-snug">{service.title}</h4>
-                    <p className="mt-2 text-[14px] leading-relaxed text-[#0A1F1C]/65">{service.description}</p>
+                <div className="min-w-0 flex-1">
+                    <h4 className="font-serif text-base sm:text-lg font-semibold text-[#0A1F1C] leading-snug">{service.title}</h4>
+                    <p className="mt-2 text-xs sm:text-[14px] leading-relaxed text-[#0A1F1C]/65">{service.description}</p>
                     {service.includes && (
                         <ul className="mt-4 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                             {service.includes.map((inc) => (
                                 <li key={inc} className="flex items-center gap-2 text-[12px] text-[#0A1F1C]/55">
                                     <Check size={12} strokeWidth={2.5} style={{ color, flexShrink: 0 }} />
-                                    {inc}
+                                    <span>{inc}</span>
                                 </li>
                             ))}
                         </ul>
@@ -530,15 +553,14 @@ function CategorySection({ cat, index }) {
         <section
             id={cat.id}
             ref={sectionRef}
-            // className={`${isDark ? "bg-[#0A1F1C]" : "bg-[#F7F5F0]"}`}
-            className="bg-white"
+            className="bg-white scroll-mt-24 sm:scroll-mt-12"
         >
-            <div className="mx-auto max-w-4xl px-6 py-16 lg:px-8 lg:py-20">
+            <div className="mx-auto max-w-4xl px-4 sm:px-6 py-12 sm:py-16 lg:px-8 lg:py-20">
                 {/* Category header */}
-                <div className="mb-10">
+                <div className="reveal-on-scroll mb-8 sm:mb-10">
                     <div className="mb-4 flex items-center gap-3">
                         <span
-                            className="flex h-12 w-12 items-center justify-center rounded-2xl"
+                            className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-2xl"
                             style={{ background: cat.color + "20" }}
                         >
                             <Icon size={22} style={{ color: cat.color }} />
@@ -557,7 +579,7 @@ function CategorySection({ cat, index }) {
                     </div>
                     <div className="ml-0 max-w-2xl border-l-4 pl-4" style={{ borderColor: cat.color }}>
                         <p
-                            className="text-[15px] leading-relaxed"
+                            className="text-xs sm:text-[15px] leading-relaxed"
                             style={{ color: isDark ? "rgba(255,255,255,0.60)" : "rgba(10,31,28,0.65)" }}
                         >
                             {cat.overview}
@@ -567,8 +589,8 @@ function CategorySection({ cat, index }) {
 
                 {/* Service cards */}
                 <div className="space-y-4">
-                    {cat.services.map((service) => (
-                        <ServiceCard key={service.title} service={service} color={cat.color} isDark={isDark} />
+                    {cat.services.map((service, sIdx) => (
+                        <ServiceCard key={service.title} service={service} color={cat.color} isDark={isDark} index={sIdx} />
                     ))}
                 </div>
             </div>
@@ -590,8 +612,8 @@ function CategorySection({ cat, index }) {
    MAIN PAGE
 ══════════════════════════════════════════════════════════════ */
 export default function FullServicesPage() {
-    const [mobileMenu, setMobileMenu] = useState(false);
     const [activeId, setActiveId] = useState("branding");
+    const scrollRef = useScrollReveal();
 
     // Observe which section is in view
     useEffect(() => {
@@ -601,7 +623,7 @@ export default function FullServicesPage() {
             if (!el) return;
             const obs = new IntersectionObserver(
                 ([entry]) => { if (entry.isIntersecting) setActiveId(cat.id); },
-                { threshold: 0.25 }
+                { threshold: 0.15 }
             );
             obs.observe(el);
             observers.push(obs);
@@ -615,7 +637,6 @@ export default function FullServicesPage() {
 
     return (
         <>
-
             <Head title="Services - DAS Formation">
                 <link rel="preconnect" href="https://fonts.bunny.net" />
                 <link
@@ -623,27 +644,44 @@ export default function FullServicesPage() {
                     rel="stylesheet"
                 />
             </Head>
+
+            {/* Scroll Reveal & Custom Styling */}
             <style>{`
-            @import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
-        
-            * {
-                font-family: 'Poppins', sans-serif;
-            }
-        `}</style>
+                @import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
+            
+                * {
+                    font-family: 'Poppins', sans-serif;
+                }
 
-            <div className="font-sans antialiased pb-10 bg-white">
+                .reveal-on-scroll {
+                    opacity: 0;
+                    transform: translateY(24px);
+                    transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+                }
 
+                .reveal-active {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+
+                .no-scrollbar::-webkit-scrollbar {
+                    display: none;
+                }
+                .no-scrollbar {
+                    -ms-overflow-style: none;
+                    scrollbar-width: none;
+                }
+            `}</style>
+
+            <div ref={scrollRef} className="font-sans antialiased pb-10 bg-white min-h-screen">
                 <ScrollMeter containerRef={null} />
                 <Header3 />
-
-                {/* ── Sticky site nav ── */}
-
 
                 {/* ── Two-panel layout ── */}
                 <div className="flex min-h-screen bg-white">
 
                     {/* ── LEFT: sticky sidebar (desktop only) ── */}
-                    <aside className="sticky top-26 left-4 hidden h-[80vh] w-64 shrink-0 overflow-y-auto  bg-gray-100 rounded-2xl lg:block xl:w-72">
+                    <aside className="sticky top-28 left-4 hidden h-[calc(100vh-8rem)] w-64 shrink-0 overflow-y-auto bg-gray-100 rounded-2xl lg:block xl:w-72 my-6 ml-6">
                         <div className="px-5 py-6">
                             <p className="mb-4 text-[10px] font-bold uppercase tracking-widest text-[#0A1F1C]/35">
                                 Services directory
@@ -656,7 +694,7 @@ export default function FullServicesPage() {
                                         <button
                                             key={cat.id}
                                             onClick={() => scrollTo(cat.id)}
-                                            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all"
+                                            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all cursor-pointer"
                                             style={{
                                                 background: isActive ? cat.color + "12" : "transparent",
                                             }}
@@ -682,10 +720,10 @@ export default function FullServicesPage() {
                             </nav>
 
                             {/* Sidebar CTA */}
-                            <div className="mt-8 rounded-2xl border border-[#0B6E4F]/20 bg-[#0B6E4F]/5 p-4">
+                            <div className="mt-8 rounded-2xl border border-[#373461]/20 bg-[#373461]/5 p-4">
                                 <p className="text-[13px] font-semibold text-[#0A1F1C]">Not sure where to start?</p>
                                 <p className="mt-1 text-[12px] text-[#0A1F1C]/55">Speak with an advisor — free, no commitment.</p>
-                                <a href="#" className="mt-3 flex items-center gap-1.5 text-[13px] font-semibold text-[#0B6E4F] hover:text-[#09573F]">
+                                <a href="#" className="mt-3 flex items-center gap-1.5 text-[13px] font-semibold text-[#373461] hover:text-[#09573F]">
                                     Book a call <ArrowRight size={12} />
                                 </a>
                             </div>
@@ -696,26 +734,26 @@ export default function FullServicesPage() {
                     <div className="min-w-0 flex-1 bg-white">
 
                         {/* Page hero */}
-                        <div className="px-6 py-16 lg:px-10 lg:py-20">
+                        <div className="px-4 sm:px-6 py-12 sm:py-16 lg:px-10 lg:py-20">
                             <div className="mx-auto max-w-4xl">
-                                <div className="flex items-center gap-2 mb-4">
+                                <div className="reveal-on-scroll flex items-center gap-2 mb-4">
                                     <span className="h-px w-8 bg-[#34325d]/60" />
                                     <span className="text-xs font-semibold uppercase tracking-widest text-[#34325d]">All services</span>
                                 </div>
-                                <h1 className="font-serif text-4xl font-semibold leading-[1.1] tracking-tight text-gray-800 sm:text-5xl lg:text-[3.5rem]">
+                                <h1 className="reveal-on-scroll font-serif text-3xl sm:text-5xl lg:text-[3.5rem] font-semibold leading-[1.15] tracking-tight text-gray-800">
                                     Everything your business needs to launch, operate, and grow.
                                 </h1>
-                                <p className="mt-5 max-w-2xl text-[17px] leading-relaxed text-gray-600">
+                                <p className="reveal-on-scroll mt-4 sm:mt-5 max-w-2xl text-sm sm:text-[17px] leading-relaxed text-gray-600">
                                     DAS Formation provides 13 categories of corporate service — from CAC registration and virtual addresses to digital marketing and data protection compliance. Every service is handled by qualified professionals, with transparent pricing and no hidden charges.
                                 </p>
-                                <div className="mt-8 flex flex-wrap gap-3">
+                                <div className="reveal-on-scroll mt-6 sm:mt-8 flex flex-wrap gap-2 sm:gap-3">
                                     {CATEGORIES.slice(0, 6).map((cat) => {
                                         const Icon = cat.icon;
                                         return (
                                             <button
                                                 key={cat.id}
                                                 onClick={() => scrollTo(cat.id)}
-                                                className="flex items-center gap-2 rounded-full border border-white/15 bg-gray-800 px-4 py-2 text-[13px] font-medium text-white/70 transition-all hover:border-white/30 hover:text-white"
+                                                className="flex items-center gap-2 rounded-full border border-gray-700 bg-gray-800 px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-[13px] font-medium text-white/90 transition-all hover:bg-gray-700 cursor-pointer"
                                             >
                                                 <Icon size={13} style={{ color: "#FFFFFF" }} />
                                                 {cat.title}
@@ -724,7 +762,7 @@ export default function FullServicesPage() {
                                     })}
                                     <button
                                         onClick={() => scrollTo("compliance")}
-                                        className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-[13px] text-white/40 hover:text-white/70 transition-colors"
+                                        className="flex items-center gap-1 rounded-full border border-gray-300 bg-gray-100 px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-[13px] text-gray-700 hover:bg-gray-200 transition-colors cursor-pointer"
                                     >
                                         +{CATEGORIES.length - 6} more
                                     </button>
@@ -733,8 +771,8 @@ export default function FullServicesPage() {
                         </div>
 
                         {/* Mobile horizontal nav */}
-                        <div className="sticky top-[65px] z-30 border-b border-[#0A1F1C]/8 bg-white lg:hidden">
-                            <div className="flex gap-1 overflow-x-auto px-4 py-3" style={{ scrollbarWidth: "none" }}>
+                        <div className="sticky top-[64px] z-30 border-y border-[#0A1F1C]/8 bg-white/95 backdrop-blur-md lg:hidden">
+                            <div className="flex gap-2 overflow-x-auto px-4 py-3 no-scrollbar">
                                 {CATEGORIES.map((cat) => {
                                     const Icon = cat.icon;
                                     const isActive = activeId === cat.id;
@@ -742,13 +780,13 @@ export default function FullServicesPage() {
                                         <button
                                             key={cat.id}
                                             onClick={() => scrollTo(cat.id)}
-                                            className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-all"
+                                            className="flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer"
                                             style={{
-                                                background: isActive ? cat.color : "transparent",
-                                                color: isActive ? "white" : "rgba(10,31,28,0.55)",
+                                                background: isActive ? cat.color : "#F3F4F6",
+                                                color: isActive ? "white" : "rgba(10,31,28,0.65)",
                                             }}
                                         >
-                                            <Icon size={12} />
+                                            <Icon size={13} />
                                             {cat.title}
                                         </button>
                                     );
@@ -763,10 +801,9 @@ export default function FullServicesPage() {
                         
                     </div>
                 </div>
-
             </div>
+
             <CTAFooter />
-            
         </>
     );
 }

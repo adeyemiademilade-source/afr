@@ -52,19 +52,15 @@ class Client extends Model
         return $this->hasMany(ComplianceObligation::class);
     }
 
-    public function brandingOrders(): HasMany
+    /**
+     * All orders logged against this client, across every service type —
+     * replaces the three separate brandingOrders()/virtualAddressOrders()/
+     * digitalMarketingOrders() relations that pointed at now-dropped
+     * tables (see the service-order unification design doc).
+     */
+    public function serviceOrders(): HasMany
     {
-        return $this->hasMany(BrandingOrder::class);
-    }
-
-    public function virtualAddressOrders(): HasMany
-    {
-        return $this->hasMany(VirtualAddressOrder::class);
-    }
-
-    public function digitalMarketingOrders(): HasMany
-    {
-        return $this->hasMany(DigitalMarketingOrder::class);
+        return $this->hasMany(ServiceOrder::class);
     }
 
     public function advisor(): BelongsTo 

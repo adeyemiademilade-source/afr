@@ -32,6 +32,15 @@ class ServiceTypeSeeder extends Seeder
             'Virtual Address',
             'Digital Marketing',
 
+            // Split out of 'Branding' — see ServiceSeeder's domain-hosting
+            // block and ServiceIntakeSchemaOverridesSeeder's docblock for
+            // why (domain-search-by-default and logo/brand intake
+            // questions were both leaking onto services that have
+            // nothing to do with branding). Placed right after Digital
+            // Marketing rather than appended at the end, so it sits near
+            // its two closest siblings in sort_order/admin listings.
+            'Domain & Hosting',
+
             // --- corporate services catalogue (service-drop-down.jsx) ---
             'Address',
             'HR Operations',

@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\ClientController;
 use App\Http\Controllers\Admin\ComplianceObligationController;
 use App\Http\Controllers\Admin\DigitalMarketingOrderController;
 use App\Http\Controllers\Admin\DocumentController;
+use App\Http\Controllers\Admin\DomainNameSearchController;
 use App\Http\Controllers\Admin\EngagementController;
 use App\Http\Controllers\Admin\LocationController;
 use App\Http\Controllers\Admin\PackageController;
@@ -225,6 +226,37 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::patch('cac-name-searches-settings/provider', [CacNameSearchController::class, 'updateProvider'])
             ->middleware('module:cac-name-searches')
             ->name('cac-name-searches.update-provider');
+
+        // Domain name searches — same idea as CAC name searches above,
+        // but over Namecheap/SmartWeb availability checks run from the
+        // welcome page and the client order wizard's domain-search step.
+        // Read-only over the log itself: that table is only ever written
+        // by the public/portal DomainNameSearchController, staff just
+        // review it (see that controller's doc comment).
+        Route::get('domain-name-searches', [DomainNameSearchController::class, 'index'])
+            ->middleware('module:domain-name-searches')
+            ->name('domain-name-searches.index');
+        // Toggles which service (Namecheap/SmartWeb/both) powers the
+        // domain-search endpoints — see DomainNameSearchServiceProvider,
+        // which reads this same setting on every request.
+        Route::patch('domain-name-searches-settings/provider', [DomainNameSearchController::class, 'updateProvider'])
+            ->middleware('module:domain-name-searches')
+            ->name('domain-name-searches.update-provider');
+
+        // Per-TLD registration pricing catalog — powers the client-facing
+        // extension picker (DomainNameSearchController::checkExtensions)
+        // and the price shown for a single-domain check. Same module gate
+        // as the rest of this section since it's staff managing the same
+        // domain-search feature, not a separate concern.
+        Route::post('domain-name-searches-settings/tld-prices', [DomainNameSearchController::class, 'storeTldPrice'])
+            ->middleware('module:domain-name-searches')
+            ->name('domain-name-searches.tld-prices.store');
+        Route::patch('domain-name-searches-settings/tld-prices/{tldPrice}', [DomainNameSearchController::class, 'updateTldPrice'])
+            ->middleware('module:domain-name-searches')
+            ->name('domain-name-searches.tld-prices.update');
+        Route::delete('domain-name-searches-settings/tld-prices/{tldPrice}', [DomainNameSearchController::class, 'destroyTldPrice'])
+            ->middleware('module:domain-name-searches')
+            ->name('domain-name-searches.tld-prices.destroy');
 
         // Compliance obligations
         // Controller argument is $obligation, not the resource default

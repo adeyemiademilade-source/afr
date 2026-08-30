@@ -167,13 +167,13 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
         {/* Analytics */}
         <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-5">
           <AnalyticsCard label="Total packages" value={analytics.total} />
-          <AnalyticsCard label="Active" value={analytics.active} accent="#0B6E4F" />
+          <AnalyticsCard label="Active" value={analytics.active} accent="#373461" />
           <AnalyticsCard label="Average price" value={`₦${analytics.average_price.toLocaleString()}`} />
           <AnalyticsCard
             label="Savings offered"
             value={`₦${analytics.total_savings_offered.toLocaleString()}`}
             sub="across all bundles"
-            accent="#0B6E4F"
+            accent="#373461"
           />
           <AnalyticsCard
             label="Best value"
@@ -213,7 +213,7 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
 
           <div className="flex items-center gap-2">
             <ExportControls data={packages.data} columns={EXPORT_COLUMNS} filename="packages" title="Packages" />
-            <button onClick={() => setCreating(true)} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+            <button onClick={() => setCreating(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
               Add package
             </button>
           </div>
@@ -259,7 +259,7 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
                         <span className="font-semibold">₦{Number(p.price).toLocaleString()}</span>
                     </div>
                     {p.savings_amount > 0 && (
-                        <span className="text-[11px] font-semibold text-[#0B6E4F]">
+                        <span className="text-[11px] font-semibold text-[#373461]">
                         Save ₦{Number(p.savings_amount).toLocaleString()} ({p.savings_percent}%)
                         </span>
                     )}
@@ -269,7 +269,7 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
                       {p.turnaround_estimate && <p className="text-[11.5px]">{p.turnaround_estimate}</p>}
                     </td>
                     <td className="px-4 py-3">
-                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${p.is_active ? "bg-[#EAF4EF] text-[#0B6E4F]" : "bg-[#F1F1EF] text-[#0A1F1C]/40"}`}>
+                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${p.is_active ? "bg-[#EAE9F4] text-[#373461]" : "bg-[#F1F1EF] text-[#0A1F1C]/40"}`}>
                         {p.is_active ? "Active" : "Inactive"}
                     </span>
                     </td>
@@ -383,7 +383,7 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
                   />
                   Featured ("Most popular" badge on the public packages page)
                 </label>
-                <button disabled={createForm.processing} className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+                <button disabled={createForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
                 {createForm.processing ? "Saving…" : "Save package"}
                 </button>
             </form>
@@ -455,7 +455,7 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
                 <input type="checkbox" checked={editForm.data.is_featured} onChange={(e) => editForm.setData("is_featured", e.target.checked)} />
                 Featured ("Most popular" badge on the public packages page)
                 </label>
-                <button disabled={editForm.processing} className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+                <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
                 {editForm.processing ? "Saving…" : "Save changes"}
                 </button>
             </form>

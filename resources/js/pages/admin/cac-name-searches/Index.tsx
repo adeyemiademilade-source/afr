@@ -109,7 +109,7 @@ export default function Index({ searches, filters, entityTypes, analytics }: Ind
       {/* Analytics */}
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-5">
         <AnalyticsCard label="Total searches" value={analytics.total} />
-        <AnalyticsCard label="Available" value={analytics.available} accent="#0B6E4F" />
+        <AnalyticsCard label="Available" value={analytics.available} accent="#373461" />
         <AnalyticsCard label="Taken" value={analytics.taken} accent="#B3401F" />
         <AnalyticsCard label="Failed lookups" value={analytics.failed} sub="Provider call errored" />
         <AnalyticsCard
@@ -267,7 +267,7 @@ function StatusBadge({ search }: { search: CacNameSearch }) {
     );
   }
   return search.available ? (
-    <span className="rounded-full bg-[#EAF4EF] px-2.5 py-1 text-[11px] font-semibold text-[#0B6E4F]">Available</span>
+    <span className="rounded-full bg-[#EAE9F4] px-2.5 py-1 text-[11px] font-semibold text-[#373461]">Available</span>
   ) : (
     <span className="rounded-full bg-[#FBEAE3] px-2.5 py-1 text-[11px] font-semibold text-[#B3401F]">Taken</span>
   );

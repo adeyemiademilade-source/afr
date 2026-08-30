@@ -21,8 +21,15 @@ export default function GalleryScrollHorizontal({ items, title = React.createEle
     return (
         <>
             <div id="gallery-scroll-horizontal" className="relative bg-indigo-950">
-                {title }
-                
+                <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.4 }}
+                    transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+                >
+                    {title}
+                </motion.div>
+
                 <div ref={containerRef} className="gallery-scroll-container hidden md:block">
                     <div className="gallery-sticky-wrapper">
                         <motion.div className="gallery " style={{ x }}>
@@ -59,9 +66,15 @@ export default function GalleryScrollHorizontal({ items, title = React.createEle
                     </div>
                 </div>
                 <div className="relative md:hidden">
-                    <div className="flex gap-4 overflow-x-auto py-4 px-2">
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, amount: 0.2 }}
+                        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                        className="flex gap-4 overflow-x-auto py-4 px-2"
+                    >
                         {items.map((item) => (
-                            <div key={item.id} className="relative shrink-0 w-72 h-72 rounded-lg bg-cover bg-center" style={{ backgroundImage: `url(${item.image.cover})` }} onClick={() => {
+                            <div key={item.id} className="relative shrink-0 w-64 h-64 sm:w-72 sm:h-72 rounded-lg bg-cover bg-center" style={{ backgroundImage: `url(${item.image.cover})` }} onClick={() => {
                                 setIsModalOpen(true);
                                 setSelectedItem(item);
                             }}>
@@ -74,7 +87,7 @@ export default function GalleryScrollHorizontal({ items, title = React.createEle
                                 </div>
                             </div>
                         ))}
-                    </div>
+                    </motion.div>
                 </div>
                 <section className="gallery-outro-section h-[50vh] sm:h-screen">
                     <p className="big"></p>
@@ -208,20 +221,16 @@ function StyleSheet() {
                 align-items: center;
             }
 
-            @media (max-width: 600px) {
-                .gallery-sticky-wrapper {
-                    width: 280px;
-                }
-
-                .gallery {
-                    gap: 15px;
-                }
-
-                .gallery-item {
-                    width: 280px;
-                    height: 350px;
-                }
-            }
+            /* Note: a "@media (max-width: 600px)" block used to live here,
+               overriding .gallery-item/.gallery-sticky-wrapper width. But
+               those classes only render at md (768px) and up ("hidden
+               md:block" above), so max-width:600px could never match while
+               they're visible — dead code. It's removed rather than
+               retargeted: the horizontal scroll offset is computed in JS
+               from the fixed ITEM_WIDTH/GAP constants below, so overriding
+               just the CSS width here would desync the two and make items
+               drift out of alignment mid-scroll. A true tablet-specific
+               size would need ITEM_WIDTH/GAP to become responsive too. */
 
             @media (prefers-reduced-motion: reduce) {
                 .gallery {

@@ -30,12 +30,12 @@ export function AppSidebarHeader({
                 <div className="relative w-full flex-1 max-w-lg ml-4 hidden md:block">
                     <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#0A1F1C]/30" />
                     <input placeholder="Search clients, engagements, IDs…"
-                    className="w-full rounded-xl border border-[#0A1F1C]/10 bg-[#F7F9F8] py-2 pl-9 pr-4 text-[13px] outline-none focus:border-[#0B6E4F]/40 focus:bg-white transition-colors" />
+                    className="w-full rounded-xl border border-[#0A1F1C]/10 bg-[#F7F9F8] py-2 pl-9 pr-4 text-[13px] outline-none focus:border-[#373461]/40 focus:bg-white transition-colors" />
                 </div>
                 <div className="ml-auto flex items-center justify-end gap-2.5 ">
                     {/* Notification and Settings buttons */}
                     <NotificationBell />
-                    <button className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/50 hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
+                    <button className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/50 hover:border-[#373461]/25 hover:text-[#373461] transition-colors">
                         <Settings size={16} />
                     </button>
                     

@@ -6,6 +6,7 @@ use App\Models\Concerns\HasReference;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Model;
 
@@ -14,7 +15,7 @@ class Document extends Model
     use HasFactory, HasReference, SoftDeletes;
 
     protected $fillable = [
-        'reference', 'client_id', 'engagement_id', 'type', 'file_path',
+        'reference', 'client_id', 'documentable_type', 'documentable_id', 'type', 'description', 'file_path',
         'original_filename', 'mime_type', 'size_bytes', 'status',
         'rejection_reason', 'reviewed_by', 'reviewed_at', 'uploaded_by',
     ];
@@ -30,6 +31,17 @@ class Document extends Model
     {
         return 'DOC';
     }
+
+    /**
+     * Whitelist of what a document can be attached to — same pattern as
+     * Payment::PAYABLE_TYPES and JobAssignmentController::ASSIGNABLE_TYPES.
+     * Never resolve documentable_type from raw request input — only
+     * through this map.
+     */
+    public const DOCUMENTABLE_TYPES = [
+        'engagement' => Engagement::class,
+        'service-order' => ServiceOrder::class,
+    ];
 
     /**
      * Formats size_bytes as "1.2 MB", matching how the admin UI mock
@@ -66,9 +78,13 @@ class Document extends Model
         return $this->belongsTo(Client::class);
     }
 
-    public function engagement(): BelongsTo
+    /**
+     * Replaces the old engagement()-only BelongsTo — a document can now
+     * belong to an Engagement or a standalone ServiceOrder.
+     */
+    public function documentable(): MorphTo
     {
-        return $this->belongsTo(Engagement::class);
+        return $this->morphTo();
     }
 
     public function reviewer(): BelongsTo

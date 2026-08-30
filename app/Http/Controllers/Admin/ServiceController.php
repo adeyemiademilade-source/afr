@@ -68,8 +68,28 @@ class ServiceController extends Controller
         $validated = $request->validate([
             'service_type_id' => ['nullable', 'exists:service_types,id'],
             'name' => ['required', 'string', 'max:255'],
+            // Stored as a lucide-react icon name (e.g. "Palette") — not
+            // validated against the actual icon library here, same
+            // "trust the input, degrade gracefully" stance as
+            // ServiceType.intake_schema; the frontend's resolveIcon()
+            // falls back to a generic icon for any name that doesn't
+            // match a real export.
+            'icon' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'price' => ['required', 'numeric', 'min:0'],
+            // Nullable: some services (e.g. anything scoped after an
+            // on-site or document assessment) can't be priced up front.
+            // A null price means "determined per job" — see
+            // Service::hasFixedPrice() and the client/admin messaging
+            // that reads it.
+            'price' => ['nullable', 'numeric', 'min:0'],
+            // Per-service intake question/document override — same raw-
+            // JSON-textarea shape and validation as ServiceTypeController
+            // (see its validJsonRule() doc comment for why this only
+            // checks it parses, not the {questions, required_documents}
+            // shape itself). Blank/omitted means "inherit this service's
+            // ServiceType schema unchanged" — see Service::
+            // getIntakeQuestionsAttribute()/getIntakeRequiredDocumentsAttribute().
+            'intake_schema' => ['nullable', 'string', $this->validJsonRule()],
             'is_active' => ['boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
         ]);
@@ -78,6 +98,7 @@ class ServiceController extends Controller
             ...$validated,
             'reference' => $this->nextReference(),
             'slug' => Str::slug($validated['name']),
+            'intake_schema' => $this->decodeIntakeSchema($validated['intake_schema'] ?? null),
         ]);
 
         return back();
@@ -88,14 +109,20 @@ class ServiceController extends Controller
         $validated = $request->validate([
             'service_type_id' => ['nullable', 'exists:service_types,id'],
             'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'icon' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'price' => ['sometimes', 'required', 'numeric', 'min:0'],
+            'price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'intake_schema' => ['nullable', 'string', $this->validJsonRule()],
             'is_active' => ['boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
         ]);
 
         if (isset($validated['name'])) {
             $validated['slug'] = Str::slug($validated['name']);
+        }
+
+        if (array_key_exists('intake_schema', $validated)) {
+            $validated['intake_schema'] = $this->decodeIntakeSchema($validated['intake_schema']);
         }
 
         $service->update($validated);
@@ -130,5 +157,46 @@ class ServiceController extends Controller
         $last = Service::withTrashed()->max('id') ?? 0;
 
         return sprintf('SVC-%03d', $last + 1);
+    }
+
+    /**
+     * Same contract as ServiceTypeController::validJsonRule() — only
+     * checks the admin's raw JSON textarea parses, not the
+     * {questions, required_documents} shape itself. Service::
+     * getIntakeQuestionsAttribute()/getIntakeRequiredDocumentsAttribute()
+     * both fall back to [] if a key is missing or misspelled, so a
+     * malformed shape degrades gracefully rather than breaking anything
+     * downstream.
+     */
+    private function validJsonRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) {
+            if ($value === null || trim($value) === '') {
+                return;
+            }
+
+            json_decode($value, true);
+
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                $fail('The intake schema must be valid JSON.');
+            }
+        };
+    }
+
+    /**
+     * Same contract as ServiceTypeController::decodeIntakeSchema() —
+     * converts the validated raw JSON string into the array the
+     * intake_schema cast expects, or null (meaning "inherit this
+     * service's ServiceType schema unchanged") for a blank textarea.
+     * Assigning the raw string directly would double-encode it (the
+     * array cast json_encodes whatever it's given on save).
+     */
+    private function decodeIntakeSchema(?string $raw): ?array
+    {
+        if ($raw === null || trim($raw) === '') {
+            return null;
+        }
+
+        return json_decode($raw, true);
     }
 }

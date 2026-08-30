@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Client;
 use App\Models\ComplianceObligation;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class ComplianceObligationSeeder extends Seeder
 {
@@ -14,7 +15,8 @@ class ComplianceObligationSeeder extends Seeder
     public function run(): void
     {
         $types = ['annual_returns', 'vat_return', 'paye_remittance', 'tcc_renewal'];
-        $reference = 1;
+        $reference = 1 + (int) ComplianceObligation::query()
+            ->max(DB::raw("substring(reference from 'OBL-(\\d+)')::int"));
 
         foreach (Client::all() as $client) {
             $count = fake()->numberBetween(0, 2);

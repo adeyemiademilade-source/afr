@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { motion } from "motion/react";
 import { usePage } from "@inertiajs/react";
 import {
   MapPin,
@@ -11,6 +12,14 @@ import {
   ChevronRight,
   Star,
 } from "lucide-react";
+
+/* ─── Scroll-reveal helper ─────────────────────────────────────────── */
+const revealUp = {
+  initial: { opacity: 0, y: 28 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, amount: 0.2 },
+  transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
+};
 // NOTE: adjust this path to wherever virtual-address-modal.jsx actually
 // lives in your components directory relative to this file.
 import VirtualAddressModal, { consumeVirtualAddressResume } from "./virtual-address-modal";
@@ -18,7 +27,7 @@ import VirtualAddressModal, { consumeVirtualAddressResume } from "./virtual-addr
 /**
  * Formation — Virtual Address CTA Section
  * Complements FormationHero.jsx — designed to sit directly below it.
- * Same design tokens: #0B6E4F green · #D4A954 gold · #0A1F1C near-black · #F7F5F0 cream
+ * Same design tokens: #373461 purple · #D4A954 gold · #0A1F1C near-black · #F7F5F0 cream
  * Layout: dark bg · photo left · copy right · reversed from hero for page rhythm
  */
 
@@ -153,21 +162,27 @@ export default function VirtualAddressCTA() {
           backgroundSize: "48px 48px",
         }}
       />
-      <div className="items-center justify-center text-center order-2 lg:order-1 relative z-10 mx-auto max-w-4xl px-6 py-10 lg:px-10 lg:py-14">
+      <motion.div {...revealUp} className="items-center justify-center text-center relative z-10 mx-auto max-w-4xl px-6 py-10 lg:px-10 lg:py-14">
             <span className="inline-flex justify-center items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-blue-500">
                 <MapPin size={13} />
                 Virtual address service
             </span>
 
-            <h2 className="mt-5 font-serif text-[2.3rem] leading-[1.1] tracking-tight text-center text-white sm:text-5xl lg:text-[3rem]">
+            <h2 className="mt-5 font-serif text-[1.9rem] leading-[1.15] tracking-tight text-center text-white sm:text-5xl lg:text-[3rem]">
                 A prestigious Nigerian address — without the office cost
             </h2>
-      </div>
+      </motion.div>
       <div className="relative z-10 mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-6 lg:grid-cols-2 lg:gap-14 lg:px-10 pb-20 ">
 
         
         {/* ===== LEFT: Photo panel ===== */}
-        <div className="order-2 lg:order-1">
+        <motion.div
+          initial={{ opacity: 0, y: 28 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          className="order-2 lg:order-1"
+        >
           <div className="relative mx-auto max-w-md lg:max-w-none">
 
             {/* Main image */}
@@ -190,8 +205,13 @@ export default function VirtualAddressCTA() {
               </div>
             </div> */}
 
-            {/* Animated mail notification — bottom overlapping card */}
-            <div className="-bottom-6 w-[88%] rounded-2xl bg-white p-4 shadow-xl shadow-black/30 ">
+            {/* Animated mail notification card. Note: this previously used
+                -bottom-6/w-[88%] to overlap the hero photo above, but was
+                missing the `absolute` class so those offsets never applied —
+                and the photo itself is currently commented out. Rendering it
+                as a normal-flow, full-width block keeps it correct on every
+                screen size regardless of whether the photo comes back. */}
+            <div className="w-full rounded-2xl bg-white p-4 shadow-xl shadow-black/30 ">
               <div className="mb-2.5 flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   <span className="h-2 w-2 animate-pulse rounded-full bg-blue-500" />
@@ -242,10 +262,16 @@ export default function VirtualAddressCTA() {
             </div>
           </div>
 
-        </div>
+        </motion.div>
 
         {/* ===== RIGHT: Copy + location picker + CTA ===== */}
-        <div className="order-1 max-w-xl lg:order-2">
+        <motion.div
+          initial={{ opacity: 0, y: 28 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+          className="order-1 max-w-xl lg:order-2"
+        >
 
           {/* Eyebrow badge */}
           
@@ -318,7 +344,7 @@ export default function VirtualAddressCTA() {
               </div>
             ))}
           </div> */}
-        </div>
+        </motion.div>
       </div>
     </section>
 

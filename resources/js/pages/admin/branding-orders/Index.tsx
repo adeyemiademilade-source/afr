@@ -3,7 +3,6 @@ import { useState } from "react";
 import Modal from "@/components/admin/modal";
 import Pagination from "@/components/admin/pagination";
 import { route } from "ziggy-js";
-import AdminLayout from "@/layouts/admin/layout";
 
 const STATUS_OPTIONS = ["pending_payment", "in_progress", "in_review", "revision_requested", "approved", "delivered", "cancelled"];
 
@@ -20,18 +19,22 @@ function formatDate(dateStr: string | null | undefined): string {
   return `${dd}/${mm}/${yy}`;
 }
 
-export default function Index({ orders, filters, clients, engagements, packages, vendors }: { orders: any; filters: any; clients: any[]; engagements: any[]; packages: any[]; vendors: any[] }) {
+export default function Index({ orders, filters, clients, engagements, services, vendors }: { orders: any; filters: any; clients: any[]; engagements: any[]; services: any[]; vendors: any[] }) {
   const [showCreate, setShowCreate] = useState(false);
-  const [editing, setEditing] = useState(null);
+  const [editing, setEditing] = useState<any>(null);
   const [vendorPick, setVendorPick] = useState<Record<number, string>>({});
 
-  const createForm = useForm({ client_id: "", engagement_id: "", package_id: "", brief: "", due_date: "" });
+  const createForm = useForm({ client_id: "", engagement_id: "", service_id: "", brief: "", due_date: "" });
   const editForm = useForm({ status: "pending_payment", notes: "" });
 
   function applyFilter(status: string) {
     router.get(route("admin.branding-orders.index"), { status }, { preserveState: true });
   }
 
+  // Sends 'status' as the rich workflow value (in_review/approved/etc.)
+  // — BrandingOrderController::update() maps it to details.sub_status
+  // and collapses the top-level service_orders.status column to its
+  // coarse 4-value equivalent internally. Nothing changes here.
   function updateStatus(order: any, status: string) {
     router.patch(route("admin.branding-orders.update", order.id), { status }, { preserveScroll: true });
   }
@@ -39,16 +42,19 @@ export default function Index({ orders, filters, clients, engagements, packages,
   function assignVendor(order: any) {
     const vendorId = vendorPick[order.id];
     if (!vendorId) return;
+    // "service-order" — not "branding-order" — since every order type
+    // now creates a ServiceOrder row; JobAssignmentController's
+    // ASSIGNABLE_TYPES whitelist resolves this alias to ServiceOrder::class.
     router.post(
       route("admin.job-assignments.store"),
-      { vendor_id: vendorId, assignable_type: "branding-order", assignable_id: order.id },
+      { vendor_id: vendorId, assignable_type: "service-order", assignable_id: order.id },
       { preserveScroll: true }
     );
   }
 
   function submitCreate(e: React.FormEvent<HTMLFormElement>) {
-    if(!createForm.data.client_id || !createForm.data.package_id) {
-      alert("Please select a client and a package.");
+    if (!createForm.data.client_id || !createForm.data.service_id) {
+      alert("Please select a client and a service.");
       return;
     }
     e.preventDefault();
@@ -58,13 +64,15 @@ export default function Index({ orders, filters, clients, engagements, packages,
   }
 
   function openEdit(order: any) {
-    editForm.setData({ status: order.status, notes: order.notes || "" });
+    // Prefill from the richer sub_status if one's been set, falling
+    // back to the coarse top-level status for a brand new order.
+    editForm.setData({ status: order.details?.sub_status ?? order.status, notes: order.notes || "" });
     setEditing(order);
   }
 
   function submitEdit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if(!editing) return; // Guard clause: If there is no active order being edited, do nothing
+    if (!editing) return;
     editForm.patch(route("admin.branding-orders.update", editing.id), {
       preserveScroll: true,
       onSuccess: () => setEditing(null),
@@ -82,7 +90,7 @@ export default function Index({ orders, filters, clients, engagements, packages,
             <option value="">All statuses</option>
             {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
-            <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+            <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
             New branding order
             </button>
         </div>
@@ -93,7 +101,7 @@ export default function Index({ orders, filters, clients, engagements, packages,
                 <tr>
                 <th className="px-4 py-3">Reference</th>
                 <th className="px-4 py-3">Client</th>
-                <th className="px-4 py-3">Package</th>
+                <th className="px-4 py-3">Service</th>
                 <th className="px-4 py-3">Revisions</th>
                 <th className="px-4 py-3">Due</th>
                 <th className="px-4 py-3">Status</th>
@@ -102,15 +110,19 @@ export default function Index({ orders, filters, clients, engagements, packages,
                 </tr>
             </thead>
             <tbody>
-                {orders.data.map((o) => (
+                {orders.data.map((o: any) => (
                 <tr key={o.id} className="border-b border-[#0A1F1C]/6 last:border-0">
                     <td className="px-4 py-3 font-medium">{o.reference}</td>
                     <td className="px-4 py-3">{o.client?.name}</td>
-                    <td className="px-4 py-3">{o.package?.name}</td>
-                    <td className="px-4 py-3">{o.revisions_used} / {o.revisions_included}</td>
-                    <td className="px-4 py-3">{formatDate(o.due_date)}</td>
+                    <td className="px-4 py-3">{o.service?.name}</td>
+                    <td className="px-4 py-3">{o.details?.revisions_used ?? 0} / {o.details?.revisions_included ?? 2}</td>
+                    <td className="px-4 py-3">{formatDate(o.details?.due_date)}</td>
                     <td className="px-4 py-3">
-                    <select value={o.status} onChange={(e) => updateStatus(o, e.target.value)} className="rounded-lg border-none bg-transparent text-[13px] font-semibold">
+                    <select
+                        value={o.details?.sub_status ?? o.status}
+                        onChange={(e) => updateStatus(o, e.target.value)}
+                        className="rounded-lg border-none bg-transparent text-[13px] font-semibold"
+                    >
                         {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
                     </td>
@@ -162,9 +174,9 @@ export default function Index({ orders, filters, clients, engagements, packages,
                 <option value="">No engagement (standalone)</option>
                 {relevantEngagements?.map((e) => <option key={e.id} value={e.id}>{e.reference}</option>)}
                 </select>
-                <select value={createForm.data.package_id} onChange={(e) => createForm.setData("package_id", e.target.value)} className="input">
-                <option value="">Select package…</option>
-                {packages?.map((p) => <option key={p.id} value={p.id}>{p.name} — ₦{Number(p.price).toLocaleString()}</option>)}
+                <select value={createForm.data.service_id} onChange={(e) => createForm.setData("service_id", e.target.value)} className="input">
+                <option value="">Select service…</option>
+                {services?.map((s) => <option key={s.id} value={s.id}>{s.name} — ₦{Number(s.price).toLocaleString()}</option>)}
                 </select>
                 <textarea placeholder="Design brief" value={createForm.data.brief} onChange={(e) => createForm.setData("brief", e.target.value)} className="input" rows={3} />
                 <input type="date" value={createForm.data.due_date} onChange={(e) => createForm.setData("due_date", e.target.value)} className="input" />

@@ -20,7 +20,7 @@ export default function Index({ engagements }: { engagements: any }) {
 
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-[16px] font-semibold">Your business registration orders</h1>
-        <a href={route("portal.orders.new", { track: "package" })} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+        <a href={route("portal.orders.new", { track: "package" })} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
           New order
         </a>
       </div>
@@ -45,7 +45,7 @@ export default function Index({ engagements }: { engagements: any }) {
                 <td className="px-4 py-3">{e.documents_uploaded} / {e.documents_required}</td>
                 <td className="px-4 py-3">
                   {e.paid ? (
-                    <span className="text-[12px] font-semibold text-[#0B6E4F]">Paid</span>
+                    <span className="text-[12px] font-semibold text-[#373461]">Paid</span>
                   ) : (
                     <span className="text-[12px] font-semibold text-[#B3401F]">₦{Number(e.amount).toLocaleString()} due</span>
                   )}

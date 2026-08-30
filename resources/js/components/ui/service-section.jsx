@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { motion } from "motion/react";
 import {
   FileText,
   Building2,
@@ -10,6 +11,16 @@ import {
   Gavel,
 } from "lucide-react";
 
+/* ─── Scroll-reveal helper ────────────────────────────────────────────
+ * Fades/slides content into view the first time it enters the viewport.
+ * `once: true` so it doesn't replay on every scroll up/down.          */
+const revealUp = {
+  initial: { opacity: 0, y: 28 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, amount: 0.25 },
+  transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
+};
+
 /**
  * Formation — Services Section (Homepage)
  * Cream bg (#F7F5F0) — light section between dark neighbours.
@@ -20,7 +31,7 @@ const SERVICES = [
   {
     id: "name-reg",
     icon: FileText,
-    color: "#0B6E4F",
+    color: "#373461",
     title: "Business Name Registration",
     body: "Reserve and register your business name with the CAC within 24–48 hours. Includes certificate delivery and a free name availability search.",
     cta: "Register a name",
@@ -56,7 +67,7 @@ const SERVICES = [
   {
     id: "branding",
     icon: Palette,
-    color: "#0B6E4F",
+    color: "#373461",
     title: "Business Branding",
     body: "Professional branding services to help your business stand out, including logo design, website development, and marketing materials.",
     cta: "Get branding services",
@@ -83,8 +94,8 @@ export default function ServicesSection() {
       <div className="mx-auto max-w-7xl px-6 py-20 lg:px-10 lg:py-24">
 
         {/* ── Header ── */}
-        <div className="flex gap-16 w-full mx-auto mb-2">
-            <div className="relative bg-[#373461] flex w-full overflow-hidden rounded-3xl shadow-sm shadow-[#373461]/25">
+        <motion.div {...revealUp} className="flex w-full mx-auto mb-2">
+            <div className="relative bg-[#373461] flex flex-col md:flex-row w-full overflow-hidden rounded-3xl shadow-sm shadow-[#373461]/25">
                 <div
                     aria-hidden="true"
                     className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full opacity-10"
@@ -93,22 +104,21 @@ export default function ServicesSection() {
                         "radial-gradient(circle, transparent 0%, transparent 55%, #D4A954 56%, #D4A954 58%, transparent 59%)",
                     }}
                 />
-                <h1 className="text-2xl whitespace-nowrap relative block  py-10 px-7 font-semibold tracking-tight text-center md:text-start text-white">
+                <h1 className="text-2xl relative block py-8 px-6 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white md:shrink-0">
                     What we do
                 </h1>
-                <div className="w-full py-10 px-7 ">            
-            
-                    <h2 className="font-serif text-[2.4rem] mb-4 max-w-3xl text-center md:text-start leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-[3rem]">
+                <div className="w-full py-2 px-6 pb-8 sm:px-7 md:py-10">
+
+                    <h2 className="font-serif text-[1.9rem] mb-4 max-w-3xl text-center md:text-start leading-[1.15] tracking-tight text-white sm:text-4xl lg:text-[3rem]">
                     Everything your business needs —{" "}
                     <span className="italic">in one place.</span>
                     </h2>
-                    
+
                 </div>
             </div>
 
-          
-          
-        </div>
+
+        </motion.div>
         
 
         {/* ── Service cards grid ── */}
@@ -118,8 +128,12 @@ export default function ServicesSection() {
             const isHovered = hovered === service.id;
 
             return (
-              <div
+              <motion.div
                 key={service.id}
+                initial={{ opacity: 0, y: 24 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.5, delay: (SERVICES.indexOf(service) % 3) * 0.08, ease: [0.22, 1, 0.36, 1] }}
                 onMouseEnter={() => setHovered(service.id)}
                 onMouseLeave={() => setHovered(null)}
                 className="group relative flex flex-col rounded-2xl border bg-white p-6 transition-all duration-200 cursor-pointer"
@@ -176,13 +190,13 @@ export default function ServicesSection() {
                     }}
                   />
                 </div>
-              </div>
+              </motion.div>
             );
           })}
         </div>
 
         {/* ── Bottom strip ── */}
-        <div className="mt-10 flex flex-col items-center gap-4 rounded-2xl border border-[#0A1F1C]/8 bg-white px-8 py-6 text-center sm:flex-row sm:justify-between sm:text-left">
+        <motion.div {...revealUp} className="mt-10 flex flex-col items-center gap-4 rounded-2xl border border-[#0A1F1C]/8 bg-white px-8 py-6 text-center sm:flex-row sm:justify-between sm:text-left">
           <p className="text-[14px] text-[#0A1F1C]/55">
             Want to learn more about our services?{" "}
             <span className="font-semibold text-[#0A1F1C]/80">
@@ -190,10 +204,10 @@ export default function ServicesSection() {
             </span>
           </p>
           <a href="/services" className="group flex items-center gap-2 rounded-full bg-blue-500 px-6 py-3.5 text-[15px] font-semibold text-white shadow-lg shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20">
-            Sell all services
+            See all services
             <ArrowRight size={14} />
           </a>
-        </div>
+        </motion.div>
 
       </div>
 

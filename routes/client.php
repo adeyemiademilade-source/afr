@@ -1,9 +1,6 @@
 <?php
 
-use App\Http\Controllers\Client\VirtualAddressOrderController;
 use App\Http\Controllers\Client\EngagementController as BusinessRegistrationController;
-use App\Http\Controllers\Client\BrandingOrderController;
-use App\Http\Controllers\Client\DigitalMarketingOrderController;
 use App\Http\Controllers\Client\PaymentController;
 use App\Http\Controllers\Client\PaystackPaymentController;
 use App\Http\Controllers\Client\InvoiceController;
@@ -23,24 +20,29 @@ Route::middleware(['auth', 'verified', 'role:client'])
         Route::get('/', fn () => Inertia::render('client/dashboard'))
             ->name('dashboard');
 
-        Route::resource('virtual-address', VirtualAddressOrderController::class)
-            ->parameters(['virtual-address' => 'virtualAddressOrder'])
-            ->only(['index', 'show', 'store']);
+        // --- Retired: virtual-address, branding-orders, digital-marketing
+        // resource routes. Client\VirtualAddressOrderController /
+        // Client\BrandingOrderController / Client\DigitalMarketingOrderController
+        // and their imports above are removed along with these — every
+        // service type is ordered through the unified
+        // orders/new wizard + services.store now (see the service-order
+        // unification design doc). index/show are redirected to the
+        // client's unified order history for anyone with an old
+        // bookmark/link; store and virtual-address's request-renewal
+        // aren't redirected — nothing client-side posts to them anymore,
+        // so there's no form left that needs a target to fall back to.
+        Route::redirect('virtual-address', 'portal/services/orders')->name('virtual-address.index');
+        Route::redirect('virtual-address/{virtualAddressOrder}', 'portal/services/orders')->name('virtual-address.show');
 
-        Route::patch('virtual-address/{virtualAddressOrder}/request-renewal', [VirtualAddressOrderController::class, 'requestRenewal'])
-            ->name('virtual-address.request-renewal');
+        Route::redirect('branding-orders', 'portal/services/orders')->name('branding-orders.index');
+        Route::redirect('branding-orders/{brandingOrder}', 'portal/services/orders')->name('branding-orders.show');
+
+        Route::redirect('digital-marketing', 'portal/services/orders')->name('digital-marketing.index');
+        Route::redirect('digital-marketing/{digitalMarketingOrder}', 'portal/services/orders')->name('digital-marketing.show');
 
         Route::resource('business-registration', BusinessRegistrationController::class)
             ->parameters(['business-registration' => 'engagement'])
-            ->only(['index', 'show', 'store']);
-
-        Route::resource('branding-orders', BrandingOrderController::class)
-            ->parameters(['branding-orders' => 'brandingOrder'])
-            ->only(['index', 'show', 'store']);
-
-        Route::resource('digital-marketing', DigitalMarketingOrderController::class)
-            ->parameters(['digital-marketing' => 'digitalMarketingOrder'])
-            ->only(['index', 'show', 'store']);
+            ->only(['index', 'show', 'store', 'destroy']);
 
         Route::post('payments/{type}/{id}', [PaymentController::class, 'store'])
             ->name('payments.store');
@@ -65,11 +67,18 @@ Route::middleware(['auth', 'verified', 'role:client'])
         Route::get('orders/new', [OrderWizardController::class, 'create'])
             ->name('orders.new');
 
+        // Domain-availability check moved to the public domain-name-search
+        // route in web.php (guest-accessible, same as cac-name-search) —
+        // the wizard's domain-search step just calls that shared route
+        // now instead of a portal-only duplicate.
+
         // Documents — a client uploads supporting docs against their own
-        // engagement (business-registration order). Deliberately no
-        // index/update here: clients see their docs inline on the
-        // engagement's own Show page, and can only replace a rejected/
-        // missing doc by re-posting store(), not edit an existing row.
+        // engagement OR a standalone service order (documentable is now
+        // polymorphic — see Document::DOCUMENTABLE_TYPES). Deliberately
+        // no index/update here: clients see their docs inline on the
+        // relevant order's own Show page, and can only replace a
+        // rejected/missing doc by re-posting store(), not edit an
+        // existing row.
         Route::post('documents', [DocumentController::class, 'store'])
             ->name('documents.store');
         Route::get('documents/{document}/preview', [DocumentController::class, 'preview'])

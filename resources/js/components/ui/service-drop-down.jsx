@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
+import { motion } from "motion/react";
 import { usePage } from "@inertiajs/react";
 import {
   ChevronDown, ArrowRight, Search, X, FileText, Check,
@@ -175,9 +176,13 @@ export default function ServicesDropdownPanel({ onClose, standalone = false, ser
   filtered.forEach((cat, i) => columns[i % COLS].push(cat));
 
   return (
-    <div
+    <motion.div
       ref={panelRef}
       onMouseLeave={onClose}
+      initial={{ opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      {...(standalone ? { whileInView: { opacity: 1, y: 0 }, viewport: { once: true, amount: 0.15 } } : {})}
+      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
       className={
         standalone
           ? "w-full rounded-3xl bg-white shadow-sm"
@@ -253,6 +258,6 @@ export default function ServicesDropdownPanel({ onClose, standalone = false, ser
           <ArrowRight size={13} />
         </a>
       </div>
-    </div>
+    </motion.div>
   );
 }

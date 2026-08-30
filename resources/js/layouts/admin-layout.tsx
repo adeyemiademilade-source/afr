@@ -18,7 +18,7 @@ export default function AdminLayout({ title, children }: { title: string; childr
       <Head title={title} />
 
         {flash && (
-          <div className="mx-6 mt-4 rounded-xl bg-[#0B6E4F]/10 px-4 py-2.5 text-[13px] font-medium text-[#0B6E4F]">
+          <div className="mx-6 mt-4 rounded-xl bg-[#373461]/10 px-4 py-2.5 text-[13px] font-medium text-[#373461]">
             {flash}
           </div>
         )}        

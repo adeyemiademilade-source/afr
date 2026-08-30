@@ -19,7 +19,6 @@ class VirtualAddressOrder extends Model
         'engagement_id',
         'advisor_id',
         'location_id',
-        'package_id',
         'plan',
         'status',
         'mail_forwarding_enabled',
@@ -60,10 +59,9 @@ class VirtualAddressOrder extends Model
         return $this->belongsTo(Advisor::class);
     }
 
-    public function package(): BelongsTo
-    {
-        return $this->belongsTo(Package::class);
-    }
+    // package() removed — package_id column dropped
+    // (2026_08_01_000000_drop_package_id_from_virtual_address_orders_table),
+    // was never in $fillable and had no live usage.
 
     public function location(): BelongsTo
     {

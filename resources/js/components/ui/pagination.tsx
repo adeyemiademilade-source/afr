@@ -19,7 +19,7 @@ export default function Pagination({ paginator }) {
             preserveScroll
             className={`rounded-lg px-3 py-1.5 ${
               link.active
-                ? "bg-[#0F3D2E] text-white"
+                ? "bg-[#373461] text-white"
                 : link.url
                 ? "hover:bg-[#0A1F1C]/5"
                 : "pointer-events-none opacity-30"

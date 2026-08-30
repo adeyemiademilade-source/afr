@@ -2,9 +2,10 @@ import { Head, Link, router, useForm } from "@inertiajs/react";
 import { FormEvent, useState } from "react";
 import { route } from "ziggy-js";
 import Modal from "@/components/admin/modal";
-import { FloatingSelect, FloatingTextarea } from "@/components/admin/floating-field";
+import { FloatingInput, FloatingSelect, FloatingTextarea } from "@/components/admin/floating-field";
 import StatusBadge from "@/components/admin/status-badge";
 import { Pencil, Trash2, Truck } from "lucide-react";
+import { documentTypeLabel } from "@/lib/document-requirements";
 
 const STATUSES = ["pending_payment", "in_progress", "completed", "cancelled"];
 
@@ -13,6 +14,12 @@ const STATUS_TONE: Record<string, string> = {
   in_progress: "blue",
   completed: "green",
   cancelled: "red",
+};
+
+const DOCUMENT_STATUS_TONE: Record<string, string> = {
+  pending: "gray",
+  approved: "green",
+  rejected: "red",
 };
 
 interface Advisor {
@@ -32,19 +39,29 @@ interface Payment {
   meta?: { submitted_transaction_ref?: string };
 }
 
+interface DocumentItem {
+  id: number;
+  type: string;
+  description: string | null;
+  status: string;
+  original_filename?: string | null;
+  created_at: string;
+}
+
 interface ServiceOrder {
   id: number;
   reference: string;
   status: string;
-  amount: number;
+  amount: number | null;
   paid: boolean;
   notes: string | null;
   created_at: string;
   client?: { id: number; name: string };
   advisor?: { id: number; user?: { id: number; name: string } } | null;
-  service?: { id: number; name: string; price: number };
+  service?: { id: number; name: string; price: number | null };
   engagement?: { id: number; reference: string } | null;
   payments?: Payment[];
+  documents?: DocumentItem[];
   vendor_assignment?: { id: number; status?: string; vendor?: Vendor } | null;
 }
 
@@ -81,6 +98,7 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
     status: order.status,
     advisor_id: order.advisor?.id ? String(order.advisor.id) : "",
     notes: order.notes || "",
+    amount: order.amount == null ? "" : String(order.amount),
   });
 
   const assignForm = useForm({
@@ -91,6 +109,11 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
 
   function submitEdit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
+    // Only send 'amount' once staff has actually entered a quote — see
+    // the matching comment in service-orders/Index.tsx.
+    editForm.transform((data) => (data.amount === "" ? { status: data.status, advisor_id: data.advisor_id, notes: data.notes } : data));
+
     editForm.patch(route("admin.service-orders.update", order.id), {
       preserveScroll: true,
       onSuccess: () => setEditing(false),
@@ -165,7 +188,17 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
           </div>
         </div>
 
-        {!order.paid && order.status === "pending_payment" && (
+        {!order.paid && order.status === "pending_payment" && order.amount == null && (
+          <div className="mb-6 rounded-xl border border-[#0A1F1C]/8 p-4">
+            <div className="mb-1 text-[13px] font-semibold text-[#8A6D1D]">Awaiting quote</div>
+            <p className="text-[12.5px] text-[#0A1F1C]/50">
+              This is a quote-per-job service. Edit the order to set the amount once you've assessed the work — the
+              client will be notified and can then pay.
+            </p>
+          </div>
+        )}
+
+        {!order.paid && order.status === "pending_payment" && order.amount != null && (
           <div className="mb-6 rounded-xl border border-[#0A1F1C]/8 p-4">
             <div className="mb-3 text-[13px] font-semibold text-[#0A1F1C]/70">
               Awaiting payment — ₦{Number(order.amount).toLocaleString()} due.
@@ -181,7 +214,7 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
                 </div>
                 <button
                   onClick={() => confirmPayment(pendingPayment)}
-                  className="rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-[12.5px] font-semibold text-white"
+                  className="rounded-lg bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white"
                 >
                   Confirm payment
                 </button>
@@ -195,7 +228,7 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
         <div className="mb-6 grid grid-cols-2 gap-6 border-t border-[#0A1F1C]/8 pt-6 sm:grid-cols-3">
           <Field label="Client">{order.client?.name}</Field>
           <Field label="Service">{order.service?.name}</Field>
-          <Field label="Amount">₦{Number(order.amount).toLocaleString()}</Field>
+          <Field label="Amount">{order.amount == null ? "Awaiting quote" : `₦${Number(order.amount).toLocaleString()}`}</Field>
           <Field label="Engagement">{order.engagement?.reference ?? "Standalone"}</Field>
           <Field label="Advisor">{order.advisor?.user?.name ?? "Not assigned"}</Field>
           <Field label="Vendor">
@@ -227,6 +260,38 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
             )}
           </Field>
         </div>
+
+        {/* Documents — collected at wizard submission (required slots +
+            client-added extras) or afterward via the order's own upload
+            flow. Description shown as the primary label for client-added
+            extras (which have no predefined type to fall back on);
+            required-slot documents show their type via documentTypeLabel,
+            same helper the admin depository index uses. */}
+        {order.documents && order.documents.length > 0 && (
+          <div className="mb-6 border-t border-[#0A1F1C]/8 pt-6">
+            <div className="mb-3 text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Documents</div>
+            <div className="space-y-2">
+              {order.documents.map((d) => (
+                <div key={d.id} className="flex items-center justify-between rounded-xl border border-[#0A1F1C]/8 p-3">
+                  <div>
+                    <a
+                      href={route("admin.documents.preview", d.id)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[13.5px] font-medium text-[#373461] hover:underline"
+                    >
+                      {d.description || documentTypeLabel(d.type)}
+                    </a>
+                    <div className="text-[11px] text-[#0A1F1C]/40">
+                      {d.description ? documentTypeLabel(d.type) : formatDate(d.created_at)}
+                    </div>
+                  </div>
+                  <StatusBadge label={d.status} tone={DOCUMENT_STATUS_TONE[d.status]} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {order.notes && (
           <div className="border-t border-[#0A1F1C]/8 pt-6">
@@ -266,6 +331,22 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
                 </option>
               ))}
             </FloatingSelect>
+            <div>
+              <FloatingInput
+                id="show-order-amount"
+                label={order.amount == null ? "Set quote (₦)" : "Amount (₦)"}
+                type="number"
+                step="0.01"
+                value={editForm.data.amount}
+                onChange={(e) => editForm.setData("amount", e.target.value)}
+                error={editForm.errors.amount}
+              />
+              {order.amount == null && (
+                <p className="mt-1 text-[12px] text-[#0A1F1C]/40">
+                  This order is on a quote-per-job service. Set the amount once you've assessed the work.
+                </p>
+              )}
+            </div>
             <FloatingTextarea
               id="show-order-notes"
               label="Notes"
@@ -274,7 +355,7 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
               onChange={(e) => editForm.setData("notes", e.target.value)}
               error={editForm.errors.notes}
             />
-            <button disabled={editForm.processing} className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
               {editForm.processing ? "Saving…" : "Save changes"}
             </button>
           </form>
@@ -298,7 +379,7 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
                 </option>
               ))}
             </FloatingSelect>
-            <button disabled={assignForm.processing} className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={assignForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
               {assignForm.processing ? "Saving…" : "Assign vendor"}
             </button>
           </form>

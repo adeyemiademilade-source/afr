@@ -14,10 +14,71 @@ import Header3 from "@/components/ui/header-3";
 import CTAFooter from '@/components/ui/cta-footer';
 import { checkBusinessNameAvailability } from "../lib/checkBusinessName";
 
-/**
- * Formation — Register a Business Page
- * 8 entity types with full descriptions · name search · step-by-step guide · comparison table
- */
+/* ══════════════════════════════════════════════════════════
+   SCROLL ANIMATION HELPER COMPONENT
+══════════════════════════════════════════════════════════ */
+function AnimateOnScroll({ 
+  children, 
+  className = "", 
+  animation = "fade-up", 
+  delay = 0 
+}: { 
+  children: React.ReactNode; 
+  className?: string; 
+  animation?: "fade-up" | "fade-left" | "fade-right" | "zoom-in"; 
+  delay?: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setIsVisible(true);
+          if (ref.current) observer.unobserve(ref.current);
+        }
+      },
+      { threshold: 0.15 }
+    );
+
+    if (ref.current) {
+      observer.observe(ref.current);
+    }
+
+    return () => {
+      if (ref.current) observer.unobserve(ref.current);
+    };
+  }, []);
+
+  const getAnimationStyles = () => {
+    const base = "transition-all duration-700 ease-out";
+    if (!isVisible) {
+      switch (animation) {
+        case "fade-left":
+          return `${base} opacity-0 translate-x-10`;
+        case "fade-right":
+          return `${base} opacity-0 -translate-x-10`;
+        case "zoom-in":
+          return `${base} opacity-0 scale-95`;
+        case "fade-up":
+        default:
+          return `${base} opacity-0 translate-y-10`;
+      }
+    }
+    return `${base} opacity-100 translate-x-0 translate-y-0 scale-100`;
+  };
+
+  return (
+    <div
+      ref={ref}
+      className={`${getAnimationStyles()} ${className}`}
+      style={{ transitionDelay: `${delay}ms` }}
+    >
+      {children}
+    </div>
+  );
+}
 
 /* ══════════════════════════════════════════════════════════
    BUSINESS TYPE DATA
@@ -356,30 +417,18 @@ const COMPARE_ROWS = [
 /* ══════════════════════════════════════════════════════════
    HELPERS
 ══════════════════════════════════════════════════════════ */
-function SectionEyebrow({ light, label }) {
+function SectionEyebrow({ light, label }: { light?: boolean; label: string }) {
   return (
     <div className="flex items-center gap-2 mb-4">
-      <span className="h-px w-8 bg-gray-300"  />
-      <span className="text-xs font-semibold uppercase tracking-widest text-gray-300">
+      <span className={`h-px w-8 ${light ? "bg-white/40" : "bg-gray-300"}`} />
+      <span className={`text-xs font-semibold uppercase tracking-widest ${light ? "text-white/60" : "text-gray-500"}`}>
         {label}
       </span>
     </div>
   );
 }
 
-/* ══════════════════════════════════════════════════════════
-   NAME SEARCH COMPONENT
-══════════════════════════════════════════════════════════ */
-/**
- * After a redirect back from login/register mid-registration (see
- * RegisterModal's redirect_to), the URL carries continue/entity/name
- * params so the matching modal can reopen at the payment step instead of
- * losing progress. Reads them once and strips them from the URL
- * immediately, so re-renders, back/forward navigation, or a page refresh
- * don't re-trigger the resume. Returns null if these params aren't
- * present or don't belong to this entity.
- */
-export function consumeResumeParams(entityId) {
+export function consumeResumeParams(entityId: string) {
   if (typeof window === "undefined") return null;
   const params = new URLSearchParams(window.location.search);
   if (params.get("continue") !== "1" || params.get("entity") !== entityId) return null;
@@ -394,16 +443,17 @@ export function consumeResumeParams(entityId) {
   return { name };
 }
 
+/* ══════════════════════════════════════════════════════════
+   NAME SEARCH COMPONENT
+══════════════════════════════════════════════════════════ */
 function NameSearch() {
   const [query, setQuery] = useState("");
-  const [state, setState] = useState("idle"); // idle | checking | available | taken | error
+  const [state, setState] = useState("idle"); 
   const [registerOpen, setRegisterOpen] = useState(false);
   const [modalStep, setModalStep] = useState("search");
-  const timerRef = useRef(null);
-  const abortRef = useRef(null);
+  const timerRef = useRef<any>(null);
+  const abortRef = useRef<any>(null);
 
-  // ENTITY_TYPES is defined further down in this same file — same
-  // default used by hero.jsx's standalone version of this search.
   const defaultEntity = ENTITY_TYPES.find((e) => e.id === "business-name") || ENTITY_TYPES[0];
 
   useEffect(() => {
@@ -413,7 +463,6 @@ function NameSearch() {
       setModalStep("payment");
       setRegisterOpen(true);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -423,7 +472,7 @@ function NameSearch() {
     };
   }, []);
 
-  function runCheck(val) {
+  function runCheck(val: string) {
     setState("checking");
     clearTimeout(timerRef.current);
     abortRef.current?.abort();
@@ -433,14 +482,14 @@ function NameSearch() {
       try {
         const result = await checkBusinessNameAvailability(val.trim(), { signal: controller.signal });
         setState(result.available ? "available" : "taken");
-      } catch (err) {
+      } catch (err: any) {
         if (err.name === "AbortError" || err.name === "CanceledError") return;
         setState("error");
       }
     })();
   }
 
-  function handleChange(e) {
+  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const val = e.target.value;
     setQuery(val);
 
@@ -453,12 +502,12 @@ function NameSearch() {
     timerRef.current = setTimeout(() => runCheck(val), 450);
   }
 
-  const STATUS = {
+  const STATUS: Record<string, { text: string; color: string; dot: string } | null> = {
     idle:      null,
     checking:  { text: "Checking CAC register…",                  color: "#ffffff", dot: "animate-pulse bg-gray-400" },
-    available: { text: `"${query}" appears to be available`,      color: "#ffffff",              dot: "bg-[#0B6E4F]"             },
-    taken:     { text: `"${query}" is already registered`,        color: "#fffeee",              dot: "bg-[#B3401F]"             },
-    error:     { text: "Couldn't reach the CAC register — try again", color: "#ffffff",           dot: "bg-[#B3401F]"             },
+    available: { text: `"${query}" appears to be available`,      color: "#ffffff", dot: "bg-[#373461]"             },
+    taken:     { text: `"${query}" is already registered`,        color: "#fffeee", dot: "bg-[#B3401F]"             },
+    error:     { text: "Couldn't reach the CAC register — try again", color: "#ffffff", dot: "bg-[#B3401F]"             },
   };
 
   const status = STATUS[state];
@@ -486,12 +535,12 @@ function NameSearch() {
             value={query}
             onChange={handleChange}
             placeholder="e.g. Adaeze Foods Limited"
-            className="w-full rounded-xl border border-white/15 bg-white/10 py-4 pl-11 pr-4 text-[15px] text-white placeholder:text-white/30 outline-none backdrop-blur-sm transition focus:border-blue-500bg-blue-500/60 focus:ring-2 focus:ring-blue-500bg-blue-500/20"
+            className="w-full rounded-xl border border-white/15 bg-white/10 py-3.5 sm:py-4 pl-11 pr-4 text-sm sm:text-[15px] text-white placeholder:text-white/30 outline-none backdrop-blur-sm transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
           />
         </div>
         <button
           onClick={handleSearchClick}
-          className="shrink-0 rounded-xl bg-blue-500 px-6 py-4 text-[15px] font-semibold text-white transition-all hover:bg-blue-600 active:scale-95"
+          className="shrink-0 rounded-xl bg-blue-500 px-6 py-3.5 sm:py-4 text-sm sm:text-[15px] font-semibold text-white transition-all hover:bg-blue-600 active:scale-95"
         >
           Search name
         </button>
@@ -500,13 +549,13 @@ function NameSearch() {
       {/* Status */}
       <div className="mt-3 min-h-[24px]">
         {status && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className={`h-2 w-2 rounded-full ${status.dot}`} />
-            <p className="text-[14px] font-medium" style={{ color: status.color }}>{status.text}</p>
+            <p className="text-xs sm:text-[14px] font-medium" style={{ color: status.color }}>{status.text}</p>
             {state === "available" && (
               <button
                 onClick={() => { setModalStep("search"); setRegisterOpen(true); }}
-                className="ml-2 rounded-full bg-blue-500 px-3 py-0.5 text-[12px] font-semibold text-white transition hover:bg-blue-600"
+                className="ml-0 sm:ml-2 rounded-full bg-blue-500 px-3 py-0.5 text-xs font-semibold text-white transition hover:bg-blue-600"
               >
                 Register this name →
               </button>
@@ -514,7 +563,7 @@ function NameSearch() {
             {state === "error" && (
               <button
                 onClick={() => runCheck(query)}
-                className="ml-2 text-[12px] font-semibold text-blue-500 hover:text-blue-600"
+                className="ml-0 sm:ml-2 text-xs font-semibold text-blue-400 hover:text-blue-300"
               >
                 Try again
               </button>
@@ -523,7 +572,7 @@ function NameSearch() {
         )}
       </div>
 
-      <p className="mt-2 text-[12px] text-white/30">
+      <p className="mt-2 text-[11px] sm:text-[12px] text-white/40">
         Searches the live CAC database · Results are indicative and subject to final CAC review
       </p>
 
@@ -541,13 +590,11 @@ function NameSearch() {
 
 /* ══════════════════════════════════════════════════════════
    FLOATING LABEL INPUT
-   Label starts centered inside the field, floats up into the
-   border on focus or once the field has a value.
 ══════════════════════════════════════════════════════════ */
 function FloatingInput({
   id, label, type = "text", value, onChange, error,
   icon: IconCmp, rightSlot, inputRef, autoComplete,
-}) {
+}: any) {
   return (
     <div>
       <div className="relative">
@@ -565,7 +612,7 @@ function FloatingInput({
           onChange={onChange}
           autoComplete={autoComplete}
           placeholder=" "
-          className={`peer w-full rounded-xl border pt-6 pb-2.5 text-[15px] text-[#0A1F1C] outline-none transition ${
+          className={`peer w-full rounded-xl border pt-6 pb-2.5 text-sm sm:text-[15px] text-[#0A1F1C] outline-none transition ${
             IconCmp ? "pl-11" : "pl-4"
           } ${rightSlot ? "pr-11" : "pr-4"} ${
             error
@@ -575,7 +622,7 @@ function FloatingInput({
         />
         <label
           htmlFor={id}
-          className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-[15px] text-[#0A1F1C]/40 transition-all duration-150 ${
+          className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-xs sm:text-[15px] text-[#0A1F1C]/40 transition-all duration-150 ${
             IconCmp ? "left-11" : "left-4"
           } peer-focus:top-3.5 peer-focus:translate-y-0 peer-focus:text-[11px] peer-focus:font-semibold peer-focus:text-blue-600 peer-[:not(:placeholder-shown)]:top-3.5 peer-[:not(:placeholder-shown)]:translate-y-0 peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-semibold peer-[:not(:placeholder-shown)]:text-[#0A1F1C]/50`}
         >
@@ -589,40 +636,34 @@ function FloatingInput({
 }
 
 /* ══════════════════════════════════════════════════════════
-   REGISTER MODAL — per-category name search popup
+   REGISTER MODAL — Responsive Popup
 ══════════════════════════════════════════════════════════ */
-export function RegisterModal({ entity, onClose, initialQuery = "", initialStep = "search" }) {
+export function RegisterModal({ entity, onClose, initialQuery = "", initialStep = "search" }: any) {
   const Icon = entity.icon;
-
-  // Resolve auth state from Inertia shared props (Laravel Breeze/Jetstream convention).
-  // Adjust this if your app shares the authenticated user under a different prop key.
-  const page = usePage();
+  const page: any = usePage();
   const isAuthenticated = !!page?.props?.auth?.user;
   const authedUser = page?.props?.auth?.user;
 
-  // step: "search" -> "login" | "signup" -> "payment"
   const [step, setStep] = useState(initialStep);
   const [query, setQuery] = useState(initialQuery);
-  const [nameState, setNameState] = useState("idle"); // idle | checking | available | taken
+  const [nameState, setNameState] = useState("idle");
   const [showPassword, setShowPassword] = useState(false);
   const [showSignupPassword, setShowSignupPassword] = useState(false);
-  const timerRef = useRef(null);
-  const abortRef = useRef(null);
-  const inputRef = useRef(null);
+  const timerRef = useRef<any>(null);
+  const abortRef = useRef<any>(null);
+  const inputRef = useRef<any>(null);
 
   const loginForm = useForm({ email: "", password: "", remember: false, redirect_to: "" });
   const signupForm = useForm({ name: "", email: "", password: "", password_confirmation: "", terms: false, redirect_to: "" });
   const payForm = useForm({ entity_id: entity.id, business_name: "" });
 
   useEffect(() => {
-    function handleKey(e) {
+    function handleKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
     }
     document.addEventListener("keydown", handleKey);
-    // Lock background scroll while modal is open
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    // Autofocus the relevant input for the current step
     const t = setTimeout(() => inputRef.current?.focus(), 50);
     return () => {
       document.removeEventListener("keydown", handleKey);
@@ -631,7 +672,6 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
     };
   }, [onClose, step]);
 
-  // Clean up any in-flight request/timer on unmount
   useEffect(() => {
     return () => {
       clearTimeout(timerRef.current);
@@ -639,11 +679,6 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
     };
   }, []);
 
-  // If the modal was opened with a name already typed into the hero search,
-  // re-run the availability check here so the "search" step isn't blank.
-  // Skipped when resuming straight at the payment step (post-login/signup
-  // redirect) — the name was already accepted before the redirect, and
-  // payForm.business_name is set directly below instead.
   useEffect(() => {
     if (initialStep === "payment") {
       if (initialQuery) payForm.setData("business_name", initialQuery);
@@ -651,10 +686,9 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
     }
     if (!initialQuery || initialQuery.trim().length < 3) return;
     runCheck(initialQuery);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function runCheck(val) {
+  async function runCheck(val: string) {
     setNameState("checking");
     clearTimeout(timerRef.current);
     abortRef.current?.abort();
@@ -663,13 +697,13 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
     try {
       const result = await checkBusinessNameAvailability(val.trim(), { signal: controller.signal, entityType: entity.id });
       setNameState(result.available ? "available" : "taken");
-    } catch (err) {
+    } catch (err: any) {
       if (err.name === "AbortError" || err.name === "CanceledError") return;
       setNameState("error");
     }
   }
 
-  function handleChange(e) {
+  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const val = e.target.value;
     setQuery(val);
     clearTimeout(timerRef.current);
@@ -679,15 +713,10 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
     timerRef.current = setTimeout(() => runCheck(val), 450);
   }
 
-  function resolveRoute(name, fallback) {
-    // Uses Ziggy's global `route()` helper if present, otherwise falls back to a plain path.
-    return typeof route === "function" ? route(name) : fallback;
+  function resolveRoute(name: string, fallback: string) {
+    return typeof (window as any).route === "function" ? (window as any).route(name) : fallback;
   }
 
-  // Backend redirects here after login/register (see LoginResponse /
-  // RegisterResponse honoring redirect_to). The continue/entity/name
-  // params let this same page reopen the modal at the payment step
-  // instead of losing progress — see consumeResumeParams above.
   function buildResumeUrl() {
     const params = new URLSearchParams(window.location.search);
     params.set("continue", "1");
@@ -701,15 +730,8 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
     setStep(isAuthenticated ? "payment" : "login");
   }
 
-  function handleLoginSubmit(e) {
+  function handleLoginSubmit(e: React.FormEvent) {
     e.preventDefault();
-    // Sent explicitly rather than relying on Laravel's session-based
-    // back()/previous-URL tracking, which can point at a stale page
-    // from earlier browsing in the same session (e.g. an admin page
-    // visited before this login) and cause a false 403 on redirect.
-    // transform() registers a callback applied at submit time — it
-    // returns void, not the form object, so it can't be chained with
-    // .post() (that was the bug: calling .post() on undefined).
     loginForm.transform((data) => ({
       ...data,
       redirect_to: buildResumeUrl(),
@@ -717,14 +739,12 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
     loginForm.post(resolveRoute("login", "/login"), {
       preserveScroll: true,
       preserveState: true,
-      // Tells the backend this is an in-modal auth flow, so it should redirect
-      // back to this page instead of the default post-login destination (e.g. dashboard).
       headers: { "X-Inline-Auth": "true" },
       onSuccess: () => setStep("payment"),
     });
   }
 
-  function handleSignupSubmit(e) {
+  function handleSignupSubmit(e: React.FormEvent) {
     e.preventDefault();
     signupForm.transform((data) => ({
       ...data,
@@ -733,31 +753,28 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
     signupForm.post(resolveRoute("register", "/register"), {
       preserveScroll: true,
       preserveState: true,
-      // Same as above: prevents the default post-registration redirect to the
-      // dashboard so the modal can carry the person straight to payment.
       headers: { "X-Inline-Auth": "true" },
       onSuccess: () => setStep("payment"),
     });
   }
 
-  function handlePaySubmit(e) {
+  function handlePaySubmit(e: React.FormEvent) {
     e.preventDefault();
-    // Wire this route to your Paystack (or other) payment-initiation endpoint.
     payForm.post(resolveRoute("registrations.pay", "/registrations/pay"), {
       preserveScroll: true,
     });
   }
 
-  const STATUS = {
+  const STATUS: Record<string, { text: string; color: string; dot: string } | null> = {
     idle:      null,
     checking:  { text: "Checking CAC register…",              color: "rgba(10,31,28,0.45)", dot: "animate-pulse bg-gray-400" },
-    available: { text: `"${query}" appears to be available`,  color: "#0B6E4F",             dot: "bg-[#0B6E4F]"             },
+    available: { text: `"${query}" appears to be available`,  color: "#373461",             dot: "bg-[#373461]"             },
     taken:     { text: `"${query}" is already registered`,     color: "#B3401F",             dot: "bg-[#B3401F]"             },
     error:     { text: "Couldn't reach the CAC register — try again", color: "#B3401F",      dot: "bg-[#B3401F]"             },
   };
   const status = STATUS[nameState];
 
-  const STEP_META = {
+  const STEP_META: Record<string, { title: string }> = {
     search:  { title: "Search a name to begin your registration" },
     login:   { title: "Sign in to continue your registration" },
     signup:  { title: "Create an account to continue your registration" },
@@ -766,76 +783,70 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 sm:p-6"
       onMouseDown={onClose}
     >
-      {/* Backdrop */}
       <div className="absolute inset-0 bg-[#0A1F1C]/60 backdrop-blur-sm" />
 
-      {/* Modal card */}
         <div
-          className="relative w-full max-w-lg rounded-3xl bg-white p-1 shadow-2xl "
+          className="relative w-full max-w-lg rounded-2xl sm:rounded-3xl bg-white p-1 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
           onMouseDown={(e) => e.stopPropagation()}
           role="dialog"
           aria-modal="true"
           aria-label={`Register ${entity.label} ${entity.sublabel}`}
         >
-          <div className="overflow-y-auto p-6 max-h-[96vh]">
-            {/* Close button */}
+          <div className="overflow-y-auto p-4 sm:p-6 my-auto">
               <button
                 onClick={onClose}
                 aria-label="Close"
-                className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-[#0A1F1C]/40 transition hover:bg-[#0A1F1C]/5 hover:text-[#0A1F1C]"
+                className="absolute right-3 top-3 sm:right-4 sm:top-4 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full text-[#0A1F1C]/40 transition hover:bg-[#0A1F1C]/5 hover:text-[#0A1F1C]"
               >
                 <X size={18} />
               </button>
 
-              {/* Back button for login/payment steps */}
               {step !== "search" && (
                 <button
                   onClick={() => setStep("search")}
                   aria-label="Back"
-                  className="absolute left-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-[#0A1F1C]/40 transition hover:bg-[#0A1F1C]/5 hover:text-[#0A1F1C]"
+                  className="absolute left-3 top-3 sm:left-4 sm:top-4 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full text-[#0A1F1C]/40 transition hover:bg-[#0A1F1C]/5 hover:text-[#0A1F1C]"
                 >
                   <ArrowLeft size={18} />
                 </button>
               )}
 
-              {/* Header */}
-              <div className={`flex items-start gap-4 pr-8 ${step !== "search" ? "pl-8" : ""}`}>
+              <div className={`flex items-start gap-3 sm:gap-4 pr-6 ${step !== "search" ? "pl-6 sm:pl-8" : ""}`}>
                 <span
-                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
+                  className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl"
                   style={{ background: entity.color + "18" }}
                 >
-                  <Icon size={22} style={{ color: entity.color }} />
+                  <Icon size={20} style={{ color: entity.color }} />
                 </span>
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: entity.color }}>
+                  <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-widest" style={{ color: entity.color }}>
                     {entity.label} {entity.sublabel}
                   </p>
-                  <h3 className="mt-1 font-serif text-xl font-semibold text-[#0A1F1C] leading-snug">
+                  <h3 className="mt-0.5 font-serif text-lg sm:text-xl font-semibold text-[#0A1F1C] leading-snug">
                     {STEP_META[step].title}
                   </h3>
                 </div>
               </div>
 
-              {/* Price / timeline chips */}
-              <div className="mt-4 flex items-center gap-3">
+              <div className="mt-3 sm:mt-4 flex items-center gap-2.5">
                 <span
-                  className="rounded-full px-3 py-1 text-[12px] font-semibold"
+                  className="rounded-full px-2.5 py-0.5 sm:px-3 sm:py-1 text-[11px] sm:text-[12px] font-semibold"
                   style={{ background: entity.color + "10", color: entity.color }}
                 >
                   {entity.price}
                 </span>
-                <span className="flex items-center gap-1.5 rounded-full bg-[#0A1F1C]/5 px-3 py-1 text-[12px] font-medium text-[#0A1F1C]/55">
+                <span className="flex items-center gap-1.5 rounded-full bg-[#0A1F1C]/5 px-2.5 py-0.5 sm:px-3 sm:py-1 text-[11px] sm:text-[12px] font-medium text-[#0A1F1C]/55">
                   <Clock size={12} /> {entity.timeline}
                 </span>
               </div>
 
-              {/* ── STEP: SEARCH ── */}
+              {/* STEP: SEARCH */}
               {step === "search" && (
                 <>
-                  <div className="mt-6">
+                  <div className="mt-5 sm:mt-6">
                     <FloatingInput
                       id="register-modal-search"
                       label="Proposed business name"
@@ -849,11 +860,11 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                       {status && (
                         <div className="flex items-center gap-2">
                           <span className={`h-2 w-2 rounded-full ${status.dot}`} />
-                          <p className="text-[13px] font-medium" style={{ color: status.color }}>{status.text}</p>
+                          <p className="text-xs sm:text-[13px] font-medium" style={{ color: status.color }}>{status.text}</p>
                           {nameState === "error" && (
                             <button
                               onClick={() => runCheck(query)}
-                              className="text-[12px] font-semibold text-blue-500 hover:text-blue-600"
+                              className="text-xs font-semibold text-blue-500 hover:text-blue-600"
                             >
                               Try again
                             </button>
@@ -862,7 +873,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                       )}
                     </div>
 
-                    <p className="mt-1 text-[12px] text-[#0A1F1C]/35">
+                    <p className="mt-1 text-[11px] sm:text-[12px] text-[#0A1F1C]/35">
                       Searches the live CAC database · Results are indicative and subject to final CAC review
                     </p>
                   </div>
@@ -870,7 +881,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                   <button
                     onClick={handleContinue}
                     disabled={nameState !== "available"}
-                    className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-[15px] font-semibold text-white transition-all enabled:hover:opacity-90 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="mt-5 sm:mt-6 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 sm:py-3.5 text-sm sm:text-[15px] font-semibold text-white transition-all enabled:hover:opacity-90 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                     style={{ background: entity.color }}
                   >
                     <span className="flex min-w-0 items-center gap-1.5">
@@ -898,10 +909,10 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                 </>
               )}
 
-              {/* ── STEP: LOGIN ── */}
+              {/* STEP: LOGIN */}
               {step === "login" && (
-                <form onSubmit={handleLoginSubmit} className="mt-6">
-                  <p className="mb-4 text-[13px] text-[#0A1F1C]/55">
+                <form onSubmit={handleLoginSubmit} className="mt-5 sm:mt-6">
+                  <p className="mb-4 text-xs sm:text-[13px] text-[#0A1F1C]/55">
                     Sign in to continue registering <span className="font-semibold text-[#0A1F1C]/75">"{query}"</span> as a {entity.label} {entity.sublabel}.
                   </p>
 
@@ -913,7 +924,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                       autoComplete="email"
                       inputRef={inputRef}
                       value={loginForm.data.email}
-                      onChange={(e) => loginForm.setData("email", e.target.value)}
+                      onChange={(e: any) => loginForm.setData("email", e.target.value)}
                       error={loginForm.errors.email}
                     />
 
@@ -923,7 +934,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                       type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
                       value={loginForm.data.password}
-                      onChange={(e) => loginForm.setData("password", e.target.value)}
+                      onChange={(e: any) => loginForm.setData("password", e.target.value)}
                       error={loginForm.errors.password}
                       rightSlot={
                         <button
@@ -937,7 +948,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                       }
                     />
 
-                    <label className="flex items-center gap-2 text-[13px] text-[#0A1F1C]/55">
+                    <label className="flex items-center gap-2 text-xs sm:text-[13px] text-[#0A1F1C]/55">
                       <input
                         type="checkbox"
                         checked={loginForm.data.remember}
@@ -951,7 +962,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                   <button
                     type="submit"
                     disabled={loginForm.processing}
-                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-[15px] font-semibold text-white transition-all enabled:hover:opacity-90 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3 sm:py-3.5 text-sm sm:text-[15px] font-semibold text-white transition-all enabled:hover:opacity-90 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
                     style={{ background: entity.color }}
                   >
                     {loginForm.processing ? (
@@ -961,7 +972,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                     )}
                   </button>
 
-                  <p className="mt-3.5 text-center text-[13px] text-[#0A1F1C]/45">
+                  <p className="mt-3.5 text-center text-xs sm:text-[13px] text-[#0A1F1C]/45">
                     Don't have an account?{" "}
                     <button
                       type="button"
@@ -975,27 +986,12 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                 </form>
               )}
 
-              {/* ── STEP: SIGNUP ── */}
+              {/* STEP: SIGNUP */}
               {step === "signup" && (
-                <form onSubmit={handleSignupSubmit} className="mt-6 overflow-y-auto">
-                  <p className="mb-4 text-[13px] text-[#0A1F1C]/55">
+                <form onSubmit={handleSignupSubmit} className="mt-5 sm:mt-6">
+                  <p className="mb-4 text-xs sm:text-[13px] text-[#0A1F1C]/55">
                     Create an account to continue registering <span className="font-semibold text-[#0A1F1C]/75">"{query}"</span> as a {entity.label} {entity.sublabel}.
                   </p>
-
-                  {(() => {
-                    const knownFields = ["name", "email", "password", "password_confirmation", "terms"];
-                    const otherErrors = Object.entries(signupForm.errors).filter(
-                      ([field]) => !knownFields.includes(field)
-                    );
-                    if (otherErrors.length === 0) return null;
-                    return (
-                      <div className="mb-4 rounded-lg bg-[#B3401F]/8 px-3.5 py-2.5 text-[13px] text-[#B3401F]">
-                        {otherErrors.map(([field, message]) => (
-                          <p key={field}>{String(message)}</p>
-                        ))}
-                      </div>
-                    );
-                  })()}
 
                   <div className="space-y-3.5">
                     <FloatingInput
@@ -1004,7 +1000,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                       autoComplete="name"
                       inputRef={inputRef}
                       value={signupForm.data.name}
-                      onChange={(e) => signupForm.setData("name", e.target.value)}
+                      onChange={(e: any) => signupForm.setData("name", e.target.value)}
                       error={signupForm.errors.name}
                     />
 
@@ -1014,7 +1010,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                       type="email"
                       autoComplete="email"
                       value={signupForm.data.email}
-                      onChange={(e) => signupForm.setData("email", e.target.value)}
+                      onChange={(e: any) => signupForm.setData("email", e.target.value)}
                       error={signupForm.errors.email}
                     />
 
@@ -1024,7 +1020,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                       type={showSignupPassword ? "text" : "password"}
                       autoComplete="new-password"
                       value={signupForm.data.password}
-                      onChange={(e) => signupForm.setData("password", e.target.value)}
+                      onChange={(e: any) => signupForm.setData("password", e.target.value)}
                       error={signupForm.errors.password}
                       rightSlot={
                         <button
@@ -1044,11 +1040,11 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                       type={showSignupPassword ? "text" : "password"}
                       autoComplete="new-password"
                       value={signupForm.data.password_confirmation}
-                      onChange={(e) => signupForm.setData("password_confirmation", e.target.value)}
+                      onChange={(e: any) => signupForm.setData("password_confirmation", e.target.value)}
                       error={signupForm.errors.password_confirmation}
                     />
 
-                    <label className="flex items-start gap-2.5 text-[13px] text-[#0A1F1C]/60">
+                    <label className="flex items-start gap-2.5 text-xs sm:text-[13px] text-[#0A1F1C]/60">
                       <input
                         type="checkbox"
                         checked={signupForm.data.terms}
@@ -1059,17 +1055,12 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                         I agree to the Terms of Service and Privacy Policy.
                       </span>
                     </label>
-                    {signupForm.errors.terms && (
-                      <p className="text-[12.5px] font-medium text-[#B3401F]">
-                        {signupForm.errors.terms}
-                      </p>
-                    )}
                   </div>
 
                   <button
                     type="submit"
                     disabled={signupForm.processing}
-                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-[15px] font-semibold text-white transition-all enabled:hover:opacity-90 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3 sm:py-3.5 text-sm sm:text-[15px] font-semibold text-white transition-all enabled:hover:opacity-90 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
                     style={{ background: entity.color }}
                   >
                     {signupForm.processing ? (
@@ -1079,7 +1070,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                     )}
                   </button>
 
-                  <p className="mt-3.5 text-center text-[13px] text-[#0A1F1C]/45">
+                  <p className="mt-3.5 text-center text-xs sm:text-[13px] text-[#0A1F1C]/45">
                     Already have an account?{" "}
                     <button
                       type="button"
@@ -1093,27 +1084,27 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                 </form>
               )}
 
-              {/* ── STEP: PAYMENT ── */}
+              {/* STEP: PAYMENT */}
               {step === "payment" && (
-                <div className="mt-6">
+                <div className="mt-5 sm:mt-6">
                   {authedUser && (
-                    <p className="mb-4 text-[13px] text-[#0A1F1C]/55">
+                    <p className="mb-4 text-xs sm:text-[13px] text-[#0A1F1C]/55">
                       Signed in as <span className="font-semibold text-[#0A1F1C]/75">{authedUser.name || authedUser.email}</span>
                     </p>
                   )}
 
-                  <div className="rounded-2xl border border-[#0A1F1C]/8 bg-[#FAFAF8] p-4">
-                    <div className="flex items-center justify-between text-[13px]">
+                  <div className="rounded-2xl border border-[#0A1F1C]/8 bg-[#FAFAF8] p-3.5 sm:p-4">
+                    <div className="flex items-center justify-between text-xs sm:text-[13px]">
                       <span className="text-[#0A1F1C]/50">Business name</span>
                       <span className="font-semibold text-[#0A1F1C]">{payForm.data.business_name || query}</span>
                     </div>
-                    <div className="mt-2 flex items-center justify-between text-[13px]">
+                    <div className="mt-2 flex items-center justify-between text-xs sm:text-[13px]">
                       <span className="text-[#0A1F1C]/50">Entity type</span>
                       <span className="font-semibold text-[#0A1F1C]">{entity.label} {entity.sublabel}</span>
                     </div>
-                    <div className="mt-2 flex items-center justify-between border-t border-[#0A1F1C]/8 pt-2.5 text-[14px]">
+                    <div className="mt-2 flex items-center justify-between border-t border-[#0A1F1C]/8 pt-2.5 text-xs sm:text-[14px]">
                       <span className="font-semibold text-[#0A1F1C]/70">Amount due</span>
-                      <span className="font-serif text-lg font-bold" style={{ color: entity.color }}>{entity.price}</span>
+                      <span className="font-serif text-base sm:text-lg font-bold" style={{ color: entity.color }}>{entity.price}</span>
                     </div>
                   </div>
 
@@ -1122,7 +1113,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                       type="submit"
                       ref={inputRef}
                       disabled={payForm.processing}
-                      className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-[15px] font-semibold text-white transition-all enabled:hover:opacity-90 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3 sm:py-3.5 text-sm sm:text-[15px] font-semibold text-white transition-all enabled:hover:opacity-90 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
                       style={{ background: entity.color }}
                     >
                       {payForm.processing ? (
@@ -1153,39 +1144,36 @@ function EntityCard({ entity, isActive, onClick }: { entity: any; isActive: bool
   return (
     <button
       onClick={onClick}
-      className="group relative flex flex-col items-start rounded-2xl border p-4 text-left transition-all duration-200"
+      className="group relative flex flex-col items-start rounded-2xl border p-3.5 sm:p-4 text-left transition-all duration-200 shrink-0 w-[140px] sm:w-auto"
       style={{
         borderColor: isActive ? entity.color : "rgba(10,31,28,0.09)",
         background: isActive ? entity.color + "08" : "#FFFFFF",
         boxShadow: isActive ? `0 0 0 1px ${entity.color}` : "0 2px 8px rgba(10,31,28,0.05)",
-        transform: isActive ? "none" : undefined,
       }}
     >
       {entity.badge && (
         <span
-          className="absolute -top-2.5 right-3 text-white rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+          className="absolute -top-2.5 right-2 sm:right-3 text-white rounded-full px-2 py-0.5 text-[9px] sm:text-[10px] font-bold uppercase tracking-wide"
           style={{ background: entity.color }}
         >
           {entity.badge}
         </span>
       )}
       <span
-        className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl"
+        className="mb-2.5 sm:mb-3 flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl"
         style={{ background: entity.color + (isActive ? "20" : "10") }}
       >
         <Icon size={18} style={{ color: entity.color }} />
       </span>
-      <p className="text-[13px] font-bold leading-snug" style={{ color: isActive ? entity.color : "#0A1F1C" }}>
+      <p className="text-[12px] sm:text-[13px] font-bold leading-snug" style={{ color: isActive ? entity.color : "#0A1F1C" }}>
         {entity.label}
       </p>
-      <p className="text-[12px]" style={{ color: isActive ? entity.color + "aa" : "rgba(10,31,28,0.45)" }}>
+      <p className="text-[11px] sm:text-[12px]" style={{ color: isActive ? entity.color + "aa" : "rgba(10,31,28,0.45)" }}>
         {entity.sublabel}
       </p>
-      <div className="mt-2 flex items-center gap-1.5">
+      <div className="mt-2 flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1.5">
         <span className="text-[11px] font-semibold" style={{ color: entity.color }}>{entity.price}</span>        
-      </div>
-      <div className="mt-2 flex items-center gap-1.5">
-        <span className="text-[11px] text-[#0A1F1C]/35">- {entity.timeline}</span>    
+        <span className="text-[10px] sm:text-[11px] text-[#0A1F1C]/40">{entity.timeline}</span>    
       </div>
     </button>
   );
@@ -1207,47 +1195,46 @@ function EntityDetail({ entity }: { entity: any }) {
       setModalStep("payment");
       setRegisterOpen(true);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entity.id]);
 
   return (
     <>
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_340px]">
       {/* Left: description */}
       <div>
-        <div className="flex items-start gap-4 mb-5">
+        <div className="flex items-start gap-3.5 sm:gap-4 mb-5">
           <span
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl shadow-sm"
+            className="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-2xl shadow-sm"
             style={{ background: entity.color + "18" }}
           >
-            <Icon size={26} style={{ color: entity.color }} />
+            <Icon size={24} style={{ color: entity.color }} />
           </span>
           <div>
-            <p className="text-[12px] font-bold uppercase tracking-widest" style={{ color: entity.color }}>
+            <p className="text-[11px] sm:text-[12px] font-bold uppercase tracking-widest" style={{ color: entity.color }}>
               {entity.label} {entity.sublabel}
             </p>
-            <h3 className="font-serif text-2xl font-semibold text-[#0A1F1C] leading-snug mt-1">
+            <h3 className="font-serif text-xl sm:text-2xl font-semibold text-[#0A1F1C] leading-snug mt-1">
               {entity.heroLine}
             </h3>
           </div>
         </div>
 
-        {entity.description.map((para, i) => (
-          <p key={i} className="mb-4 text-[15px] leading-relaxed text-[#0A1F1C]/65">{para}</p>
+        {entity.description.map((para: string, i: number) => (
+          <p key={i} className="mb-4 text-sm sm:text-[15px] leading-relaxed text-[#0A1F1C]/65">{para}</p>
         ))}
 
         {entity.note && (
-          <div className="mt-2 flex items-start gap-2.5 rounded-xl border border-[#0A1F1C]/8 bg-[#F7F5F0] px-4 py-3">
+          <div className="mt-2 flex items-start gap-2.5 rounded-xl border border-[#0A1F1C]/8 bg-[#F7F5F0] px-3.5 py-3 sm:px-4">
             <Info size={15} className="mt-0.5 shrink-0 text-[#0A1F1C]/35" />
-            <p className="text-[13px] italic text-[#0A1F1C]/55">{entity.note}</p>
+            <p className="text-xs sm:text-[13px] italic text-[#0A1F1C]/55">{entity.note}</p>
           </div>
         )}
 
         <div className="mt-6">
-          <p className="mb-3 text-[12px] font-bold uppercase tracking-widest text-[#0A1F1C]/35">Who this is for</p>
+          <p className="mb-3 text-[11px] sm:text-[12px] font-bold uppercase tracking-widest text-[#0A1F1C]/35">Who this is for</p>
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {entity.whoFor.map((w) => (
-              <li key={w} className="flex items-start gap-2 text-[14px] text-[#0A1F1C]/70">
+            {entity.whoFor.map((w: string) => (
+              <li key={w} className="flex items-start gap-2 text-xs sm:text-[14px] text-[#0A1F1C]/70">
                 <ChevronRight size={14} className="mt-0.5 shrink-0" style={{ color: entity.color }} />
                 {w}
               </li>
@@ -1263,49 +1250,49 @@ function EntityDetail({ entity }: { entity: any }) {
           <img
             src={entity.photo}
             alt={`${entity.label} ${entity.sublabel}`}
-            className="h-44 w-full object-cover"
+            className="h-40 sm:h-44 w-full object-cover"
           />
         </div>
 
         {/* Price + timing card */}
         <div
-          className="rounded-2xl border p-5"
+          className="rounded-2xl border p-4 sm:p-5"
           style={{ borderColor: entity.color + "30", background: entity.color + "06" }}
         >
           <div className="flex items-center justify-between mb-4">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: entity.color + "99" }}>
+              <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-widest" style={{ color: entity.color + "99" }}>
                 All-inclusive price
               </p>
-              <p className="font-serif text-3xl font-bold text-[#0A1F1C]">{entity.price}</p>
+              <p className="font-serif text-2xl sm:text-3xl font-bold text-[#0A1F1C]">{entity.price}</p>
             </div>
             <div className="text-right">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-[#0A1F1C]/35">Est. time</p>
+              <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-[#0A1F1C]/35">Est. time</p>
               <div className="flex items-center gap-1.5 justify-end mt-1">
                 <Clock size={14} style={{ color: entity.color }} />
-                <p className="font-semibold text-[#0A1F1C]">{entity.timeline}</p>
+                <p className="font-semibold text-xs sm:text-sm text-[#0A1F1C]">{entity.timeline}</p>
               </div>
             </div>
           </div>
 
           <button
             onClick={() => { setModalStep("search"); setModalQuery(""); setRegisterOpen(true); }}
-            className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-[15px] font-semibold text-white transition-all hover:opacity-90 active:scale-95"
+            className="flex w-full items-center justify-center gap-2 rounded-xl py-3 sm:py-3.5 text-sm sm:text-[15px] font-semibold text-white transition-all hover:opacity-90 active:scale-95"
             style={{ background: entity.color }}
           >
             Register now <ArrowRight size={15} />
           </button>
-          <p className="mt-2.5 text-center text-[11px] text-[#0A1F1C]/35">
+          <p className="mt-2.5 text-center text-[10px] sm:text-[11px] text-[#0A1F1C]/35">
             All CAC statutory fees included · No hidden charges
           </p>
         </div>
 
         {/* Includes */}
-        <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-5">
-          <p className="mb-3.5 text-[12px] font-bold uppercase tracking-widest text-[#0A1F1C]/35">What's included</p>
+        <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-4 sm:p-5">
+          <p className="mb-3.5 text-[11px] sm:text-[12px] font-bold uppercase tracking-widest text-[#0A1F1C]/35">What's included</p>
           <ul className="space-y-2">
-            {entity.includes.map((inc) => (
-              <li key={inc} className="flex items-start gap-2 text-[13px] text-[#0A1F1C]/65">
+            {entity.includes.map((inc: string) => (
+              <li key={inc} className="flex items-start gap-2 text-xs sm:text-[13px] text-[#0A1F1C]/65">
                 <Check size={13} strokeWidth={2.5} className="mt-0.5 shrink-0" style={{ color: entity.color }} />
                 {inc}
               </li>
@@ -1325,11 +1312,8 @@ function EntityDetail({ entity }: { entity: any }) {
    MAIN PAGE
 ══════════════════════════════════════════════════════════ */
 export default function RegisterBusinessPage() {
-  const [mobileMenu, setMobileMenu] = useState(false);
   const [activeEntity, setActiveEntity] = useState(() => {
     if (typeof window === "undefined") return "business-name";
-    // Peek only (don't clear) — EntityDetail's own resume effect consumes
-    // these params once it mounts for the matching entity.
     return new URLSearchParams(window.location.search).get("entity") || "business-name";
   });
   const [compareOpen, setCompareOpen] = useState(false);
@@ -1338,252 +1322,242 @@ export default function RegisterBusinessPage() {
 
   return (
     <>
+      <Head title="Business Registration - DAS Formation" />        
 
-        <Head title="Business Registration - DAS Formation" />        
+      <div className="font-sans antialiased pb-10 bg-white overflow-hidden">
+        <ScrollMeter containerRef={null} />
+        <Header3 />
 
-        <div className="font-sans antialiased pb-10 bg-white">
-
-            <ScrollMeter containerRef={null} />
-            <Header3 />
-
-
-      {/* ── Nav ── */}
-      
-
-      {/* ════════════════════════════
-          HERO + NAME SEARCH
-      ════════════════════════════ */}
-      <section className="relative overflow-hidden bg-linear-to-r from-[#262444] to-[#16152b]">
-        {/* <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.04]"
-          style={{ backgroundImage: "linear-gradient(#D4A954 1px,transparent 1px),linear-gradient(90deg,#D4A954 1px,transparent 1px)", backgroundSize: "64px 64px" }} />
-        <div aria-hidden="true" className="pointer-events-none absolute -right-24 top-0 h-[500px] w-[500px] opacity-[0.07]"
-          style={{ background: "radial-gradient(circle at 70% 30%, #0B6E4F 0%, transparent 65%)" }} /> */}
-        
-        <div className="relative z-10 mx-auto max-w-7xl px-6 py-12 lg:px-10 lg:py-20">
-          {/* <SectionEyebrow light label="Register a business" /> */}
-          <div className="flex items-center gap-2 mb-5">
-            <span className="h-px w-8 bg-white/60" />
-            <span className="text-xs font-semibold uppercase tracking-widest text-white/60">Business Registration</span>
-          </div>
-          <h1 className="font-serif text-[3rem] leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.75rem] max-w-3xl">
-            Register your business in Nigeria
-            
-          </h1>   
-
-          {/* Name search */}
-          <div className="mt-10 rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur-sm lg:p-8">
-            <NameSearch />
-          </div>
-
-          
-        </div>
-      </section>
-
-      {/* ════════════════════════════
-          ENTITY TYPE SELECTOR
-      ════════════════════════════ */}
-      <section className="mx-auto max-w-7xl px-6 py-16 lg:px-10 lg:py-20">
-        <SectionEyebrow label="Choose your entity type" />
-        <h2 className="mb-2 font-serif text-3xl font-semibold text-[#0A1F1C] sm:text-4xl">
-          Which business structure is right for you?
-        </h2>
-        <p className="mb-10 max-w-xl text-[15px] text-[#0A1F1C]/55">
-          Select an entity type below to see a full description, what's included, and the registration process.
-        </p>
-
-        {/* Entity grid */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8 mb-10">
-          {ENTITY_TYPES.map((et) => (
-            <EntityCard
-              key={et.id}
-              entity={et}
-              isActive={activeEntity === et.id}
-              onClick={() => setActiveEntity(et.id)}
-            />
-          ))}
-        </div>
-
-        {/* Entity detail panel */}
-        {entity && (
-          <div
-            className="rounded-3xl border border-[#0A1F1C]/8 bg-white p-7 shadow-sm transition-all duration-200 lg:p-9"
-            key={entity.id}
-          >
-            <EntityDetail entity={entity} />
-          </div>
-        )}
-      </section>
-
-      {/* ════════════════════════════
-          HOW TO REGISTER — STEPS
-      ════════════════════════════ */}
-      <section className="bg-gray-800">
-        <div className="mx-auto max-w-7xl px-6 py-16 lg:px-10 lg:py-20">
-          <SectionEyebrow light label="How it works" />
-          <h2 className="mb-3 font-serif text-3xl font-semibold text-white sm:text-4xl">
-            Five steps from search to certificate
-          </h2>
-          <p className="mb-14 max-w-xl text-[15px] text-white/55">
-            Every Formation engagement follows the same transparent process — no surprises, no delays that weren't caused by the CAC.
-          </p>
-
-          {/* Desktop: alternating left/right */}
-          <div className="relative hidden lg:block">
-            {/* Centre spine */}
-            <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-white/8" />
-
-            <div className="space-y-12">
-              {STEPS.map((step, i) => {
-                const isLeft = i % 2 === 0;
-                return (
-                  <div key={step.number} className="grid grid-cols-2 gap-10 items-center">
-                    {isLeft ? (
-                      <>
-                        {/* Content left */}
-                        <div className="pr-14 text-right">
-                          <span className="font-serif text-sm font-bold" style={{ color: step.color }}>{step.number}</span>
-                          <h3 className="mt-1 font-serif text-xl font-semibold text-white">{step.title}</h3>
-                          <p className="mt-2 text-[14px] leading-relaxed text-white/55">{step.body}</p>
-                          <p className="mt-3 text-[12px] italic text-white/30">💡 {step.tip}</p>
-                        </div>
-                        {/* Dot + blank right */}
-                        <div className="relative pl-14">
-                          <div className="absolute left-0 top-1.5 h-4 w-4 -translate-x-1/2 rounded-full border-2 ring-4 ring-[#ffffff]"
-                            style={{ borderColor: step.color, background: "#ffffff" }} />
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        {/* Blank left + dot */}
-                        <div className="relative pr-14">
-                          <div className="absolute right-0 top-1.5 h-4 w-4 translate-x-1/2 rounded-full border-2 ring-4 ring-[#ffffff]"
-                            style={{ borderColor: step.color, background: "#ffffff" }} />
-                        </div>
-                        {/* Content right */}
-                        <div className="pl-14">
-                          <span className="font-serif text-sm font-bold" style={{ color: step.color }}>{step.number}</span>
-                          <h3 className="mt-1 font-serif text-xl font-semibold text-white">{step.title}</h3>
-                          <p className="mt-2 text-[14px] leading-relaxed text-white/55">{step.body}</p>
-                          <p className="mt-3 text-[12px] italic text-white/30">💡 {step.tip}</p>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Mobile: vertical */}
-          <div className="space-y-0 lg:hidden">
-            {STEPS.map((step, i) => (
-              <div key={step.number} className="flex gap-5">
-                <div className="flex flex-col items-center">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 ring-4 ring-[#ffffff] font-serif text-sm font-bold"
-                    style={{ borderColor: step.color, color: step.color, background: "#ffffff" }}>
-                    {step.number}
-                  </div>
-                  {i < STEPS.length - 1 && (
-                    <div className="mt-1 w-px flex-1 bg-white/10" style={{ minHeight: "2.5rem" }} />
-                  )}
-                </div>
-                <div className="pb-8">
-                  <h3 className="font-serif text-lg font-semibold text-white">{step.title}</h3>
-                  <p className="mt-2 text-[14px] leading-relaxed text-white/55">{step.body}</p>
-                  <p className="mt-2 text-[12px] italic text-white/30">💡 {step.tip}</p>
-                </div>
+        {/* HERO + NAME SEARCH */}
+        <section className="relative overflow-hidden bg-gradient-to-r from-[#262444] to-[#16152b]">
+          <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 py-10 sm:py-16 lg:px-10 lg:py-20">
+            <AnimateOnScroll animation="fade-up">
+              <div className="flex items-center gap-2 mb-4 sm:mb-5">
+                <span className="h-px w-8 bg-white/60" />
+                <span className="text-xs font-semibold uppercase tracking-widest text-white/60">Business Registration</span>
               </div>
-            ))}
-          </div>
+              <h1 className="font-serif text-3xl sm:text-5xl lg:text-[3.75rem] leading-[1.12] sm:leading-[1.08] tracking-tight text-white max-w-3xl">
+                Register your business in Nigeria
+              </h1>   
+            </AnimateOnScroll>
 
-          {/* Start CTA inline */}
-          <div className="mt-14 flex flex-wrap items-center justify-center gap-4">
-            <a href="#" className="flex items-center gap-2 rounded-full bg-blue-500 px-8 py-4 text-[15px] font-semibold text-white hover:bg-blue-600 transition-colors">
-              Start your registration <ArrowRight size={15} />
-            </a>
-            <a href="#" className="flex items-center gap-2 rounded-full border border-white/20 px-8 py-4 text-[15px] font-medium text-white hover:bg-white/8 transition-colors">
-              <Phone size={15} /> Speak to an advisor — free
-            </a>
+            {/* Name search */}
+            <AnimateOnScroll animation="fade-up" delay={150}>
+              <div className="mt-8 sm:mt-10 rounded-2xl sm:rounded-3xl border border-white/10 bg-white/5 p-4 sm:p-6 backdrop-blur-sm lg:p-8">
+                <NameSearch />
+              </div>
+            </AnimateOnScroll>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ════════════════════════════
-          COMPARISON TABLE
-      ════════════════════════════ */}
-      <section className="mx-auto max-w-7xl px-6 py-16 lg:px-10 lg:py-20">
-        <SectionEyebrow label="Compare structures" />
-        <div className="mb-6 flex items-end justify-between gap-4">
-          <div>
-            <h2 className="font-serif text-3xl font-semibold text-[#0A1F1C] sm:text-4xl">
-              Key differences at a glance
+        {/* ENTITY TYPE SELECTOR */}
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16 lg:px-10 lg:py-20">
+          <AnimateOnScroll animation="fade-up">
+            <SectionEyebrow label="Choose your entity type" />
+            <h2 className="mb-2 font-serif text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#0A1F1C]">
+              Which business structure is right for you?
             </h2>
-            <p className="mt-2 text-[15px] text-[#0A1F1C]/55">
-              Comparing the four most commonly registered entity types in Nigeria.
+            <p className="mb-8 sm:mb-10 max-w-xl text-sm sm:text-[15px] text-[#0A1F1C]/55">
+              Select an entity type below to see a full description, what's included, and the registration process.
             </p>
-          </div>
-          <button
-            onClick={() => setCompareOpen(v => !v)}
-            className="flex shrink-0 items-center gap-2 rounded-full border border-[#0A1F1C]/10 bg-white px-4 py-2 text-[13px] font-semibold text-[#0A1F1C]/70 shadow-sm transition hover:border-[#0B6E4F]/30 hover:text-[#0B6E4F]"
-          >
-            <ChevronDown size={15} className="transition-transform duration-300"
-              style={{ transform: compareOpen ? "rotate(0)" : "rotate(180deg)" }} />
-            {compareOpen ? "Show" : "Hide"} comparison
-          </button>
-        </div>
+          </AnimateOnScroll>
 
-        <div style={{ display: "grid", gridTemplateRows: compareOpen ? "0fr" : "1fr", transition: "grid-template-rows 0.4s ease" }}>
-          <div style={{ overflow: "hidden" }}>
-            <div className="mt-2 overflow-x-auto rounded-3xl border border-[#0A1F1C]/8 bg-white shadow-sm">
-              {/* Table header */}
-              <div className="grid grid-cols-[1.4fr_repeat(4,_1fr)] border-b border-[#0A1F1C]/8">
-                <div className="px-5 py-4 text-[11px] font-bold uppercase tracking-widest text-[#0A1F1C]/30">Feature</div>
-                {[
-                  { label: "Business Name", color: "#373461" },
-                  { label: "Private Ltd",   color: "#373461" },
-                  { label: "LLP",           color: "#373461" },
-                  { label: "NGO/Trustee",   color: "#373461" },
-                ].map((col) => (
-                  <div key={col.label} className="border-l border-[#0A1F1C]/6 px-4 py-4 text-center">
-                    <p className="text-[13px] font-bold" style={{ color: col.color }}>{col.label}</p>
-                  </div>
-                ))}
+          {/* Entity horizontal scroll / grid */}
+          <AnimateOnScroll animation="fade-up" delay={100}>
+            <div className="flex overflow-x-auto pb-4 gap-3 sm:grid sm:grid-cols-4 lg:grid-cols-8 sm:overflow-visible sm:pb-0 mb-8 sm:mb-10 no-scrollbar">
+              {ENTITY_TYPES.map((et) => (
+                <EntityCard
+                  key={et.id}
+                  entity={et}
+                  isActive={activeEntity === et.id}
+                  onClick={() => setActiveEntity(et.id)}
+                />
+              ))}
+            </div>
+          </AnimateOnScroll>
+
+          {/* Entity detail panel */}
+          {entity && (
+            <AnimateOnScroll animation="zoom-in" key={entity.id}>
+              <div className="rounded-2xl sm:rounded-3xl border border-[#0A1F1C]/8 bg-white p-5 sm:p-7 shadow-sm transition-all duration-200 lg:p-9">
+                <EntityDetail entity={entity} />
               </div>
+            </AnimateOnScroll>
+          )}
+        </section>
 
-              {/* Rows */}
-              {COMPARE_ROWS.map((row, ri) => (
-                <div
-                  key={row.attribute}
-                  className="grid grid-cols-[1.4fr_repeat(4,_1fr)] border-b border-[#0A1F1C]/4 last:border-0"
-                  style={{ background: ri % 2 === 0 ? "#FFFFFF" : "#FAFAF8" }}
-                >
-                  <div className="px-5 py-3.5 text-[13px] font-medium text-[#0A1F1C]/70">{row.attribute}</div>
-                  {[row.bn, row.ltd, row.llp, row.ngo].map((val, ci) => (
-                    <div key={ci} className="flex items-center justify-center border-l border-[#0A1F1C]/5 px-4 py-3.5 text-center">
-                      <span className={`text-[13px] ${val.startsWith("✓") ? "font-semibold text-[#0B6E4F]" : val.startsWith("✗") ? "font-semibold text-[#B3401F]" : "text-[#0A1F1C]/65"}`}>
-                        {val}
-                      </span>
+        {/* HOW TO REGISTER — STEPS */}
+        <section className="bg-gray-800">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16 lg:px-10 lg:py-20">
+            <AnimateOnScroll animation="fade-up">
+              <SectionEyebrow light label="How it works" />
+              <h2 className="mb-3 font-serif text-2xl sm:text-3xl lg:text-4xl font-semibold text-white">
+                Five steps from search to certificate
+              </h2>
+              <p className="mb-10 sm:mb-14 max-w-xl text-sm sm:text-[15px] text-white/55">
+                Every Formation engagement follows the same transparent process — no surprises, no delays that weren't caused by the CAC.
+              </p>
+            </AnimateOnScroll>
+
+            {/* Desktop Timeline */}
+            <div className="relative hidden lg:block">
+              <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-white/10" />
+
+              <div className="space-y-12">
+                {STEPS.map((step, i) => {
+                  const isLeft = i % 2 === 0;
+                  return (
+                    <AnimateOnScroll
+                      key={step.number}
+                      animation={isLeft ? "fade-right" : "fade-left"}
+                      delay={i * 100}
+                    >
+                      <div className="grid grid-cols-2 gap-10 items-center">
+                        {isLeft ? (
+                          <>
+                            <div className="pr-14 text-right">
+                              <span className="font-serif text-sm font-bold" style={{ color: step.color }}>{step.number}</span>
+                              <h3 className="mt-1 font-serif text-xl font-semibold text-white">{step.title}</h3>
+                              <p className="mt-2 text-[14px] leading-relaxed text-white/55">{step.body}</p>
+                              <p className="mt-3 text-[12px] italic text-white/40">💡 {step.tip}</p>
+                            </div>
+                            <div className="relative pl-14">
+                              <div className="absolute left-0 top-1.5 h-4 w-4 -translate-x-1/2 rounded-full border-2 ring-4 ring-gray-800"
+                                style={{ borderColor: step.color, background: "#ffffff" }} />
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="relative pr-14">
+                              <div className="absolute right-0 top-1.5 h-4 w-4 translate-x-1/2 rounded-full border-2 ring-4 ring-gray-800"
+                                style={{ borderColor: step.color, background: "#ffffff" }} />
+                            </div>
+                            <div className="pl-14">
+                              <span className="font-serif text-sm font-bold" style={{ color: step.color }}>{step.number}</span>
+                              <h3 className="mt-1 font-serif text-xl font-semibold text-white">{step.title}</h3>
+                              <p className="mt-2 text-[14px] leading-relaxed text-white/55">{step.body}</p>
+                              <p className="mt-3 text-[12px] italic text-white/40">💡 {step.tip}</p>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </AnimateOnScroll>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Mobile Timeline */}
+            <div className="space-y-0 lg:hidden">
+              {STEPS.map((step, i) => (
+                <AnimateOnScroll key={step.number} animation="fade-up" delay={i * 80}>
+                  <div className="flex gap-4 sm:gap-5">
+                    <div className="flex flex-col items-center">
+                      <div className="flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border-2 ring-4 ring-gray-800 font-serif text-xs sm:text-sm font-bold"
+                        style={{ borderColor: step.color, color: step.color, background: "#ffffff" }}>
+                        {step.number}
+                      </div>
+                      {i < STEPS.length - 1 && (
+                        <div className="mt-1 w-px flex-1 bg-white/10" style={{ minHeight: "2.5rem" }} />
+                      )}
+                    </div>
+                    <div className="pb-8">
+                      <h3 className="font-serif text-base sm:text-lg font-semibold text-white">{step.title}</h3>
+                      <p className="mt-1.5 text-xs sm:text-[14px] leading-relaxed text-white/55">{step.body}</p>
+                      <p className="mt-2 text-[11px] sm:text-[12px] italic text-white/40">💡 {step.tip}</p>
+                    </div>
+                  </div>
+                </AnimateOnScroll>
+              ))}
+            </div>
+
+            <AnimateOnScroll animation="zoom-in" delay={200}>
+              <div className="mt-10 sm:mt-14 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+                <a href="#" className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-blue-500 px-7 py-3.5 text-sm sm:text-[15px] font-semibold text-white hover:bg-blue-600 transition-colors">
+                  Start your registration <ArrowRight size={15} />
+                </a>
+                <a href="#" className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full border border-white/20 px-7 py-3.5 text-sm sm:text-[15px] font-medium text-white hover:bg-white/10 transition-colors">
+                  <Phone size={15} /> Speak to an advisor — free
+                </a>
+              </div>
+            </AnimateOnScroll>
+          </div>
+        </section>
+
+        {/* COMPARISON TABLE */}
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16 lg:px-10 lg:py-20">
+          <AnimateOnScroll animation="fade-up">
+            <SectionEyebrow label="Compare structures" />
+            <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div>
+                <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#0A1F1C]">
+                  Key differences at a glance
+                </h2>
+                <p className="mt-2 text-sm sm:text-[15px] text-[#0A1F1C]/55">
+                  Comparing the four most commonly registered entity types in Nigeria.
+                </p>
+              </div>
+              <button
+                onClick={() => setCompareOpen(v => !v)}
+                className="self-start sm:self-auto flex shrink-0 items-center gap-2 rounded-full border border-[#0A1F1C]/10 bg-white px-4 py-2 text-xs sm:text-[13px] font-semibold text-[#0A1F1C]/70 shadow-sm transition hover:border-blue-500/30 hover:text-blue-600"
+              >
+                <ChevronDown size={15} className="transition-transform duration-300"
+                  style={{ transform: compareOpen ? "rotate(0)" : "rotate(180deg)" }} />
+                {compareOpen ? "Show" : "Hide"} comparison
+              </button>
+            </div>
+          </AnimateOnScroll>
+
+          <div style={{ display: "grid", gridTemplateRows: compareOpen ? "0fr" : "1fr", transition: "grid-template-rows 0.4s ease" }}>
+            <div style={{ overflow: "hidden" }}>
+              <div className="mt-2 overflow-x-auto rounded-2xl sm:rounded-3xl border border-[#0A1F1C]/8 bg-white shadow-sm">
+                <div className="min-w-[650px]">
+                  {/* Table header */}
+                  <div className="grid grid-cols-[1.4fr_repeat(4,_1fr)] border-b border-[#0A1F1C]/8 bg-[#FAFAF8]">
+                    <div className="px-4 sm:px-5 py-3.5 sm:py-4 text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-[#0A1F1C]/40">Feature</div>
+                    {[
+                      { label: "Business Name", color: "#373461" },
+                      { label: "Private Ltd",   color: "#373461" },
+                      { label: "LLP",           color: "#373461" },
+                      { label: "NGO/Trustee",   color: "#373461" },
+                    ].map((col) => (
+                      <div key={col.label} className="border-l border-[#0A1F1C]/6 px-3 sm:px-4 py-3.5 sm:py-4 text-center">
+                        <p className="text-xs sm:text-[13px] font-bold" style={{ color: col.color }}>{col.label}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Table Rows */}
+                  {COMPARE_ROWS.map((row, ri) => (
+                    <div
+                      key={row.attribute}
+                      className="grid grid-cols-[1.4fr_repeat(4,_1fr)] border-b border-[#0A1F1C]/4 last:border-0"
+                      style={{ background: ri % 2 === 0 ? "#FFFFFF" : "#FAFAF8" }}
+                    >
+                      <div className="px-4 sm:px-5 py-3 sm:py-3.5 text-xs sm:text-[13px] font-medium text-[#0A1F1C]/70">{row.attribute}</div>
+                      {[row.bn, row.ltd, row.llp, row.ngo].map((val, ci) => (
+                        <div key={ci} className="flex items-center justify-center border-l border-[#0A1F1C]/5 px-3 sm:px-4 py-3 sm:py-3.5 text-center">
+                          <span className={`text-xs sm:text-[13px] ${val.startsWith("✓") ? "font-semibold text-[#373461]" : val.startsWith("✗") ? "font-semibold text-[#B3401F]" : "text-[#0A1F1C]/65"}`}>
+                            {val}
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   ))}
                 </div>
-              ))}
+              </div>
             </div>
           </div>
-        </div>
 
-        {compareOpen && (
-          <p className="mt-3 text-center text-[13px] text-[#0A1F1C]/35">
-            Click "Show comparison" to see all 10 features compared across the four main entity types.
-          </p>
-        )}
-      </section>
+          {compareOpen && (
+            <p className="mt-3 text-center text-xs sm:text-[13px] text-[#0A1F1C]/35">
+              Click "Show comparison" to see all 10 features compared across the four main entity types.
+            </p>
+          )}
+        </section>
+      </div>
 
-      
-
-      
-    </div>
-    <CTAFooter />
-
+      <CTAFooter />
     </>
   );
 }

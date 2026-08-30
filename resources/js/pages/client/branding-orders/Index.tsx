@@ -27,7 +27,7 @@ export default function Index({ orders, packages, engagements }: { orders: any; 
 
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-[16px] font-semibold">Your branding orders</h1>
-        <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+        <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
           New branding order
         </button>
       </div>
@@ -54,7 +54,7 @@ export default function Index({ orders, packages, engagements }: { orders: any; 
                 <td className="px-4 py-3">{o.due_date || "—"}</td>
                 <td className="px-4 py-3">
                   {o.paid ? (
-                    <span className="text-[12px] font-semibold text-[#0B6E4F]">Paid</span>
+                    <span className="text-[12px] font-semibold text-[#373461]">Paid</span>
                   ) : (
                     <span className="text-[12px] font-semibold text-[#B3401F]">₦{Number(o.amount).toLocaleString()} due</span>
                   )}

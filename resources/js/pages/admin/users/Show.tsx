@@ -6,11 +6,18 @@ import autoTable from "jspdf-autotable";
 
 import { route } from "ziggy-js";
 
-// Keep in sync with Admin/Users/Index.tsx.
-const ROLE_OPTIONS = ["agent", "staff", "vendor", "client", "admin"];
+// Per-role color for badges below. Keyed by role VALUE (matches
+// UserRole::value on the backend) — separate from the actual list of
+// roles that exist, which now comes from the `roles` prop
+// (UserController::roleOptions(), sourced from the UserRole enum) rather
+// than being hardcoded here too — see Index.tsx, which made the same
+// change. A role with no entry here just falls back to the default
+// color below rather than breaking, so adding a new role to the enum
+// doesn't require touching this file to avoid a crash — only to pick a
+// nicer color for it.
 const ROLE_COLOR: Record<string, string> = {
-  admin: "#0F3D2E",
-  staff: "#0B6E4F",
+  admin: "#373461",
+  staff: "#373461",
   vendor: "#C9A227",
   client: "rgba(10,31,28,0.5)",
   agent: "rgba(10,31,28,0.5)",
@@ -18,6 +25,11 @@ const ROLE_COLOR: Record<string, string> = {
 
 function roleColor(role: string) {
   return ROLE_COLOR[role] ?? "rgba(10,31,28,0.5)";
+}
+
+interface RoleOption {
+  value: string;
+  label: string;
 }
 
 function formatDate(value: string | null) {
@@ -106,7 +118,7 @@ function exportUserPdf(user: any) {
   const doc = new jsPDF();
 
   doc.setFontSize(18);
-  doc.setTextColor(15, 61, 46); // #0F3D2E
+  doc.setTextColor(15, 61, 46); // #373461
   doc.text(user.name, 14, 18);
 
   doc.setFontSize(11);
@@ -131,7 +143,7 @@ function exportUserPdf(user: any) {
   doc.save(`user-${user.id}.pdf`);
 }
 
-export default function Show({ user }: { user: any }) {
+export default function Show({ user, roles }: { user: any; roles: RoleOption[] }) {
   const { auth } = usePage().props as any;
   const isSelf = auth?.user?.id === user.id;
 
@@ -220,7 +232,7 @@ export default function Show({ user }: { user: any }) {
               <dt className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Verification</dt>
               <dd className="mt-1 flex items-center gap-2 font-medium">
                 {user.email_verified_at ? (
-                  <span className="text-[#0B6E4F]">Verified · {formatDate(user.email_verified_at)}</span>
+                  <span className="text-[#373461]">Verified · {formatDate(user.email_verified_at)}</span>
                 ) : (
                   <span className="text-[#B3401F]">Not verified</span>
                 )}
@@ -261,13 +273,13 @@ export default function Show({ user }: { user: any }) {
                 id="role-assignment"
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                className="peer w-full rounded-lg border border-[#0A1F1C]/12 bg-white px-3 pb-2 pt-5 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+                className="peer w-full rounded-lg border border-[#0A1F1C]/12 bg-white px-3 pb-2 pt-5 text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
               >
-                {ROLE_OPTIONS.map((r) => (
-                  <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>
+                {roles.map((r) => (
+                  <option key={r.value} value={r.value}>{r.label}</option>
                 ))}
               </select>
-              <label htmlFor="role-assignment" className="pointer-events-none absolute left-3 top-2 text-[11px] font-medium text-[#0F3D2E]/70">
+              <label htmlFor="role-assignment" className="pointer-events-none absolute left-3 top-2 text-[11px] font-medium text-[#373461]/70">
                 Role
               </label>
             </div>
@@ -275,7 +287,7 @@ export default function Show({ user }: { user: any }) {
             <button
               onClick={saveRole}
               disabled={!roleChanged || savingRole}
-              className="mt-3 w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-40"
+              className="mt-3 w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-40"
             >
               {savingRole ? "Saving…" : roleChanged ? "Update role" : "No changes"}
             </button>
@@ -300,7 +312,7 @@ export default function Show({ user }: { user: any }) {
                 disabled={togglingStatus}
                 className={`mt-4 w-full rounded-lg py-2 text-[13.5px] font-semibold disabled:opacity-40 ${
                   isDisabled
-                    ? "bg-[#0F3D2E] text-white"
+                    ? "bg-[#373461] text-white"
                     : "border border-[#B3401F]/30 bg-[#B3401F]/[0.06] text-[#B3401F]"
                 }`}
               >

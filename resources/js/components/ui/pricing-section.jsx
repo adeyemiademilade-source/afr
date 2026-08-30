@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
+import { motion } from "motion/react";
 import { usePage } from "@inertiajs/react";
 import {
   Check, X, Star, ChevronDown, ArrowRight, Phone, HelpCircle, Clock,
@@ -11,6 +12,14 @@ import {
   formatNaira,
   buildComparisonGroups,
 } from "@/lib/package-display";
+
+/* ─── Scroll-reveal helper ─────────────────────────────────────────── */
+const revealUp = {
+  initial: { opacity: 0, y: 28 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, amount: 0.2 },
+  transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
+};
 
 /**
  * Formation — Homepage Pricing Teaser
@@ -71,7 +80,11 @@ function PackageCard({ pkg, index }) {
   const color = accentForIndex(index);
 
   return (
-    <div
+    <motion.div
+      initial={{ opacity: 0, y: 32 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.6, delay: (index % 3) * 0.1, ease: [0.22, 1, 0.36, 1] }}
       className="relative flex flex-col overflow-hidden rounded-3xl transition-all duration-300 hover:-translate-y-1"
       style={{
         background: isFeatured ? "#373461" : "#FFFFFF",
@@ -128,7 +141,7 @@ function PackageCard({ pkg, index }) {
         </div>
 
         {pkg.savings_amount > 0 && (
-          <p className="mb-4 text-[12.5px] font-semibold" style={{ color: isFeatured ? "#D4A954" : "#0B6E4F" }}>
+          <p className="mb-4 text-[12.5px] font-semibold" style={{ color: isFeatured ? "#D4A954" : "#373461" }}>
             Save {fmt(pkg.savings_amount)} ({pkg.savings_percent}%)
           </p>
         )}
@@ -170,7 +183,7 @@ function PackageCard({ pkg, index }) {
           <ArrowRight size={15} />
         </a>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -208,32 +221,32 @@ export default function PricingSection({ packages: packagesProp, services: servi
         {/* ════════════════════════════
             SECTION HEADER
         ════════════════════════════ */}
-        <div className="flex gap-16 w-full mx-auto mb-2">
-          <div className="relative bg-[#373461] flex flex-col max-w-1/3 overflow-hidden w-full rounded-3xl shadow-sm shadow-[#373461]/25">
+        <motion.div {...revealUp} className="flex flex-col md:flex-row gap-6 md:gap-10 w-full mx-auto mb-2">
+          <div className="relative bg-[#373461] flex flex-col overflow-hidden w-full md:w-auto md:max-w-xs md:shrink-0 rounded-3xl shadow-sm shadow-[#373461]/25">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full opacity-10"
               style={{ background: "radial-gradient(circle, transparent 0%, transparent 55%, #D4A954 56%, #D4A954 58%, transparent 59%)" }}
             />
-            <h1 className="text-2xl whitespace-nowrap relative block py-10 px-7 font-semibold tracking-tight text-center md:text-start text-white">
+            <h1 className="text-2xl relative block py-8 px-6 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white">
               Pricing & Plans
             </h1>
           </div>
           <div>
-            <h2 className="font-serif text-[2.4rem] leading-[1.1] tracking-tight text-[#0A1F1C] sm:text-5xl">
+            <h2 className="font-serif text-[1.9rem] leading-[1.15] tracking-tight text-[#0A1F1C] sm:text-4xl lg:text-5xl">
               Simple, all-inclusive plans. <span className="italic">No hidden charges.</span>
             </h2>
             <p className="mx-auto mt-4 text-[16px] leading-relaxed text-[#0A1F1C]/60">
               All statutory fees, professional service charges, and document delivery costs are included. What you see is exactly what you pay.
             </p>
           </div>
-        </div>
+        </motion.div>
 
         {/* ════════════════════════════
             PLAN CARDS
         ════════════════════════════ */}
         <section className="mx-auto max-w-7xl px-6 py-16 lg:px-10 lg:py-20">
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-[repeat(auto-fit,minmax(300px,1fr))]">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
             {featuredPackages.map((pkg, i) => (
               <PackageCard key={pkg.id} pkg={pkg} index={i} />
             ))}
@@ -243,7 +256,7 @@ export default function PricingSection({ packages: packagesProp, services: servi
         {/* ════════════════════════════
             FEATURE COMPARISON TABLE — built from real package services
         ════════════════════════════ */}
-        <div className="mt-20">
+        {/* <motion.div {...revealUp} className="mt-20">
           <div className="flex flex-col items-center gap-3">
             <button
               onClick={() => setShowComparison((v) => !v)}
@@ -270,7 +283,8 @@ export default function PricingSection({ packages: packagesProp, services: servi
                 <p className="mt-2 text-[14px] text-[#0A1F1C]/50">Every included service, categorised and compared.</p>
               </div>
 
-              <div className="mt-6 overflow-hidden rounded-3xl border border-[#0A1F1C]/8 bg-white shadow-sm">
+              <div className="mt-6 overflow-x-auto rounded-3xl border border-[#0A1F1C]/8 bg-white shadow-sm">
+                <div className="min-w-[560px]">
                 <div
                   className="sticky top-0 z-20 grid border-b border-[#0A1F1C]/8 bg-white/95 backdrop-blur-sm"
                   style={{ gridTemplateColumns: `1fr repeat(${featuredPackages.length}, minmax(0, 1fr))` }}
@@ -340,40 +354,41 @@ export default function PricingSection({ packages: packagesProp, services: servi
                     <div key={pkg.id} className="flex items-center justify-center border-l border-[#0A1F1C]/6 p-4" />
                   ))}
                 </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </motion.div> */}
 
         {/* ════════════════════════════
             FAQ ACCORDION — static marketing copy
         ════════════════════════════ */}
-        <div className="mt-20">
-          <div className="flex gap-16 w-full mx-auto mb-2">
-            <div className="relative bg-[#373461] flex flex-col max-w-1/3 overflow-hidden w-full rounded-3xl shadow-sm shadow-[#373461]/25">
+        <motion.div {...revealUp} className="">
+          <div className="flex flex-col md:flex-row gap-6 md:gap-10 w-full mx-auto mb-2">
+            <div className="relative bg-[#373461] flex flex-col overflow-hidden w-full md:w-auto md:max-w-xs md:shrink-0 rounded-3xl shadow-sm shadow-[#373461]/25">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full opacity-10"
                 style={{ background: "radial-gradient(circle, transparent 0%, transparent 55%, #D4A954 56%, #D4A954 58%, transparent 59%)" }}
               />
-              <h1 className="text-2xl whitespace-nowrap relative block py-10 px-7 font-semibold tracking-tight text-center md:text-start text-white">
+              <h1 className="text-2xl relative block py-8 px-6 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white">
                 Frequently asked questions
               </h1>
             </div>
-            <div>
-              <div className="mx-auto max-w-3xl overflow-hidden rounded-3xl border border-[#0A1F1C]/8 bg-white px-8 shadow-sm">
+            <div className="min-w-0 flex-1">
+              <div className="mx-auto max-w-3xl overflow-hidden rounded-3xl border border-[#0A1F1C]/8 bg-white px-6 sm:px-8 shadow-sm">
                 {FAQS.map((faq, i) => (
                   <FAQItem key={i} faq={faq} index={i} />
                 ))}
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* ════════════════════════════
             BOTTOM CTA STRIP
         ════════════════════════════ */}
-        <div className="relative mt-14 overflow-hidden rounded-3xl bg-linear-to-r from-[#373461] to-[#1c1a36] px-8 py-10 text-center md:px-14">
+        <motion.div {...revealUp} className="relative mt-14 overflow-hidden rounded-3xl bg-linear-to-r from-[#373461] to-[#1c1a36] px-8 py-10 text-center md:px-14">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 opacity-[0.07]"
@@ -394,7 +409,7 @@ export default function PricingSection({ packages: packagesProp, services: servi
               See full documentation
             </a>
           </div>
-        </div>
+        </motion.div>
       </div>
 
       <div className="h-px bg-linear-to-r from-transparent via-[#0A1F1C]/10 to-transparent" />

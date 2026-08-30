@@ -1,5 +1,5 @@
 const PALETTE = {
-  green:  { bg: "#EAF4EF", color: "#0B6E4F" },
+  green:  { bg: "#EAE9F4", color: "#373461" },
   gold:   { bg: "#FBF3E1", color: "#8A6D1D" },
   red:    { bg: "#FBEEE9", color: "#B3401F" },
   gray:   { bg: "#F1F1EF", color: "rgba(10,31,28,0.55)" },

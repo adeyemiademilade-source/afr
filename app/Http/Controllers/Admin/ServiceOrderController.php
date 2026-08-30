@@ -65,6 +65,12 @@ class ServiceOrderController extends Controller
             'service',
             'engagement:id,reference',
             'payments',
+            // Documents attached at wizard submission (required slots +
+            // client-added extras) or afterward via the order's own
+            // upload flow — 'documents' is the polymorphic morphMany
+            // added to ServiceOrder this session (see the service-order
+            // unification design doc).
+            'documents',
         ]);
 
         $serviceOrder->vendor_assignment = JobAssignment::where('assignable_type', ServiceOrder::class)
@@ -108,6 +114,11 @@ class ServiceOrderController extends Controller
             'status' => ['sometimes', 'in:pending_payment,in_progress,completed,cancelled'],
             'advisor_id' => ['sometimes', 'nullable', 'exists:advisors,id'],
             'notes' => ['sometimes', 'nullable', 'string'],
+            // Set once an order placed against a variable-price service
+            // (amount was null at creation — see store()) has been
+            // assessed and quoted. Once set it can still be adjusted, but
+            // this endpoint never nulls it back out.
+            'amount' => ['sometimes', 'numeric', 'min:0'],
         ]);
 
         $serviceOrder->update($validated);

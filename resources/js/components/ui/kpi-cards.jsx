@@ -20,7 +20,7 @@ export default function KPICards() {
                             <Icon size={17} style={{ color: card.color }} />
                             </span>
                             {!neutral && (
-                            <span className={`flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${up ? "bg-[#E8F5F0] text-[#0B6E4F]" : "bg-[#FBEEE9] text-[#B3401F]"}`}>
+                            <span className={`flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${up ? "bg-[#E8F5F0] text-[#373461]" : "bg-[#FBEEE9] text-[#B3401F]"}`}>
                                 {up ? <TrendingUp size={9} /> : <TrendingDown size={9} />}
                                 {Math.abs(card.trend)}%
                             </span>

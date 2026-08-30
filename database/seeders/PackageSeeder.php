@@ -6,6 +6,7 @@ use App\Models\Package;
 use App\Models\Service;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class PackageSeeder extends Seeder
 {
@@ -13,6 +14,15 @@ class PackageSeeder extends Seeder
      * Only 3 packages, each a bundle of several services priced below
      * their combined standalone total (the "savings" shown on the
      * packages page via Package::computed_services_total vs. price).
+     *
+     * None of the packages below currently bundle a null-priced ("quote
+     * after assessment") ServiceSeeder row — Package::computed_services_
+     * total requires every attached service to resolve to a real price
+     * (its own `price`, or a pivot `price_override` set here). If a
+     * future package needs one of those services, give it an explicit
+     * 'price_override' entry in that package's `services` list (see
+     * below) rather than leaving it to fall back to the service's null
+     * price — this seeder checks for that and fails fast if it's missed.
      */
     public function run(): void
     {
@@ -101,11 +111,18 @@ class PackageSeeder extends Seeder
             [
                 'reference' => 'PKG-004',
                 'service_type' => 'branding',
-                'name' => 'Brand Identity & Launch Kit',
+                'name' => 'Brand Identity Kit',
                 'tagline' => 'Look the part from day one.',
-                'description' => 'A logo, brand guide, and business card design bundle for businesses ready to look the part.',
+                'description' => 'A logo, brand guide, and business card design for businesses ready to look the part on and off paper.',
                 'photo_url' => null,
-                'price' => 70000,
+                // Was ₦75,000 including a domain registration pinned at
+                // ₦7,000 (see PKG-007's price_override note further
+                // below, which carries that same figure forward) —
+                // dropped to ₦68,000 now that this package is
+                // logo/brand-only. A client who also wants a domain now
+                // buys PKG-007 ("Domain & Hosting") alongside this one
+                // instead of getting it bundled in here.
+                'price' => 68000,
                 'billing_cycle' => 'one_time',
                 'turnaround_estimate' => '3–5 working days',
                 'is_featured' => false,
@@ -114,10 +131,63 @@ class PackageSeeder extends Seeder
                     'Brand identity guide',
                     'Business card design',
                 ],
+                // Domain Name Registration removed from this bundle — it
+                // and the ServiceType it belongs to ('branding') were
+                // pulled apart specifically so a pure logo/brand-identity
+                // order like this one no longer defaults to needing a
+                // domain-availability check (Package::
+                // DOMAIN_SEARCH_SERVICE_TYPES) or gets asked domain/
+                // hosting questions alongside its actual logo_type/
+                // color_scheme/brand_personality ones (Package::
+                // getIntakeQuestionsAttribute(), sourced from this
+                // package's 'branding' ServiceType — see ServiceSeeder's
+                // domain-hosting block and ServiceTypeIntakeSchemaSeeder).
+                // See PKG-007 below for where domain registration lives
+                // now.
                 'services' => [
                     'logo-design',
                     'brand-identity-guide',
                     'business-card-design',
+                ],
+            ],
+            [
+                'reference' => 'PKG-007',
+                'service_type' => 'domain_registration',
+                'name' => 'Domain & Hosting',
+                'tagline' => 'Get online — domain, hosting, and a website that works.',
+                'description' => 'A registered domain, standard hosting, and a developed website for businesses that need their online presence sorted in one bundle.',
+                'photo_url' => null,
+                'price' => 130000,
+                'billing_cycle' => 'one_time',
+                'turnaround_estimate' => '5–10 working days',
+                'is_featured' => false,
+                'features' => [
+                    'Domain name registration (1 year)',
+                    'Standard web hosting (1 year)',
+                    'Website development',
+                ],
+                'services' => [
+                    // No fixed catalog price (varies by extension — see
+                    // ServiceSeeder) — pinned to a .com.ng registration
+                    // here, the same reference price PKG-004 used to use
+                    // for its own domain line item (and what
+                    // DomainTldPriceSeeder lists for com.ng). Same "feeds
+                    // the 'you save ₦X' total, not charged separately"
+                    // caveat as that removed override had.
+                    ['slug' => 'domain-name-registration', 'price_override' => 7000],
+                    'standard-web-hosting',
+                    // 'website-development' is also priced null in
+                    // ServiceSeeder ("custom build, scoped per project"
+                    // — it kept that pricing note when renamed from
+                    // 'Custom Corporate Website Design') — this
+                    // package's guard below requires a price_override
+                    // for it, same reasoning as domain-name-registration
+                    // just above. ₦63,000 makes the three line items add
+                    // up to this package's ₦130,000 flat price
+                    // (7,000 + 60,000 + 63,000), same "pins it for the
+                    // computed/savings total, doesn't change what's
+                    // actually billed" caveat.
+                    ['slug' => 'website-development', 'price_override' => 63000],
                 ],
             ],
             [
@@ -165,11 +235,29 @@ class PackageSeeder extends Seeder
         ];
 
         foreach ($packages as $index => $data) {
-            $serviceSlugs = $data['services'];
+            // Each entry in 'services' is either a plain slug string (no
+            // override — use the service's own `price`), or
+            // ['slug' => ..., 'price_override' => number] for a service
+            // that needs one. A null-priced ("quote after assessment")
+            // service *requires* the array form with a price_override, or
+            // the guard below stops the seed — see the class docblock.
+            $serviceEntries = collect($data['services'])->mapWithKeys(
+                fn ($entry, $position) => is_array($entry)
+                    ? [$entry['slug'] => ['position' => $position, 'price_override' => $entry['price_override']]]
+                    : [$entry => ['position' => $position, 'price_override' => null]]
+            );
             unset($data['services']);
 
             $package = Package::updateOrCreate(
-                ['slug' => Str::slug($data['name'])],
+                // Keyed on 'reference', not 'slug': 'reference' (PKG-004,
+                // etc.) is this list's stable identifier — a package's
+                // `name` (and therefore its derived `slug`) can change,
+                // as PKG-004 just did, without meaning "this is a new
+                // package". Keying on slug would `create()` a second row
+                // whenever a name changes, colliding on the unique
+                // `reference` column against the still-present old row
+                // instead of updating it.
+                ['reference' => $data['reference']],
                 [
                     ...$data,
                     'slug' => Str::slug($data['name']),
@@ -178,15 +266,32 @@ class PackageSeeder extends Seeder
                 ]
             );
 
-            $syncData = Service::whereIn('slug', $serviceSlugs)
-                ->get()
-                ->mapWithKeys(fn (Service $service) => [
-                    $service->id => [
-                        'price_override' => null,
-                        'quantity' => 1,
-                        'sort_order' => array_search($service->slug, $serviceSlugs),
-                    ],
-                ]);
+            $services = Service::whereIn('slug', $serviceEntries->keys())->get();
+
+            // Guard against Package::getComputedServicesTotalAttribute()'s
+            // runtime exception: a service with no fixed price (price ===
+            // null, seeded that way for anything "quote after assessment"
+            // — see ServiceSeeder) can't be bundled here without a
+            // 'price_override', or the package's computed total silently
+            // can't be trusted. Catching it at seed time, with the
+            // package/service names, is easier to act on than the generic
+            // runtime error a page render would surface later.
+            foreach ($services as $service) {
+                if ($service->price === null && $serviceEntries[$service->slug]['price_override'] === null) {
+                    throw new RuntimeException(
+                        "Package [{$data['name']}] bundles service [{$service->name}], which has no fixed ".
+                        "price. Give it a 'price_override' in this package's services list before seeding."
+                    );
+                }
+            }
+
+            $syncData = $services->mapWithKeys(fn (Service $service) => [
+                $service->id => [
+                    'price_override' => $serviceEntries[$service->slug]['price_override'],
+                    'quantity' => 1,
+                    'sort_order' => $serviceEntries[$service->slug]['position'],
+                ],
+            ]);
 
             $package->services()->sync($syncData);
         }

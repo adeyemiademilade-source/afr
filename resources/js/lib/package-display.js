@@ -10,7 +10,7 @@ import {
  * (it's purely presentational), so we cycle a fixed palette by position —
  * featured packages always render in the brand navy regardless of index.
  */
-const ACCENTS = ["#373461", "#0B6E4F", "#B3401F", "#7B2D8B", "#1A3A5C", "#C07A16"];
+const ACCENTS = ["#373461", "#373461", "#B3401F", "#7B2D8B", "#1A3A5C", "#C07A16"];
 
 export function accentForIndex(index) {
   return ACCENTS[index % ACCENTS.length];

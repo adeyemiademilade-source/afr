@@ -82,7 +82,7 @@ export default function Index({ payments, filters, stats, clients, engagements, 
           <option value="">All statuses</option>
           {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+        <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
           Record payment
         </button>
       </div>
@@ -125,7 +125,7 @@ export default function Index({ payments, filters, stats, clients, engagements, 
                       <Pencil className="h-4 w-4" />
                     </button>
                     {p.provider === "bank_transfer" && p.status === "pending" && (
-                      <button onClick={() => confirm(p)} className="rounded-lg bg-[#EAF4EF] px-2.5 py-1 text-[12px] font-semibold text-[#0B6E4F]">
+                      <button onClick={() => confirm(p)} className="rounded-lg bg-[#EAE9F4] px-2.5 py-1 text-[12px] font-semibold text-[#373461]">
                         <Check className="h-4 w-4" />
                       </button>
                     )}
@@ -190,7 +190,7 @@ export default function Index({ payments, filters, stats, clients, engagements, 
               {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
 
-            <button disabled={createForm.processing} className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={createForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
               {createForm.processing ? "Recording…" : "Record payment"}
             </button>
           </form>
@@ -210,7 +210,7 @@ export default function Index({ payments, filters, stats, clients, engagements, 
             <select value={editForm.data.status} onChange={(e) => editForm.setData("status", e.target.value)} className={fieldClass}>
               {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
-            <button disabled={editForm.processing} className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
               {editForm.processing ? "Saving…" : "Save changes"}
             </button>
           </form>

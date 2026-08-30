@@ -43,7 +43,7 @@ export default function Index({ obligations, filters, clients, engagements }: { 
             <option value="">All statuses</option>
             {Object.keys(STATUS_TONE).map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
-            <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+            <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
             Add obligation
             </button>
         </div>
@@ -55,6 +55,7 @@ export default function Index({ obligations, filters, clients, engagements }: { 
                 <th className="px-4 py-3">Reference</th>
                 <th className="px-4 py-3">Client</th>
                 <th className="px-4 py-3">Type</th>
+                <th className="px-4 py-3">Source</th>
                 <th className="px-4 py-3">Due date</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Reminders</th>
@@ -67,6 +68,15 @@ export default function Index({ obligations, filters, clients, engagements }: { 
                     <td className="px-4 py-3 font-medium">{o.reference}</td>
                     <td className="px-4 py-3">{o.client?.name}</td>
                     <td className="px-4 py-3 capitalize">{o.type.replace("_", " ")}</td>
+                    <td className="px-4 py-3 text-[#0A1F1C]/50">
+                    {/* Auto-generated obligations (see
+                        ComplianceObligationGenerator) carry the specific
+                        filing that produced them; manually-added ones
+                        just show the engagement, or nothing at all. */}
+                    {o.service_order?.service?.name
+                      ? o.service_order.service.name
+                      : o.engagement?.reference ?? "—"}
+                    </td>
                     <td className="px-4 py-3">{o.due_date}</td>
                     <td className="px-4 py-3"><StatusBadge label={o.status} tone={STATUS_TONE[o.status]} /></td>
                     <td className="px-4 py-3">{o.reminder_count}</td>
@@ -74,7 +84,7 @@ export default function Index({ obligations, filters, clients, engagements }: { 
                     {o.status !== "completed" && (
                         <div className="flex justify-end gap-2">
                         <button onClick={() => sendReminder(o)} className="rounded-lg bg-[#FBF3E1] px-2.5 py-1 text-[12px] font-semibold text-[#8A6D1D]">Send Reminder</button>
-                        <button onClick={() => markDone(o)} className="rounded-lg bg-[#EAF4EF] px-2.5 py-1 text-[12px] font-semibold text-[#0B6E4F]">Mark done</button>
+                        <button onClick={() => markDone(o)} className="rounded-lg bg-[#EAE9F4] px-2.5 py-1 text-[12px] font-semibold text-[#373461]">Mark done</button>
                         </div>
                     )}
                     </td>

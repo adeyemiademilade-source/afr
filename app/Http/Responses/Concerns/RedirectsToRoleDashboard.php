@@ -26,6 +26,14 @@ trait RedirectsToRoleDashboard
      * privilege user to a route they can't access and producing a false
      * 403 instead of returning them to the page they actually signed up
      * from.
+     *
+     * Deliberately doesn't tag this redirect with verification status —
+     * `redirect_to` re-visits a real route, which re-fetches that page's
+     * Inertia props (including auth.user) fresh regardless of whether
+     * the browser does a hard reload or Inertia follows the redirect
+     * client-side. A consumer that cares whether the user is verified
+     * (OrderModal) reads auth.user.email_verified_at directly off those
+     * fresh props instead of trusting anything baked into this URL.
      */
     protected function inlineAuthRedirect($request)
     {

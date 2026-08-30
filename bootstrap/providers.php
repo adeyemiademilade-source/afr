@@ -3,6 +3,7 @@
 use App\Providers\AppServiceProvider;
 use App\Providers\FortifyServiceProvider;
 use App\Providers\CacNameSearchServiceProvider;
+use App\Providers\DomainNameSearchServiceProvider;
 use Tighten\Ziggy\ZiggyServiceProvider;
 use App\Providers\NotificationObserversServiceProvider;
 use App\Providers\SmsServiceProvider;
@@ -13,6 +14,7 @@ return [
     NotificationObserversServiceProvider::class,
     FortifyServiceProvider::class,
     CacNameSearchServiceProvider::class,
+    DomainNameSearchServiceProvider::class,
     ZiggyServiceProvider::class,
 ];
 

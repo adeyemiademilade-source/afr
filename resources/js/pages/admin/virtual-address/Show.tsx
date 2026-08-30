@@ -2,7 +2,7 @@ import { Head, Link, router } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import StatusBadge from "@/components/admin/status-badge";
 
-const STATUS_TONE = { pending_payment: "gray", active: "green", expiring_soon: "gold", expired: "red", cancelled: "red" };
+const STATUS_TONE: Record<string, string> = { pending_payment: "gray", active: "green", expiring_soon: "gold", expired: "red", cancelled: "red" };
 
 // Laravel serializes timestamp/date fields as full ISO strings
 // (e.g. "2026-08-06T00:00:00.000000Z") — trim to dd/mm/yy for display.
@@ -26,6 +26,13 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function Show({ order }: { order: any }) {
+  const details = order.details || {};
+  // Richer sub-status drives the badge/renew condition now — the
+  // top-level status column only ever holds pending_payment/in_progress/
+  // completed/cancelled, which would show "in progress" for every
+  // active/expiring/expired order otherwise.
+  const displayStatus = details.sub_status ?? order.status;
+
   function renew() {
     router.patch(route("admin.virtual-address.renew", order.id), {}, { preserveScroll: true });
   }
@@ -44,8 +51,8 @@ export default function Show({ order }: { order: any }) {
           ← Back to virtual address orders
         </Link>
         <div className="flex gap-2">
-          {(order.status === "expiring_soon" || order.status === "expired") && (
-            <button onClick={renew} className="rounded-xl bg-[#EAF4EF] px-4 py-2 text-[13px] font-semibold text-[#0B6E4F]">
+          {(displayStatus === "expiring_soon" || displayStatus === "expired") && (
+            <button onClick={renew} className="rounded-xl bg-[#EAE9F4] px-4 py-2 text-[13px] font-semibold text-[#373461]">
               Renew
             </button>
           )}
@@ -63,7 +70,7 @@ export default function Show({ order }: { order: any }) {
               Created {formatDate(order.created_at)}
             </div>
           </div>
-          <StatusBadge label={order.status} tone={STATUS_TONE[order.status]} />
+          <StatusBadge label={displayStatus} tone={STATUS_TONE[displayStatus]} />
         </div>
 
         <div className="mb-6 grid grid-cols-2 gap-6 border-t border-[#0A1F1C]/8 pt-6 sm:grid-cols-3">
@@ -71,9 +78,9 @@ export default function Show({ order }: { order: any }) {
           <Field label="Engagement">{order.engagement?.reference ?? "Standalone"}</Field>
           <Field label="Advisor">{order.advisor?.title ?? "Unassigned"}</Field>
           <Field label="Plan">
-            <span className="capitalize">{order.plan}</span>
+            <span className="capitalize">{details.plan}</span>
           </Field>
-          <Field label="Package">{order.package?.name}</Field>
+          <Field label="Service">{order.service?.name}</Field>
           <Field label="Amount">₦{Number(order.amount).toLocaleString()}</Field>
         </div>
 
@@ -88,11 +95,11 @@ export default function Show({ order }: { order: any }) {
               </>
             ) : "Unassigned"}
           </Field>
-          <Field label="Start date">{formatDate(order.start_date)}</Field>
-          <Field label="End date">{formatDate(order.end_date)}</Field>
+          <Field label="Start date">{formatDate(details.start_date)}</Field>
+          <Field label="End date">{formatDate(details.end_date)}</Field>
           <Field label="Paid">{order.paid ? "Yes" : "No"}</Field>
-          <Field label="Auto-renew">{order.auto_renew ? "Yes" : "No"}</Field>
-          <Field label="Mail forwarding">{order.mail_forwarding_enabled ? "Enabled" : "Disabled"}</Field>
+          <Field label="Auto-renew">{details.auto_renew ? "Yes" : "No"}</Field>
+          <Field label="Mail forwarding">{details.mail_forwarding_enabled ? "Enabled" : "Disabled"}</Field>
         </div>
 
         {order.notes && (

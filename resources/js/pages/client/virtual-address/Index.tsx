@@ -19,7 +19,7 @@ function formatDate(value: string | null | undefined): string {
 }
 
 function StatCard({ label, value, tone }: { label: string; value: string; tone?: string }) {
-  const toneClass = tone === "green" ? "text-[#0B6E4F]" : tone === "gold" ? "text-[#946200]" : "text-[#0A1F1C]";
+  const toneClass = tone === "green" ? "text-[#373461]" : tone === "gold" ? "text-[#946200]" : "text-[#0A1F1C]";
   return (
     <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-4">
       <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">{label}</div>
@@ -64,7 +64,7 @@ export default function Index({ orders, stats, filters, engagements, packages }:
           <option value="">All statuses</option>
           {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+        <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
           New virtual address order
         </button>
       </div>
@@ -91,7 +91,7 @@ export default function Index({ orders, stats, filters, engagements, packages }:
                 <td className="px-4 py-3">{formatDate(o.end_date)}</td>
                 <td className="px-4 py-3">
                   {o.paid ? (
-                    <span className="text-[12px] font-semibold text-[#0B6E4F]">Paid</span>
+                    <span className="text-[12px] font-semibold text-[#373461]">Paid</span>
                   ) : (
                     <span className="text-[12px] font-semibold text-[#B3401F]">₦{Number(o.amount).toLocaleString()} due</span>
                   )}
@@ -100,7 +100,7 @@ export default function Index({ orders, stats, filters, engagements, packages }:
                 <td className="px-4 py-3 text-right">
                   <div className="flex justify-end gap-2">
                     {(o.status === "expiring_soon" || o.status === "expired") && (
-                      <button onClick={() => requestRenewal(o)} className="rounded-lg bg-[#EAF4EF] px-2.5 py-1 text-[12px] font-semibold text-[#0B6E4F]">Renew</button>
+                      <button onClick={() => requestRenewal(o)} className="rounded-lg bg-[#EAE9F4] px-2.5 py-1 text-[12px] font-semibold text-[#373461]">Renew</button>
                     )}
                     <Link href={route("portal.virtual-address.show", o.id)} className="font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]">View</Link>
                   </div>

@@ -31,7 +31,7 @@ interface Engagement {
 interface ServiceOption {
   id: number;
   name: string;
-  price: number;
+  price: number | null;
 }
 
 interface Vendor {
@@ -54,13 +54,13 @@ interface ServiceOrder {
   id: number;
   reference: string;
   status: string;
-  amount: number;
+  amount: number | null;
   paid: boolean;
   notes: string | null;
   created_at: string;
   client?: Client;
   advisor?: { id: number; user?: { id: number; name: string } } | null;
-  service?: { id: number; name: string; price: number };
+  service?: { id: number; name: string; price: number | null };
   vendor_assignment?: VendorAssignment | null;
 }
 
@@ -88,7 +88,7 @@ const EXPORT_COLUMNS: ExportColumn[] = [
   { label: "Reference", key: "reference" },
   { label: "Client", key: "client", format: (row: ServiceOrder) => row.client?.name ?? "—" },
   { label: "Service", key: "service", format: (row: ServiceOrder) => row.service?.name ?? "—" },
-  { label: "Amount", key: "amount", format: (row: ServiceOrder) => `₦${Number(row.amount).toLocaleString()}` },
+  { label: "Amount", key: "amount", format: (row: ServiceOrder) => (row.amount == null ? "Awaiting quote" : `₦${Number(row.amount).toLocaleString()}`) },
   { label: "Paid", key: "paid", format: (row: ServiceOrder) => (row.paid ? "Yes" : "No") },
   { label: "Status", key: "status", format: (row: ServiceOrder) => row.status.replace(/_/g, " ") },
   { label: "Advisor", key: "advisor", format: (row: ServiceOrder) => row.advisor?.user?.name ?? "—" },
@@ -112,6 +112,7 @@ export default function Index({ orders, filters, clients, engagements, services,
     status: "pending_payment",
     advisor_id: "",
     notes: "",
+    amount: "",
   });
 
   const assignForm = useForm({
@@ -136,12 +137,18 @@ export default function Index({ orders, filters, clients, engagements, services,
       status: order.status,
       advisor_id: order.advisor?.id ? String(order.advisor.id) : "",
       notes: order.notes || "",
+      amount: order.amount == null ? "" : String(order.amount),
     });
   }
 
   function submitEdit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!editing) return; // Guard clause: If there is no active order being edited, do nothing
+
+    // Server ignores 'amount' entirely if it isn't present, so drop it
+    // when still blank rather than sending an empty string — the field
+    // only exists on the request once staff has actually entered a quote.
+    editForm.transform((data) => (data.amount === "" ? { status: data.status, advisor_id: data.advisor_id, notes: data.notes } : data));
 
     editForm.patch(route("admin.service-orders.update", editing.id), {
       preserveScroll: true,
@@ -217,7 +224,7 @@ export default function Index({ orders, filters, clients, engagements, services,
 
         <div className="flex items-center gap-2">
           <ExportControls data={orders.data} columns={EXPORT_COLUMNS} filename="service-orders" title="Service Orders" />
-          <button onClick={() => setCreating(true)} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+          <button onClick={() => setCreating(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
             New order
           </button>
         </div>
@@ -247,10 +254,16 @@ export default function Index({ orders, filters, clients, engagements, services,
                 </td>
                 <td className="px-4 py-3">{o.service?.name ?? "—"}</td>
                 <td className="px-4 py-3">
-                  <p className="font-semibold">₦{Number(o.amount).toLocaleString()}</p>
-                  <p className={`text-[11px] font-semibold ${o.paid ? "text-[#0B6E4F]" : "text-[#B3401F]"}`}>
-                    {o.paid ? "Paid" : "Unpaid"}
-                  </p>
+                  {o.amount == null ? (
+                    <p className="font-semibold text-[#8A6D1D]">Awaiting quote</p>
+                  ) : (
+                    <>
+                      <p className="font-semibold">₦{Number(o.amount).toLocaleString()}</p>
+                      <p className={`text-[11px] font-semibold ${o.paid ? "text-[#373461]" : "text-[#B3401F]"}`}>
+                        {o.paid ? "Paid" : "Unpaid"}
+                      </p>
+                    </>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-[#0A1F1C]/50">{o.advisor?.user?.name ?? "Not assigned"}</td>
                 <td className="px-4 py-3 text-[#0A1F1C]/50">
@@ -347,13 +360,15 @@ export default function Index({ orders, filters, clients, engagements, services,
               <option value="">Select service…</option>
               {services.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name} — ₦{Number(s.price).toLocaleString()}
+                  {s.name} — {s.price == null ? "Quote per job" : `₦${Number(s.price).toLocaleString()}`}
                 </option>
               ))}
             </FloatingSelect>
             {selectedService && (
               <p className="text-[12.5px] text-[#0A1F1C]/50">
-                Order amount will be ₦{Number(selectedService.price).toLocaleString()}
+                {selectedService.price == null
+                  ? "This service is quoted per job — the order will be created without an amount until you set one after assessing it."
+                  : `Order amount will be ₦${Number(selectedService.price).toLocaleString()}`}
               </p>
             )}
             <FloatingTextarea
@@ -364,7 +379,7 @@ export default function Index({ orders, filters, clients, engagements, services,
               onChange={(e) => createForm.setData("notes", e.target.value)}
               error={createForm.errors.notes}
             />
-            <button disabled={createForm.processing} className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={createForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
               {createForm.processing ? "Saving…" : "Create order"}
             </button>
           </form>
@@ -401,6 +416,23 @@ export default function Index({ orders, filters, clients, engagements, services,
                 </option>
               ))}
             </FloatingSelect>
+            <div>
+              <FloatingInput
+                id="edit-order-amount"
+                label={editing.amount == null ? "Set quote (₦)" : "Amount (₦)"}
+                type="number"
+                step="0.01"
+                value={editForm.data.amount}
+                onChange={(e) => editForm.setData("amount", e.target.value)}
+                error={editForm.errors.amount}
+              />
+              {editing.amount == null && (
+                <p className="mt-1 text-[12px] text-[#0A1F1C]/40">
+                  This order is on a quote-per-job service. Set the amount here once you've assessed it — the client
+                  will then be able to pay.
+                </p>
+              )}
+            </div>
             <FloatingTextarea
               id="edit-order-notes"
               label="Notes"
@@ -409,7 +441,7 @@ export default function Index({ orders, filters, clients, engagements, services,
               onChange={(e) => editForm.setData("notes", e.target.value)}
               error={editForm.errors.notes}
             />
-            <button disabled={editForm.processing} className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
               {editForm.processing ? "Saving…" : "Save changes"}
             </button>
           </form>
@@ -433,7 +465,7 @@ export default function Index({ orders, filters, clients, engagements, services,
                 </option>
               ))}
             </FloatingSelect>
-            <button disabled={assignForm.processing} className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={assignForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
               {assignForm.processing ? "Saving…" : "Assign vendor"}
             </button>
           </form>

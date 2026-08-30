@@ -16,11 +16,11 @@ const COLUMNS = [
   { key: "cancelled",            label: "Cancelled",             tone: "red"   },
 ];
 
-const TONE_COLOR = { gray: "rgba(10,31,28,0.5)", blue: "#1D4ED8", gold: "#8A6D1D", green: "#0B6E4F", red: "#B3401F" };
+const TONE_COLOR = { gray: "rgba(10,31,28,0.5)", blue: "#1D4ED8", gold: "#8A6D1D", green: "#373461", red: "#B3401F" };
 const SLA_STYLE = {
   breached:  { bg: "#FBEEE9", color: "#B3401F" },
   at_risk:   { bg: "#FBF3E1", color: "#8A6D1D" },
-  on_track:  { bg: "#EAF4EF", color: "#0B6E4F" },
+  on_track:  { bg: "#EAE9F4", color: "#373461" },
 };
 
 export default function Board({ engagements }) {
@@ -56,7 +56,7 @@ export default function Board({ engagements }) {
             onDragLeave={() => setOverColumn((c) => (c === col.key ? null : c))}
             onDrop={(e) => { e.preventDefault(); handleDrop(col.key); }}
             className={`flex w-72 shrink-0 flex-col rounded-2xl border transition ${
-              isOver ? "border-[#0F3D2E]/40 bg-[#0F3D2E]/[0.04]" : "border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.015]"
+              isOver ? "border-[#373461]/40 bg-[#373461]/[0.04]" : "border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.015]"
             }`}
           >
             <div className="flex items-center justify-between border-b border-[#0A1F1C]/8 px-3.5 py-3">

@@ -1,8 +1,16 @@
+import { motion } from "motion/react";
+
 export default function CtaFeature() {
   return (
     <div className="px-4 py-16 bg-white mx-auto sm:max-w-xl md:max-w-full lg:max-w-screen-xl md:px-24 lg:px-8 lg:py-20">
       <div className="flex flex-col lg:flex-row">
-        <div className="max-w-xl pr-16 mx-auto mb-10">
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          className="max-w-xl pr-0 lg:pr-16 mx-auto mb-10"
+        >
           <h5 className="mb-6 text-3xl text-gray-800 leading-none">
             A prestigious Nigerian address — without the office cost
           </h5>
@@ -17,8 +25,14 @@ export default function CtaFeature() {
             </button>
             
           </div>
-        </div>
-        <div className="grid gap-5 row-gap-5 sm:grid-cols-2 bg-gray-100 p-10 rounded-lg">
+        </motion.div>
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+          className="grid gap-5 row-gap-5 sm:grid-cols-2 bg-gray-100 p-10 rounded-lg"
+        >
           <div className="max-w-md">
             <div className="flex items-center justify-center w-16 h-16 mb-4 rounded-full bg-indigo-50">
               <svg
@@ -66,7 +80,7 @@ export default function CtaFeature() {
             </p>
           </div>
           
-        </div>
+        </motion.div>
       </div>
     </div>
   );

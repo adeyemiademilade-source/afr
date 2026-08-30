@@ -1,0 +1,173 @@
+import { useEffect, useState } from 'react';
+import axios from 'axios';
+import { CheckCircle2, Loader2, Search, XCircle } from 'lucide-react';
+import { store } from '@/routes/domain-name-search';
+
+export type DomainSearchResult = {
+    id: number;
+    domain: string;
+    available: boolean | null;
+    premium: boolean;
+    price: number | string | null;
+};
+
+type Props = {
+    /**
+     * Changing this remounts the field's internal state — used by callers
+     * (welcome page, order wizard) that want a fresh field without
+     * unmounting the whole tree. See DomainSearchBlock's usage.
+     */
+    resetKey?: string | number;
+    /**
+     * Fired with the successful search result whenever one comes back,
+     * or null when the field is cleared/reset. Callers that have nothing
+     * to attach the result to (e.g. the marketing page) pass a no-op.
+     */
+    onChange?: (result: DomainSearchResult | null) => void;
+    /**
+     * 'dark' (default) matches the welcome page's dark section
+     * (DomainSearchBlock) — white input on a dark card, light message
+     * text. 'light' matches the order wizard's white card — dark input
+     * border, dark message text. Same component either way, just the
+     * palette swapped so status text stays legible on both backgrounds.
+     */
+    theme?: 'dark' | 'light';
+};
+
+// Allows multi-label TLDs like .com.ng / .org.ng, not just a single
+// ".xx" suffix — matches the backend's validation regex.
+const DOMAIN_PATTERN = /^[a-z0-9-]+(\.[a-z]{2,})+$/i;
+
+function DomainSearchFieldInner({
+    onChange,
+    theme = 'dark',
+}: {
+    onChange: (result: DomainSearchResult | null) => void;
+    theme?: 'dark' | 'light';
+}) {
+    const [domain, setDomain] = useState('');
+    const [checking, setChecking] = useState(false);
+    const [result, setResult] = useState<DomainSearchResult | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    const submit = async (e: React.FormEvent) => {
+        e.preventDefault();
+
+        const trimmed = domain.trim().toLowerCase();
+        if (!DOMAIN_PATTERN.test(trimmed)) {
+            setError('Enter a domain like yourbusiness.com.ng');
+            setResult(null);
+            onChange(null);
+            return;
+        }
+
+        setChecking(true);
+        setError(null);
+
+        try {
+            const { data } = await axios.post(store.url(), { domain: trimmed });
+
+            if (!data.succeeded) {
+                setError(data.message ?? 'The domain check service is temporarily unavailable. Please try again shortly.');
+                setResult(null);
+                onChange(null);
+                return;
+            }
+
+            const next: DomainSearchResult = {
+                id: data.id,
+                domain: data.domain,
+                available: data.available,
+                premium: data.premium,
+                price: data.price,
+            };
+            setResult(next);
+            onChange(next);
+        } catch {
+            setError('Something went wrong checking that domain. Please try again.');
+            setResult(null);
+            onChange(null);
+        } finally {
+            setChecking(false);
+        }
+    };
+
+    return (
+        <div>
+            <form onSubmit={submit} className="flex gap-2">
+                <input
+                    type="text"
+                    value={domain}
+                    onChange={(e) => {
+                        setDomain(e.target.value);
+                        if (result) {
+                            setResult(null);
+                            onChange(null);
+                        }
+                    }}
+                    placeholder="yourbusiness.com.ng"
+                    disabled={checking}
+                    className={
+                        theme === 'dark'
+                            ? 'w-full rounded-lg border border-white/15 bg-white px-3 py-2.5 text-[13.5px] outline-none focus:border-[#D4A954] disabled:opacity-60'
+                            : 'w-full rounded-lg border border-[#0A1F1C]/12 px-3 py-2.5 text-[13.5px] outline-none focus:border-[#373461] disabled:opacity-60'
+                    }
+                />
+                <button
+                    type="submit"
+                    disabled={checking || !domain.trim()}
+                    className={
+                        theme === 'dark'
+                            ? 'flex shrink-0 items-center gap-1.5 rounded-lg bg-[#D4A954] px-4 py-2.5 text-[13px] font-semibold text-[#0A1F1C] transition hover:bg-[#c69a44] disabled:opacity-50'
+                            : 'flex shrink-0 items-center gap-1.5 rounded-lg bg-[#373461] px-4 py-2.5 text-[13px] font-semibold text-white transition hover:bg-[#2b285099] disabled:opacity-50'
+                    }
+                >
+                    {checking ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
+                    Check
+                </button>
+            </form>
+
+            {error && (
+                <p className={`mt-2 text-[12px] ${theme === 'dark' ? 'text-red-400' : 'text-[#B3401F]'}`}>{error}</p>
+            )}
+
+            {result && !error && (
+                <div className="mt-2 flex items-center gap-1.5 text-[12.5px]">
+                    {result.available ? (
+                        <>
+                            <CheckCircle2
+                                size={14}
+                                className={`shrink-0 ${theme === 'dark' ? 'text-emerald-400' : 'text-[#373461]'}`}
+                            />
+                            <span className={theme === 'dark' ? 'text-white/80' : 'text-[#0A1F1C]/70'}>
+                                <span className={`font-medium ${theme === 'dark' ? '' : 'text-[#0A1F1C]'}`}>{result.domain}</span> is
+                                available
+                                {result.price ? ` — ₦${result.price}${result.premium ? ' (premium)' : ''}` : ''}
+                            </span>
+                        </>
+                    ) : (
+                        <>
+                            <XCircle size={14} className={`shrink-0 ${theme === 'dark' ? 'text-white/40' : 'text-[#B3401F]'}`} />
+                            <span className={theme === 'dark' ? 'text-white/60' : 'text-[#0A1F1C]/60'}>
+                                <span className={`font-medium ${theme === 'dark' ? '' : 'text-[#0A1F1C]'}`}>{result.domain}</span> is
+                                already taken
+                            </span>
+                        </>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
+export default function DomainSearchField({ resetKey, onChange = () => {}, theme = 'dark' }: Props) {
+    // Remount the inner field (and its local state) whenever resetKey
+    // changes, rather than trying to imperatively clear it.
+    const [key, setKey] = useState(resetKey);
+
+    useEffect(() => {
+        setKey(resetKey);
+    }, [resetKey]);
+
+    return <DomainSearchFieldInner key={String(key)} onChange={onChange} theme={theme} />;
+}

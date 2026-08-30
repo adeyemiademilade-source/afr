@@ -32,7 +32,7 @@ import Logo from '../../assets/img/logo.jpg';
 ══════════════════════════════════════════════════════════ */
 const C = {
   sidebarBg: "#1b1935",
-  green:     "#0B6E4F",
+  green:     "#373461",
   gold:      "#D4A954",
   navy:      "#1A3A5C",
   red:       "#B3401F",
@@ -268,7 +268,7 @@ function DashboardOverview() {
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <button onClick={handleRefresh}
-            className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/10 bg-white px-3.5 py-2.5 text-[12px] font-semibold text-[#0A1F1C]/60 shadow-sm hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
+            className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/10 bg-white px-3.5 py-2.5 text-[12px] font-semibold text-[#0A1F1C]/60 shadow-sm hover:border-[#373461]/25 hover:text-[#373461] transition-colors">
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
             Refresh
           </button>
@@ -290,7 +290,7 @@ function DashboardOverview() {
                   <Icon size={17} style={{ color: card.color }} />
                 </span>
                 {!neutral && (
-                  <span className={`flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${up ? "bg-[#E8F5F0] text-[#0B6E4F]" : "bg-[#FBEEE9] text-[#B3401F]"}`}>
+                  <span className={`flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${up ? "bg-[#E8F5F0] text-[#373461]" : "bg-[#FBEEE9] text-[#B3401F]"}`}>
                     {up ? <TrendingUp size={9} /> : <TrendingDown size={9} />}
                     {Math.abs(card.trend)}%
                   </span>
@@ -314,8 +314,8 @@ function DashboardOverview() {
               <p className="text-[11px] text-[#0A1F1C]/40 mt-0.5">Monthly (₦ thousands) · Jan–Jun 2025</p>
             </div>
             <div className="text-right">
-              <p className="font-serif text-lg font-bold text-[#0B6E4F]">₦2.4M</p>
-              <p className="text-[10px] text-[#0B6E4F]/70 flex items-center gap-0.5 justify-end">
+              <p className="font-serif text-lg font-bold text-[#373461]">₦2.4M</p>
+              <p className="text-[10px] text-[#373461]/70 flex items-center gap-0.5 justify-end">
                 <TrendingUp size={10} /> +26% MoM
               </p>
             </div>
@@ -354,10 +354,10 @@ function DashboardOverview() {
               <p className="text-[11px] text-[#0A1F1C]/40 mt-0.5">Last 7 days · sorted by updated</p>
             </div>
             <div className="flex items-center gap-2">
-              <button className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/10 px-3 py-1.5 text-[11px] font-semibold text-[#0A1F1C]/55 hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
+              <button className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/10 px-3 py-1.5 text-[11px] font-semibold text-[#0A1F1C]/55 hover:border-[#373461]/25 hover:text-[#373461] transition-colors">
                 <Plus size={11} /> New
               </button>
-              <button className="text-[12px] font-semibold text-[#0B6E4F] hover:underline transition-colors whitespace-nowrap">
+              <button className="text-[12px] font-semibold text-[#373461] hover:underline transition-colors whitespace-nowrap">
                 View all →
               </button>
             </div>
@@ -378,7 +378,7 @@ function DashboardOverview() {
                   <tr key={eng.id} className="group hover:bg-[#F7F9F8] transition-colors cursor-pointer">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <div className="h-7 w-7 shrink-0 rounded-full flex items-center justify-center text-[10px] font-bold text-[#0B6E4F]"
+                        <div className="h-7 w-7 shrink-0 rounded-full flex items-center justify-center text-[10px] font-bold text-[#373461]"
                           style={{ background: C.green + "15" }}>
                           {eng.initials}
                         </div>
@@ -394,7 +394,7 @@ function DashboardOverview() {
                     <td className="px-4 py-3 text-[#0A1F1C]/55 whitespace-nowrap">{eng.advisor}</td>
                     <td className="px-4 py-3 font-semibold text-[#0A1F1C] whitespace-nowrap">{eng.amount}</td>
                     <td className="px-4 py-3">
-                      <span className={`font-semibold text-[11px] ${eng.docs.split("/")[0] === eng.docs.split("/")[1] ? "text-[#0B6E4F]" : "text-[#C07A16]"}`}>
+                      <span className={`font-semibold text-[11px] ${eng.docs.split("/")[0] === eng.docs.split("/")[1] ? "text-[#373461]" : "text-[#C07A16]"}`}>
                         {eng.docs}
                       </span>
                     </td>
@@ -450,7 +450,7 @@ function DashboardOverview() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] text-[#0A1F1C]/35">Wait: {doc.wait}</span>
-                    <button className="rounded-lg bg-[#0B6E4F] px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#09573F] transition-colors">
+                    <button className="rounded-lg bg-[#373461] px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#09573F] transition-colors">
                       Review
                     </button>
                   </div>
@@ -458,7 +458,7 @@ function DashboardOverview() {
               ))}
             </div>
             <div className="border-t border-[#0A1F1C]/6 px-4 py-3">
-              <button className="text-[11px] font-semibold text-[#0B6E4F] hover:underline">View all 7 pending →</button>
+              <button className="text-[11px] font-semibold text-[#373461] hover:underline">View all 7 pending →</button>
             </div>
           </div>
 
@@ -492,7 +492,7 @@ function DashboardOverview() {
             <h3 className="font-semibold text-[#0A1F1C]">Advisor Workload</h3>
             <p className="text-[11px] text-[#0A1F1C]/40 mt-0.5">Active cases vs capacity</p>
           </div>
-          <button className="text-[12px] font-semibold text-[#0B6E4F] hover:underline">Manage advisors →</button>
+          <button className="text-[12px] font-semibold text-[#373461] hover:underline">Manage advisors →</button>
         </div>
         <div className="divide-y divide-[#0A1F1C]/5">
           {ADVISORS.map(adv => {
@@ -502,7 +502,7 @@ function DashboardOverview() {
             return (
               <div key={adv.name} className="flex items-center gap-4 px-5 py-3.5 hover:bg-[#F7F9F8] transition-colors">
                 {/* Avatar */}
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-bold text-[11px] text-[#0B6E4F]"
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-bold text-[11px] text-[#373461]"
                   style={{ background: C.green + "12" }}>
                   {adv.initials}
                 </div>
@@ -583,7 +583,7 @@ function DashboardOverview() {
               <h3 className="font-semibold text-[#0A1F1C]">Compliance Snapshot</h3>
               <p className="text-[11px] text-[#0A1F1C]/40 mt-0.5">Upcoming & overdue obligations</p>
             </div>
-            <button className="text-[12px] font-semibold text-[#0B6E4F] hover:underline">View calendar →</button>
+            <button className="text-[12px] font-semibold text-[#373461] hover:underline">View calendar →</button>
           </div>
 
           {/* Summary pills */}
@@ -624,7 +624,7 @@ function DashboardOverview() {
                     <p className="text-[10px] text-[#0A1F1C]/35">Due {obl.due}</p>
                   </div>
                   <div className="flex gap-1.5">
-                    <button className="rounded-lg border border-[#0A1F1C]/10 px-2 py-1 text-[10px] font-semibold text-[#0A1F1C]/55 hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors whitespace-nowrap">
+                    <button className="rounded-lg border border-[#0A1F1C]/10 px-2 py-1 text-[10px] font-semibold text-[#0A1F1C]/55 hover:border-[#373461]/25 hover:text-[#373461] transition-colors whitespace-nowrap">
                       <Send size={9} className="inline mr-0.5" /> Remind
                     </button>
                   </div>
@@ -633,7 +633,7 @@ function DashboardOverview() {
             })}
           </div>
           <div className="border-t border-[#0A1F1C]/6 px-5 py-3">
-            <button className="text-[11px] font-semibold text-[#0B6E4F] hover:underline">
+            <button className="text-[11px] font-semibold text-[#373461] hover:underline">
               View all {COMPLIANCE_SNAPSHOT.length + 2} obligations →
             </button>
           </div>
@@ -663,7 +663,7 @@ export default function AdminDashboardPage() {
           <a href="/" className="flex items-center space-x-2 shrink-0">
             <img src={Logo} className="w-16 rounded-md" />
           </a>
-          {/* <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0B6E4F] font-serif text-sm font-bold text-white">F</span>
+          {/* <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#373461] font-serif text-sm font-bold text-white">F</span>
           {sidebarOpen && (
             <div className="min-w-0 flex-1">
               <p className="font-serif text-[15px] font-semibold text-white truncate">Formation</p>
@@ -713,7 +713,7 @@ export default function AdminDashboardPage() {
         {/* Profile */}
         <div className="border-t border-white/8 p-3">
           <div className={`flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/6 cursor-pointer transition-colors ${!sidebarOpen ? "justify-center" : ""}`}>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0B6E4F]/40 text-[10px] font-bold text-white">AO</div>
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#373461]/40 text-[10px] font-bold text-white">AO</div>
             {sidebarOpen && (
               <>
                 <div className="flex-1 min-w-0">
@@ -741,19 +741,19 @@ export default function AdminDashboardPage() {
           <div className="relative flex-1 max-w-sm ml-4 hidden md:block">
             <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#0A1F1C]/30" />
             <input placeholder="Search clients, engagements, IDs…"
-              className="w-full rounded-xl border border-[#0A1F1C]/10 bg-[#F7F9F8] py-2 pl-9 pr-4 text-[13px] outline-none focus:border-[#0B6E4F]/40 focus:bg-white transition-colors" />
+              className="w-full rounded-xl border border-[#0A1F1C]/10 bg-[#F7F9F8] py-2 pl-9 pr-4 text-[13px] outline-none focus:border-[#373461]/40 focus:bg-white transition-colors" />
           </div>
           <div className="ml-auto flex items-center gap-2.5">
-            <button className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/50 hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
+            <button className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/50 hover:border-[#373461]/25 hover:text-[#373461] transition-colors">
               <Bell size={16} />
               <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#B3401F] text-[9px] font-bold text-white">3</span>
             </button>
-            <button className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/50 hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
+            <button className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/50 hover:border-[#373461]/25 hover:text-[#373461] transition-colors">
               <Settings size={16} />
             </button>
             <div className="h-8 w-px bg-[#0A1F1C]/8" />
             <div className="flex items-center gap-2 cursor-pointer group">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0B6E4F]/12 text-[11px] font-bold text-[#0B6E4F]">AO</div>
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#373461]/12 text-[11px] font-bold text-[#373461]">AO</div>
               <ChevronDown size={13} className="text-[#0A1F1C]/30 group-hover:text-[#0A1F1C]/60 transition-colors" />
             </div>
           </div>
@@ -763,7 +763,7 @@ export default function AdminDashboardPage() {
         <div className="flex items-center gap-1.5 border-b border-[#0A1F1C]/6 bg-white/60 px-6 py-2">
           <span className="text-[11px] text-[#0A1F1C]/35">Formation Admin</span>
           <ChevronRight size={11} className="text-[#0A1F1C]/25" />
-          <span className="text-[11px] font-semibold text-[#0B6E4F]">Dashboard</span>
+          <span className="text-[11px] font-semibold text-[#373461]">Dashboard</span>
         </div>
 
         {/* Scrollable content */}

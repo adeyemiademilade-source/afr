@@ -8,11 +8,12 @@ import { route } from "ziggy-js";
 
 import Board from "@/components/admin/board";
 
-const STATUS_OPTIONS = [
-  "draft", "pending_payment", "payment_received", "documents_requested",
-  "documents_received", "cac_submitted", "cac_processing", "cac_approved",
-  "cac_rejected", "completed", "cancelled",
-];
+// Coarse rollup status only (pending_payment/in_progress/completed/
+// cancelled) — matches ServiceOrder.status now that Engagement.status is
+// derived from its serviceOrders. The richer CAC-specific stage (e.g.
+// cac_submitted, cac_approved) lives per-order in ServiceOrder.details.
+// sub_status and is managed from the ServiceOrder admin tooling, not here.
+const STATUS_OPTIONS = ["pending_payment", "in_progress", "completed", "cancelled"];
 const SLA_OPTIONS = ["on_track", "at_risk", "breached"];
 const SLA_TONE = { on_track: "green", at_risk: "gold", breached: "red" };
 
@@ -39,7 +40,10 @@ export default function Index({
   const [editing, setEditing] = useState<any>(null);
   const [vendorPick, setVendorPick] = useState<Record<number, string>>({});
 
-  const createForm = useForm({ client_id: "", advisor_id: "", package_id: "", documents_required: 2, notes: "" });
+  // documents_required dropped from creation — it's per-ServiceOrder now,
+  // set once an advisor scopes each individual filing, not a single count
+  // chosen up front for the whole engagement.
+  const createForm = useForm({ client_id: "", advisor_id: "", package_id: "", notes: "" });
   const editForm = useForm({ advisor_id: "", sla_status: "on_track", notes: "" });
 
   function applyFilters(next = {}) {
@@ -113,14 +117,14 @@ export default function Index({
                 <option value="">All SLA</option>
                 {SLA_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
-            <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+            <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
                 New engagement
             </button>
             </div>
 
             <div className="flex overflow-hidden rounded-xl border border-[#0A1F1C]/12">
-            <button onClick={() => setView("list")} className={`px-3.5 py-2 text-[13px] font-semibold ${view !== "board" ? "bg-[#0F3D2E] text-white" : "bg-white text-[#0A1F1C]/50"}`}>List</button>
-            <button onClick={() => setView("board")} className={`px-3.5 py-2 text-[13px] font-semibold ${view === "board" ? "bg-[#0F3D2E] text-white" : "bg-white text-[#0A1F1C]/50"}`}>Board</button>
+            <button onClick={() => setView("list")} className={`px-3.5 py-2 text-[13px] font-semibold ${view !== "board" ? "bg-[#373461] text-white" : "bg-white text-[#0A1F1C]/50"}`}>List</button>
+            <button onClick={() => setView("board")} className={`px-3.5 py-2 text-[13px] font-semibold ${view === "board" ? "bg-[#373461] text-white" : "bg-white text-[#0A1F1C]/50"}`}>Board</button>
             </div>
         </div>
 
@@ -154,6 +158,10 @@ export default function Index({
                         <td className="px-4 py-3">{e.package?.name}</td>
                         <td className="px-4 py-3">{e.advisor?.user?.name || "Unassigned"}</td>
                         <td className="px-4 py-3">
+                        {/* Setting this bulk-applies the coarse status to every
+                            non-cancelled ServiceOrder under the engagement —
+                            see Admin\EngagementController::update(). Per-filing
+                            status lives on the individual ServiceOrder. */}
                         <select value={e.status} onChange={(ev) => updateStatus(e, ev.target.value)} className="rounded-lg border-none bg-transparent text-[13px] font-semibold text-[#0A1F1C]/70">
                             {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                         </select>
@@ -214,7 +222,6 @@ export default function Index({
                 <option value="">Unassigned</option>
                 {advisors?.map((a) => <option key={a.id} value={a.id}>{a.user?.name} — {a.title}</option>)}
                 </select>
-                <input type="number" placeholder="Documents required" value={createForm.data.documents_required} onChange={(e) => createForm.setData("documents_required", parseInt(e.target.value) || 0)} className="input" />
                 <textarea placeholder="Notes" value={createForm.data.notes} onChange={(e) => createForm.setData("notes", e.target.value)} className="input" rows={2} />
                 <button disabled={createForm.processing} className="btn-primary">{createForm.processing ? "Creating…" : "Create engagement"}</button>
             </form>

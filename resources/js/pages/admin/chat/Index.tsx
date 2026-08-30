@@ -34,7 +34,7 @@ export default function Index({ clients }: { clients: any[] }) {
                   )}
                 </div>
                 {c.unread_count > 0 && (
-                  <span className="rounded-full bg-[#0F3D2E] px-2 py-0.5 text-[11px] font-semibold text-white">
+                  <span className="rounded-full bg-[#373461] px-2 py-0.5 text-[11px] font-semibold text-white">
                     {c.unread_count}
                   </span>
                 )}

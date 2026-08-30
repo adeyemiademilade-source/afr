@@ -8,11 +8,16 @@ import { route } from "ziggy-js";
 // this doesn't wrap itself in one — add `ClientLayout` (or whatever
 // it's actually called) the same way AdminLayout is used elsewhere.
 
+// FIXED — Engagement.status is now a rollup derived from serviceOrders
+// (see Engagement::status()) and can only ever be one of these 4 coarse
+// values. The old rich CAC-specific stages (documents_requested,
+// cac_submitted, etc.) moved to each ServiceOrder.details.sub_status —
+// no longer a possible value of e.status at all.
 const STATUS_TONE: Record<string, string> = {
-  draft: "gray", pending_payment: "gold", payment_received: "blue",
-  documents_requested: "gold", documents_received: "blue",
-  cac_submitted: "blue", cac_processing: "blue", cac_approved: "green",
-  cac_rejected: "red", completed: "green", cancelled: "red",
+  pending_payment: "gold",
+  in_progress: "blue",
+  completed: "green",
+  cancelled: "red",
 };
 
 export default function Index({ engagements, packages }: { engagements: any; packages: any[] }) {
@@ -33,7 +38,7 @@ export default function Index({ engagements, packages }: { engagements: any; pac
 
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-[16px] font-semibold">Your business registration orders</h1>
-        <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+        <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
           New order
         </button>
       </div>
@@ -58,7 +63,7 @@ export default function Index({ engagements, packages }: { engagements: any; pac
                 <td className="px-4 py-3">{e.documents_uploaded} / {e.documents_required}</td>
                 <td className="px-4 py-3">
                   {e.paid ? (
-                    <span className="text-[12px] font-semibold text-[#0B6E4F]">Paid</span>
+                    <span className="text-[12px] font-semibold text-[#373461]">Paid</span>
                   ) : (
                     <span className="text-[12px] font-semibold text-[#B3401F]">₦{Number(e.amount).toLocaleString()} due</span>
                   )}

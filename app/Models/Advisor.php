@@ -37,9 +37,16 @@ class Advisor extends Model
         return $this->hasMany(Engagement::class);
     }
 
+    /**
+     * FIXED — Engagement.status was dropped (it's now a computed accessor
+     * derived from serviceOrders, not a real column, so it can't be
+     * filtered on directly in SQL). Engagement::scopeOpen() carries the
+     * replacement query — an engagement counts as "active" if it has at
+     * least one serviceOrder that isn't completed/cancelled.
+     */
     public function activeEngagements(): HasMany
     {
-        return $this->engagements()->whereNotIn('status', ['completed', 'cancelled']);
+        return $this->engagements()->open();
     }
 
     public function documentsReviewed(): HasMany
@@ -52,18 +59,14 @@ class Advisor extends Model
         return $this->hasMany(Payment::class, 'confirmed_by');
     }
 
-    public function brandingOrders(): HasMany
+    /**
+     * All orders logged against this advisor, across every service type
+     * — replaces the three separate brandingOrders()/virtualAddressOrders()/
+     * digitalMarketingOrders() relations that pointed at now-dropped
+     * tables (see the service-order unification design doc).
+     */
+    public function serviceOrders(): HasMany
     {
-        return $this->hasMany(BrandingOrder::class);
-    }
-
-    public function virtualAddressOrders(): HasMany
-    {
-        return $this->hasMany(VirtualAddressOrder::class);
-    }
-
-    public function digitalMarketingOrders(): HasMany
-    {
-        return $this->hasMany(DigitalMarketingOrder::class);
+        return $this->hasMany(ServiceOrder::class);
     }
 }

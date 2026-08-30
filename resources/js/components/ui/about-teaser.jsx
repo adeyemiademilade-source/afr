@@ -40,7 +40,7 @@ export default function AboutTeaser() {
 
             {/* Floating stat card */}
             <div className="absolute -bottom-5 -right-3 flex items-center gap-3 rounded-2xl bg-white px-5 py-4 shadow-lg shadow-[#0A1F1C]/10 sm:-right-6">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0B6E4F]/10">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#373461]/10">
                 <Users size={18} className="text-[#373461]" />
               </span>
               <div className="leading-tight">
@@ -54,8 +54,8 @@ export default function AboutTeaser() {
           <div className="pt-6 lg:pt-0">
             {/* Eyebrow */}
             {/* <div className="flex items-center gap-2 mb-4">
-              <span className="h-px w-8 bg-[#0B6E4F]" />
-              <span className="text-xs font-semibold uppercase tracking-widest text-[#0B6E4F]">
+              <span className="h-px w-8 bg-[#373461]" />
+              <span className="text-xs font-semibold uppercase tracking-widest text-[#373461]">
                 Who we are
               </span>
             </div> */}
@@ -82,7 +82,7 @@ export default function AboutTeaser() {
                   key={text}
                   className="flex items-center gap-1.5 rounded-full border border-[#0A1F1C]/10 bg-white px-3.5 py-1.5 text-[13px] font-medium text-[#0A1F1C]/70 shadow-sm"
                 >
-                  <Icon size={13} className="text-[#0B6E4F]" />
+                  <Icon size={13} className="text-[#373461]" />
                   {text}
                 </span>
               ))}

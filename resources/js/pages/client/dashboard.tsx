@@ -23,10 +23,10 @@ export default function Dashboard() {
             <Link
               key={mod.label}
               href={route(mod.routeName)}
-              className="flex flex-col items-start gap-3 rounded-2xl border border-[#0A1F1C]/8 bg-white p-5 transition hover:border-[#0F3D2E]/30 hover:shadow-sm"
+              className="flex flex-col items-start gap-3 rounded-2xl border border-[#0A1F1C]/8 bg-white p-5 transition hover:border-[#373461]/30 hover:shadow-sm"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F3D2E]/8">
-                <Icon size={18} className="text-[#0F3D2E]" />
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#373461]/8">
+                <Icon size={18} className="text-[#373461]" />
               </span>
               <span className="text-[14px] font-semibold">{mod.label}</span>
             </Link>

@@ -1,11 +1,69 @@
 import { Head, router } from "@inertiajs/react";
 import Pagination from "@/components/admin/pagination";
 import { route } from "ziggy-js";
+import * as Icons from "lucide-react";
+import { Package as PackageIcon, LucideIcon } from "lucide-react";
+
+/**
+ * Resolves a stored icon name (services.icon, e.g. "Palette") to its
+ * lucide-react component. Falls back to a generic package icon when
+ * unset or when the stored name doesn't match a real export — a typo'd
+ * or since-renamed icon name shouldn't break the page.
+ */
+function resolveIcon(name: string | null | undefined): LucideIcon {
+  if (!name) return PackageIcon;
+  const icon = (Icons as unknown as Record<string, LucideIcon>)[name];
+  return icon ?? PackageIcon;
+}
+
+function ServiceCard({ s }: { s: any }) {
+  const Icon = resolveIcon(s.icon);
+  return (
+    <div className="flex flex-col justify-between rounded-2xl border border-[#0A1F1C]/8 bg-white p-4">
+      <div>
+        <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-[#373461]/8 text-[#373461]">
+          <Icon size={18} />
+        </div>
+        <div className="mt-1 text-[15px] font-semibold">{s.name}</div>
+        {s.description && <p className="mt-1 text-[12.5px] text-[#0A1F1C]/60">{s.description}</p>}
+      </div>
+      <div className="mt-4 flex items-center justify-between gap-3">
+        {s.price == null ? (
+          <span className="text-[12.5px] font-semibold text-[#0A1F1C]/50">
+            Quote after assessment
+          </span>
+        ) : (
+          <span className="text-[14px] font-semibold">₦{Number(s.price).toLocaleString()}</span>
+        )}
+        <a
+          href={route("portal.orders.new", { track: "service", service_id: s.id })}
+          className="rounded-lg bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white"
+        >
+          Order
+        </a>
+      </div>
+    </div>
+  );
+}
 
 export default function Browse({ services, filters }: { services: any; filters: any }) {
   function applySearch(search: string) {
     router.get(route("portal.services.browse"), { search }, { preserveState: true });
   }
+
+  // Groups this page's services by ServiceType (s.service_type?.name,
+  // same relation-object shape used in order-wizard.tsx's catalog
+  // step). Grouping only covers services.data — i.e. the current
+  // paginated page — since that's all the server hands us here; a
+  // service type split across two pages will show its cards under the
+  // same heading on each page rather than as one combined group.
+  const groups = new Map<string, any[]>();
+  services.data.forEach((s: any) => {
+    const typeName = s.service_type?.name || "Other";
+    if (!groups.has(typeName)) groups.set(typeName, []);
+    groups.get(typeName)!.push(s);
+  });
+  const groupedServices = Array.from(groups.entries()).sort(([a], [b]) => a.localeCompare(b));
 
   return (
     <>
@@ -21,26 +79,19 @@ export default function Browse({ services, filters }: { services: any; filters: 
         />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {services.data.map((s: any) => (
-          <div key={s.id} className="flex flex-col justify-between rounded-2xl border border-[#0A1F1C]/8 bg-white p-4">
-            <div>
-              <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">{s.service_type?.name || "Service"}</div>
-              <div className="mt-1 text-[15px] font-semibold">{s.name}</div>
-              {s.description && <p className="mt-1 text-[12.5px] text-[#0A1F1C]/60">{s.description}</p>}
-            </div>
-            <div className="mt-4 flex items-center justify-between">
-              <span className="text-[14px] font-semibold">₦{Number(s.price).toLocaleString()}</span>
-              <a
-                href={route("portal.orders.new", { track: "service", service_id: s.id })}
-                className="rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-[12.5px] font-semibold text-white"
-              >
-                Order
-              </a>
-            </div>
+      {groupedServices.map(([typeName, items]) => (
+        <div key={typeName} className="mb-6">
+          <h2 className="mb-3 text-[11px] font-bold uppercase tracking-wide text-[#0A1F1C]/40">{typeName}</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((s) => (
+              <ServiceCard key={s.id} s={s} />
+            ))}
           </div>
-        ))}
-      </div>
+        </div>
+      ))}
+      {services.data.length === 0 && (
+        <p className="py-10 text-center text-[13px] text-[#0A1F1C]/40">No services found.</p>
+      )}
 
       <div className="mt-4">
         <Pagination paginator={services} />
@@ -48,86 +99,3 @@ export default function Browse({ services, filters }: { services: any; filters: 
     </>
   );
 }
-
-// import { Head, router, useForm } from "@inertiajs/react";
-// import { useState } from "react";
-// import Modal from "@/components/admin/modal";
-// import Pagination from "@/components/admin/pagination";
-// import { route } from "ziggy-js";
-
-// export default function Browse({ services, filters, engagements }: { services: any; filters: any; engagements: any[] }) {
-//   const [ordering, setOrdering] = useState<any>(null);
-//   const orderForm = useForm({ service_id: "", engagement_id: "", notes: "" });
-
-//   function applySearch(search: string) {
-//     router.get(route("portal.services.browse"), { search }, { preserveState: true });
-//   }
-
-//   function openOrder(service: any) {
-//     orderForm.setData({ service_id: service.id, engagement_id: "", notes: "" });
-//     setOrdering(service);
-//   }
-
-//   function submitOrder(e: React.FormEvent<HTMLFormElement>) {
-//     e.preventDefault();
-//     orderForm.post(route("portal.services.store"), {
-//       onSuccess: () => { orderForm.reset(); setOrdering(null); },
-//     });
-//   }
-
-//   return (
-//     <>
-//       <Head title="Browse Services" />
-
-//       <div className="mb-4 flex items-center justify-between gap-3">
-//         <h1 className="text-[16px] font-semibold">Browse services</h1>
-//         <input
-//           placeholder="Search services…"
-//           defaultValue={filters.search || ""}
-//           onChange={(e) => applySearch(e.target.value)}
-//           className="w-64 rounded-xl border border-[#0A1F1C]/12 bg-white px-3 py-2 text-[13.5px]"
-//         />
-//       </div>
-
-//       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-//         {services.data.map((s: any) => (
-//           <div key={s.id} className="flex flex-col justify-between rounded-2xl border border-[#0A1F1C]/8 bg-white p-4">
-//             <div>
-//               <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">{s.service_type?.name || "Service"}</div>
-//               <div className="mt-1 text-[15px] font-semibold">{s.name}</div>
-//               {s.description && <p className="mt-1 text-[12.5px] text-[#0A1F1C]/60">{s.description}</p>}
-//             </div>
-//             <div className="mt-4 flex items-center justify-between">
-//               <span className="text-[14px] font-semibold">₦{Number(s.price).toLocaleString()}</span>
-//               <button onClick={() => openOrder(s)} className="rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-[12.5px] font-semibold text-white">
-//                 Order
-//               </button>
-//             </div>
-//           </div>
-//         ))}
-//       </div>
-
-//       <div className="mt-4">
-//         <Pagination paginator={services} />
-//       </div>
-
-//       {ordering && (
-//         <Modal title={`Order ${ordering.name}`} onClose={() => setOrdering(null)}>
-//           <form onSubmit={submitOrder} className="space-y-3">
-//             <p className="text-[13.5px] text-[#0A1F1C]/70">
-//               ₦{Number(ordering.price).toLocaleString()}
-//             </p>
-//             <select value={orderForm.data.engagement_id} onChange={(e) => orderForm.setData("engagement_id", e.target.value)} className="input">
-//               <option value="">No engagement (standalone)</option>
-//               {engagements.map((e) => <option key={e.id} value={e.id}>{e.reference}</option>)}
-//             </select>
-//             <textarea placeholder="Notes (optional)" value={orderForm.data.notes} onChange={(e) => orderForm.setData("notes", e.target.value)} className="input" rows={3} />
-//             <button disabled={orderForm.processing} className="btn-primary">
-//               {orderForm.processing ? "Submitting…" : "Confirm order"}
-//             </button>
-//           </form>
-//         </Modal>
-//       )}
-//     </>
-//   );
-// }

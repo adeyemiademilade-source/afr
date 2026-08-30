@@ -1,12 +1,26 @@
 import { Head, router, useForm } from "@inertiajs/react";
 import { FormEvent, useState } from "react";
-import { Pencil, Archive } from "lucide-react";
+import { Pencil, Archive, Package as PackageIcon, LucideIcon } from "lucide-react";
+import * as Icons from "lucide-react";
 import Modal from "@/components/admin/modal";
 import Pagination from "@/components/admin/pagination";
 import ExportControls, { ExportColumn } from "@/components/admin/export-controls";
 import { FloatingInput, FloatingSelect, FloatingTextarea } from "@/components/admin/floating-field";
 
 import { route } from "ziggy-js";
+
+/**
+ * Resolves a stored icon name (services.icon) to its lucide-react
+ * component — same pattern as Browse.tsx / New.tsx's resolveIcon(),
+ * duplicated here since no shared component location was established
+ * this session. Falls back to a generic package icon when unset or
+ * when the name doesn't match a real lucide-react export.
+ */
+function resolveIcon(name: string | null | undefined): LucideIcon {
+  if (!name) return PackageIcon;
+  const icon = (Icons as unknown as Record<string, LucideIcon>)[name];
+  return icon ?? PackageIcon;
+}
 
 interface ServiceType {
   id: number;
@@ -17,8 +31,9 @@ interface Service {
   id: number;
   reference: string;
   name: string;
+  icon: string | null;
   description: string | null;
-  price: number;
+  price: number | null;
   is_active: boolean;
   sort_order: number;
   service_type_id: number | null;
@@ -54,11 +69,55 @@ interface IndexProps {
 const EXPORT_COLUMNS: ExportColumn[] = [
   { label: "Reference", key: "reference" },
   { label: "Name", key: "name" },
+  { label: "Icon", key: "icon", format: (row: Service) => row.icon ?? "—" },
   { label: "Type", key: "service_type", format: (row: Service) => row.service_type?.name ?? "—" },
-  { label: "Price", key: "price", format: (row: Service) => `₦${Number(row.price).toLocaleString()}` },
+  { label: "Price", key: "price", format: (row: Service) => (row.price == null ? "Quote per job" : `₦${Number(row.price).toLocaleString()}`) },
   { label: "Packages", key: "packages_count" },
   { label: "Status", key: "is_active", format: (row: Service) => (row.is_active ? "Active" : "Inactive") },
 ];
+
+/** Text input for a lucide-react icon name, with a live resolved preview. */
+function IconField({
+  id,
+  value,
+  onChange,
+  error,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+}) {
+  const Preview = resolveIcon(value);
+
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1 block text-[13px] font-medium text-[#0A1F1C]/70">
+        Icon
+      </label>
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#373461]/8 text-[#373461]">
+          <Preview size={18} />
+        </div>
+        <input
+          id={id}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="e.g. Palette, MapPin, Megaphone"
+          className="flex-1 rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13.5px] outline-none focus:border-[#373461]"
+        />
+      </div>
+      <p className="mt-1 text-[12px] text-[#0A1F1C]/40">
+        Any{" "}
+        <a href="https://lucide.dev/icons" target="_blank" rel="noopener noreferrer" className="underline">
+          lucide-react
+        </a>{" "}
+        icon name. Leave blank to use a generic icon.
+      </p>
+      {error && <p className="mt-1 text-[12px] text-[#B3401F]">{error}</p>}
+    </div>
+  );
+}
 
 export default function Index({ services, serviceTypes, filters, analytics }: IndexProps) {
   const [creating, setCreating] = useState(false);
@@ -68,12 +127,14 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
   const createForm = useForm({
     service_type_id: serviceTypes[0]?.id ?? "",
     name: "",
+    icon: "",
     description: "",
     price: "",
   });
 
   const editForm = useForm({
     name: "",
+    icon: "",
     description: "",
     price: "",
     is_active: true,
@@ -93,8 +154,9 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
     setEditing(service);
     editForm.setData({
       name: service.name,
+      icon: service.icon || "",
       description: service.description || "",
-      price: String(service.price),
+      price: service.price == null ? "" : String(service.price),
       is_active: service.is_active,
     });
   }
@@ -130,7 +192,7 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
       {/* Analytics */}
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <AnalyticsCard label="Total services" value={analytics.total} />
-        <AnalyticsCard label="Active" value={analytics.active} accent="#0B6E4F" />
+        <AnalyticsCard label="Active" value={analytics.active} accent="#373461" />
         <AnalyticsCard
           label="Average price"
           value={`₦${analytics.average_price.toLocaleString()}`}
@@ -175,7 +237,7 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
           />
           <button
             onClick={() => setCreating(true)}
-            className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white"
+            className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white"
           >
             Add service
           </button>
@@ -186,6 +248,7 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
         <table className="w-full text-left text-[13.5px]">
           <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
             <tr>
+              <th className="px-4 py-3"></th>
               <th className="px-4 py-3">Reference</th>
               <th className="px-4 py-3">Name &amp; Type</th>
               <th className="px-4 py-3">Price</th>
@@ -194,45 +257,59 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
             </tr>
           </thead>
           <tbody>
-            {services.data.map((s) => (
-              <tr key={s.id} className="border-b border-[#0A1F1C]/6 last:border-0">
-                <td className="px-4 py-3 font-medium">{s.reference}</td>
-                <td className="px-4 py-3">
-                  <p>{s.name}</p>
-                  <p className="text-[#0A1F1C]/50">{s.service_type?.name ?? "—"}</p>
-                </td>
-                <td className="px-4 py-3">₦{Number(s.price).toLocaleString()}</td>
-                <td className="px-4 py-3">
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                      s.is_active ? "bg-[#EAF4EF] text-[#0B6E4F]" : "bg-[#F1F1EF] text-[#0A1F1C]/40"
-                    }`}
-                  >
-                    {s.is_active ? "Active" : "Inactive"}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-right">
-                  <div className="flex justify-end gap-3">
-                    <button
-                      onClick={() => openEdit(s)}
-                      title="Edit service"
-                      aria-label="Edit service"
-                      className="text-[#0A1F1C]/60 hover:text-[#0A1F1C]"
+            {services.data.map((s) => {
+              const Icon = resolveIcon(s.icon);
+              return (
+                <tr key={s.id} className="border-b border-[#0A1F1C]/6 last:border-0">
+                  <td className="px-4 py-3">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#373461]/8 text-[#373461]">
+                      <Icon size={16} />
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 font-medium">{s.reference}</td>
+                  <td className="px-4 py-3">
+                    <p>{s.name}</p>
+                    <p className="text-[#0A1F1C]/50">{s.service_type?.name ?? "—"}</p>
+                  </td>
+                  <td className="px-4 py-3">
+                    {s.price == null ? (
+                      <span className="text-[#0A1F1C]/40">Quote per job</span>
+                    ) : (
+                      `₦${Number(s.price).toLocaleString()}`
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                        s.is_active ? "bg-[#EAE9F4] text-[#373461]" : "bg-[#F1F1EF] text-[#0A1F1C]/40"
+                      }`}
                     >
-                      <Pencil size={16} />
-                    </button>
-                    <button
-                      onClick={() => destroy(s)}
-                      title="Archive service"
-                      aria-label="Archive service"
-                      className="text-[#B3401F] hover:text-[#8f3118]"
-                    >
-                      <Archive size={16} />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+                      {s.is_active ? "Active" : "Inactive"}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="flex justify-end gap-3">
+                      <button
+                        onClick={() => openEdit(s)}
+                        title="Edit service"
+                        aria-label="Edit service"
+                        className="text-[#0A1F1C]/60 hover:text-[#0A1F1C]"
+                      >
+                        <Pencil size={16} />
+                      </button>
+                      <button
+                        onClick={() => destroy(s)}
+                        title="Archive service"
+                        aria-label="Archive service"
+                        className="text-[#B3401F] hover:text-[#8f3118]"
+                      >
+                        <Archive size={16} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -262,6 +339,12 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
               onChange={(e) => createForm.setData("name", e.target.value)}
               error={createForm.errors.name}
             />
+            <IconField
+              id="create-service-icon"
+              value={createForm.data.icon}
+              onChange={(v) => createForm.setData("icon", v)}
+              error={createForm.errors.icon}
+            />
             <FloatingTextarea
               id="create-service-description"
               label="Description"
@@ -270,18 +353,24 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
               onChange={(e) => createForm.setData("description", e.target.value)}
               error={createForm.errors.description}
             />
-            <FloatingInput
-              id="create-service-price"
-              label="Price"
-              type="number"
-              step="0.01"
-              value={createForm.data.price}
-              onChange={(e) => createForm.setData("price", e.target.value)}
-              error={createForm.errors.price}
-            />
+            <div>
+              <FloatingInput
+                id="create-service-price"
+                label="Price (optional)"
+                type="number"
+                step="0.01"
+                value={createForm.data.price}
+                onChange={(e) => createForm.setData("price", e.target.value)}
+                error={createForm.errors.price}
+              />
+              <p className="mt-1 text-[12px] text-[#0A1F1C]/40">
+                Leave blank if this service can only be priced after an assessment — clients and guests will see
+                "Quote per job" and be told the price is confirmed once the work is scoped.
+              </p>
+            </div>
             <button
               disabled={createForm.processing}
-              className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50"
+              className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50"
             >
               {createForm.processing ? "Saving…" : "Save service"}
             </button>
@@ -299,6 +388,12 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
               onChange={(e) => editForm.setData("name", e.target.value)}
               error={editForm.errors.name}
             />
+            <IconField
+              id="edit-service-icon"
+              value={editForm.data.icon}
+              onChange={(v) => editForm.setData("icon", v)}
+              error={editForm.errors.icon}
+            />
             <FloatingTextarea
               id="edit-service-description"
               label="Description"
@@ -307,15 +402,21 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
               onChange={(e) => editForm.setData("description", e.target.value)}
               error={editForm.errors.description}
             />
-            <FloatingInput
-              id="edit-service-price"
-              label="Price"
-              type="number"
-              step="0.01"
-              value={editForm.data.price}
-              onChange={(e) => editForm.setData("price", e.target.value)}
-              error={editForm.errors.price}
-            />
+            <div>
+              <FloatingInput
+                id="edit-service-price"
+                label="Price (optional)"
+                type="number"
+                step="0.01"
+                value={editForm.data.price}
+                onChange={(e) => editForm.setData("price", e.target.value)}
+                error={editForm.errors.price}
+              />
+              <p className="mt-1 text-[12px] text-[#0A1F1C]/40">
+                Leave blank if this service can only be priced after an assessment — clients and guests will see
+                "Quote per job" instead of a figure.
+              </p>
+            </div>
             <label className="flex items-center gap-2 text-[13px]">
               <input
                 type="checkbox"
@@ -326,7 +427,7 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
             </label>
             <button
               disabled={editForm.processing}
-              className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50"
+              className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50"
             >
               {editForm.processing ? "Saving…" : "Save changes"}
             </button>

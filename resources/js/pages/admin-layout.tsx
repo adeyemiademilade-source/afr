@@ -27,7 +27,7 @@ const C = {
   sidebarBg:  "#0A1F1C",
   contentBg:  "#F0F2F1",
   cardBg:     "#FFFFFF",
-  green:      "#0B6E4F",
+  green:      "#373461",
   gold:       "#D4A954",
   navy:       "#1A3A5C",
   red:        "#B3401F",
@@ -102,26 +102,26 @@ const MOCK_ADVISORS = [
 const STATUS_META = {
   draft:               { label: "Draft",               bg: "#F0F2F1", color: "#5A6B68" },
   pending_payment:     { label: "Pending Payment",      bg: "#FFF4E0", color: "#C07A16" },
-  payment_received:    { label: "Payment Received",     bg: "#E8F5F0", color: "#0B6E4F" },
+  payment_received:    { label: "Payment Received",     bg: "#E8F5F0", color: "#373461" },
   documents_requested: { label: "Docs Requested",       bg: "#EEF3FA", color: "#1A3A5C" },
   documents_received:  { label: "Docs Received",        bg: "#EEF3FA", color: "#1A3A5C" },
   cac_submitted:       { label: "CAC Submitted",        bg: "#F3ECF9", color: "#7B2D8B" },
   cac_processing:      { label: "CAC Processing",       bg: "#F3ECF9", color: "#7B2D8B" },
-  cac_approved:        { label: "CAC Approved",         bg: "#E8F5F0", color: "#0B6E4F" },
+  cac_approved:        { label: "CAC Approved",         bg: "#E8F5F0", color: "#373461" },
   cac_rejected:        { label: "CAC Rejected",         bg: "#FBEEE9", color: "#B3401F" },
-  completed:           { label: "Completed",            bg: "#E8F5F0", color: "#0B6E4F" },
+  completed:           { label: "Completed",            bg: "#E8F5F0", color: "#373461" },
   cancelled:           { label: "Cancelled",            bg: "#F0F2F1", color: "#5A6B68" },
 };
 
 const KYC_META = {
   pending:   { label: "Pending",   color: "#C07A16", bg: "#FFF4E0" },
   submitted: { label: "Submitted", color: "#1A3A5C", bg: "#EEF3FA" },
-  verified:  { label: "Verified",  color: "#0B6E4F", bg: "#E8F5F0" },
+  verified:  { label: "Verified",  color: "#373461", bg: "#E8F5F0" },
   rejected:  { label: "Rejected",  color: "#B3401F", bg: "#FBEEE9" },
 };
 
 const SLA_META = {
-  on_track: { label: "On Track", color: "#0B6E4F", dot: "bg-[#0B6E4F]" },
+  on_track: { label: "On Track", color: "#373461", dot: "bg-[#373461]" },
   at_risk:  { label: "At Risk",  color: "#C07A16", dot: "bg-[#C07A16]" },
   breached: { label: "Breached", color: "#B3401F", dot: "bg-[#B3401F]" },
 };
@@ -165,7 +165,7 @@ function StatCard({ label, value, sub, icon: Icon, color, trend, trendLabel }) {
           <Icon size={18} style={{ color }} />
         </span>
         {trend !== undefined && (
-          <span className={`flex items-center gap-1 text-[11px] font-semibold ${up ? "text-[#0B6E4F]" : "text-[#B3401F]"}`}>
+          <span className={`flex items-center gap-1 text-[11px] font-semibold ${up ? "text-[#373461]" : "text-[#B3401F]"}`}>
             {up ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
             {Math.abs(trend)}%
           </span>
@@ -187,7 +187,7 @@ function SectionHeader({ title, sub, action, actionLabel, actionIcon: ActionIcon
       </div>
       {action && (
         <button onClick={action}
-          className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/10 bg-white px-3.5 py-2 text-[12px] font-semibold text-[#0A1F1C]/70 shadow-sm hover:border-[#0B6E4F]/30 hover:text-[#0B6E4F] transition-colors">
+          className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/10 bg-white px-3.5 py-2 text-[12px] font-semibold text-[#0A1F1C]/70 shadow-sm hover:border-[#373461]/30 hover:text-[#373461] transition-colors">
           {ActionIcon && <ActionIcon size={13} />}
           {actionLabel}
         </button>
@@ -227,12 +227,12 @@ function ModuleDashboard() {
         <div className="xl:col-span-2 rounded-2xl border border-[#0A1F1C]/8 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-[#0A1F1C]/6 px-5 py-4">
             <h3 className="font-semibold text-[#0A1F1C]">Recent Engagements</h3>
-            <button className="text-[12px] font-semibold text-[#0B6E4F] hover:underline">View all →</button>
+            <button className="text-[12px] font-semibold text-[#373461] hover:underline">View all →</button>
           </div>
           <div className="divide-y divide-[#0A1F1C]/5">
             {MOCK_ENGAGEMENTS.slice(0, 5).map(eng => (
               <div key={eng.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-[#F7F9F8] transition-colors cursor-pointer">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0B6E4F]/10 text-[11px] font-bold text-[#0B6E4F]">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#373461]/10 text-[11px] font-bold text-[#373461]">
                   {eng.client.split(" ").map(w => w[0]).join("").slice(0, 2)}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -280,7 +280,7 @@ function ModuleDashboard() {
                 { icon: Download,    label: "Export report",       color: C.purple },
               ].map(({ icon: Icon, label, color }) => (
                 <button key={label}
-                  className="flex w-full items-center gap-2.5 rounded-xl border border-[#0A1F1C]/8 px-3.5 py-2.5 text-[12px] font-semibold text-[#0A1F1C]/70 hover:border-[#0B6E4F]/25 hover:bg-[#F7F9F8] transition-all">
+                  className="flex w-full items-center gap-2.5 rounded-xl border border-[#0A1F1C]/8 px-3.5 py-2.5 text-[12px] font-semibold text-[#0A1F1C]/70 hover:border-[#373461]/25 hover:bg-[#F7F9F8] transition-all">
                   <Icon size={13} style={{ color }} /> {label}
                 </button>
               ))}
@@ -300,7 +300,7 @@ function ModuleDashboard() {
             const barColor = pct >= 90 ? C.red : pct >= 70 ? C.amber : C.green;
             return (
               <div key={adv.id} className="flex items-center gap-4 px-5 py-3.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0B6E4F]/12 text-[11px] font-bold text-[#0B6E4F]">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#373461]/12 text-[11px] font-bold text-[#373461]">
                   {adv.name.split(" ").map(w => w[0]).join("").slice(0, 2)}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -353,10 +353,10 @@ function ModuleEngagements() {
           <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#0A1F1C]/35" />
           <input value={search} onChange={e => setSearch(e.target.value)}
             placeholder="Search by client, ID…"
-            className="w-full rounded-xl border border-[#0A1F1C]/10 bg-white py-2.5 pl-9 pr-4 text-[13px] outline-none focus:border-[#0B6E4F]/40 focus:ring-2 focus:ring-[#0B6E4F]/10" />
+            className="w-full rounded-xl border border-[#0A1F1C]/10 bg-white py-2.5 pl-9 pr-4 text-[13px] outline-none focus:border-[#373461]/40 focus:ring-2 focus:ring-[#373461]/10" />
         </div>
         <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
-          className="rounded-xl border border-[#0A1F1C]/10 bg-white px-3.5 py-2.5 text-[13px] outline-none focus:border-[#0B6E4F]/40 appearance-none cursor-pointer pr-8">
+          className="rounded-xl border border-[#0A1F1C]/10 bg-white px-3.5 py-2.5 text-[13px] outline-none focus:border-[#373461]/40 appearance-none cursor-pointer pr-8">
           <option value="all">All statuses</option>
           {Object.entries(STATUS_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
         </select>
@@ -369,7 +369,7 @@ function ModuleEngagements() {
             </button>
           ))}
         </div>
-        <button className="flex items-center gap-2 rounded-xl bg-[#0B6E4F] px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-[#09573F] transition-colors">
+        <button className="flex items-center gap-2 rounded-xl bg-[#373461] px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-[#09573F] transition-colors">
           <Plus size={14} /> New
         </button>
       </div>
@@ -391,7 +391,7 @@ function ModuleEngagements() {
                   <td className="px-4 py-3 font-mono text-[11px] text-[#0A1F1C]/50">{eng.id}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
-                      <div className="h-6 w-6 shrink-0 rounded-full bg-[#0B6E4F]/12 flex items-center justify-center text-[9px] font-bold text-[#0B6E4F]">
+                      <div className="h-6 w-6 shrink-0 rounded-full bg-[#373461]/12 flex items-center justify-center text-[9px] font-bold text-[#373461]">
                         {eng.client.split(" ").map(w=>w[0]).join("").slice(0,2)}
                       </div>
                       <span className="font-semibold text-[#0A1F1C] whitespace-nowrap">{eng.client}</span>
@@ -402,10 +402,10 @@ function ModuleEngagements() {
                   <td className="px-4 py-3"><SLABadge sla={eng.sla} /></td>
                   <td className="px-4 py-3 text-[#0A1F1C]/65 whitespace-nowrap">{eng.advisor}</td>
                   <td className="px-4 py-3">
-                    <span className={`font-semibold ${eng.paid ? "text-[#0B6E4F]" : "text-[#C07A16]"}`}>{eng.amount}</span>
+                    <span className={`font-semibold ${eng.paid ? "text-[#373461]" : "text-[#C07A16]"}`}>{eng.amount}</span>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`text-[11px] font-semibold ${eng.docs === eng.docsReq ? "text-[#0B6E4F]" : "text-[#C07A16]"}`}>
+                    <span className={`text-[11px] font-semibold ${eng.docs === eng.docsReq ? "text-[#373461]" : "text-[#C07A16]"}`}>
                       {eng.docs}/{eng.docsReq}
                     </span>
                   </td>
@@ -448,7 +448,7 @@ function ModuleEngagements() {
                       <p className="text-[13px] font-semibold text-[#0A1F1C]">{eng.client}</p>
                       <p className="text-[11px] text-[#0A1F1C]/45 mt-0.5">{eng.type}</p>
                       <div className="mt-3 flex items-center justify-between">
-                        <span className="text-[12px] font-semibold text-[#0B6E4F]">{eng.amount}</span>
+                        <span className="text-[12px] font-semibold text-[#373461]">{eng.amount}</span>
                         <span className="text-[10px] text-[#0A1F1C]/35">{eng.advisor}</span>
                       </div>
                     </div>
@@ -483,14 +483,14 @@ function ModuleClients() {
     return (
       <div className="space-y-5">
         <button onClick={() => setSelected(null)}
-          className="flex items-center gap-2 text-[13px] font-semibold text-[#0B6E4F] hover:text-[#09573F] transition-colors">
+          className="flex items-center gap-2 text-[13px] font-semibold text-[#373461] hover:text-[#09573F] transition-colors">
           <ChevronLeft size={15} /> Back to clients
         </button>
 
         {/* Client header */}
         <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-6 shadow-sm">
           <div className="flex items-start gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#0B6E4F]/12 font-serif text-xl font-bold text-[#0B6E4F]">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#373461]/12 font-serif text-xl font-bold text-[#373461]">
               {client.name.split(" ").map(w=>w[0]).join("").slice(0,2)}
             </div>
             <div className="flex-1">
@@ -501,7 +501,7 @@ function ModuleClients() {
                 </div>
                 <div className="flex items-center gap-2">
                   <KYCBadge status={client.kyc} />
-                  <button className="rounded-xl border border-[#0A1F1C]/10 bg-white px-3.5 py-1.5 text-[12px] font-semibold text-[#0A1F1C]/65 hover:border-[#0B6E4F]/25 transition-colors">
+                  <button className="rounded-xl border border-[#0A1F1C]/10 bg-white px-3.5 py-1.5 text-[12px] font-semibold text-[#0A1F1C]/65 hover:border-[#373461]/25 transition-colors">
                     <Pencil size={12} className="inline mr-1" /> Edit
                   </button>
                 </div>
@@ -509,7 +509,7 @@ function ModuleClients() {
               <div className="mt-4 flex flex-wrap gap-4">
                 {[{ icon: Mail, text: client.email }, { icon: Phone, text: client.phone }, { icon: MapPin, text: client.location }].map(({ icon: Icon, text }) => (
                   <span key={text} className="flex items-center gap-1.5 text-[12px] text-[#0A1F1C]/60">
-                    <Icon size={12} className="text-[#0B6E4F]" /> {text}
+                    <Icon size={12} className="text-[#373461]" /> {text}
                   </span>
                 ))}
               </div>
@@ -561,7 +561,7 @@ function ModuleClients() {
         <div className="relative flex-1 min-w-48">
           <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#0A1F1C]/35" />
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search clients…"
-            className="w-full rounded-xl border border-[#0A1F1C]/10 bg-white py-2.5 pl-9 pr-4 text-[13px] outline-none focus:border-[#0B6E4F]/40" />
+            className="w-full rounded-xl border border-[#0A1F1C]/10 bg-white py-2.5 pl-9 pr-4 text-[13px] outline-none focus:border-[#373461]/40" />
         </div>
         <select value={kycFilter} onChange={e => setKycFilter(e.target.value)}
           className="rounded-xl border border-[#0A1F1C]/10 bg-white px-3.5 py-2.5 text-[13px] outline-none appearance-none cursor-pointer">
@@ -571,7 +571,7 @@ function ModuleClients() {
           <option value="verified">Verified</option>
           <option value="rejected">Rejected</option>
         </select>
-        <button className="flex items-center gap-2 rounded-xl bg-[#0B6E4F] px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-[#09573F] transition-colors">
+        <button className="flex items-center gap-2 rounded-xl bg-[#373461] px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-[#09573F] transition-colors">
           <UserPlus size={14} /> Add client
         </button>
       </div>
@@ -590,7 +590,7 @@ function ModuleClients() {
               <tr key={client.id} className="hover:bg-[#F7F9F8] transition-colors cursor-pointer" onClick={() => setSelected(client.id)}>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <div className="h-7 w-7 shrink-0 rounded-full bg-[#0B6E4F]/12 flex items-center justify-center text-[10px] font-bold text-[#0B6E4F]">
+                    <div className="h-7 w-7 shrink-0 rounded-full bg-[#373461]/12 flex items-center justify-center text-[10px] font-bold text-[#373461]">
                       {client.name.split(" ").map(w=>w[0]).join("").slice(0,2)}
                     </div>
                     <div>
@@ -604,7 +604,7 @@ function ModuleClients() {
                 <td className="px-4 py-3 text-[#0A1F1C]/65">{client.location}</td>
                 <td className="px-4 py-3"><KYCBadge status={client.kyc} /></td>
                 <td className="px-4 py-3 text-center font-semibold text-[#0A1F1C]">{client.engagements}</td>
-                <td className="px-4 py-3 font-semibold text-[#0B6E4F]">{client.ltv}</td>
+                <td className="px-4 py-3 font-semibold text-[#373461]">{client.ltv}</td>
                 <td className="px-4 py-3 text-[#0A1F1C]/45 whitespace-nowrap">{client.created}</td>
                 <td className="px-4 py-3">
                   <button className="rounded-lg p-1.5 hover:bg-[#0A1F1C]/6 text-[#0A1F1C]/35"><MoreHorizontal size={14} /></button>
@@ -675,19 +675,19 @@ function ModuleDocuments() {
                       <Clock size={10} /> Pending
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5F0] px-2.5 py-0.5 text-[11px] font-semibold text-[#0B6E4F]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5F0] px-2.5 py-0.5 text-[11px] font-semibold text-[#373461]">
                       <CheckCircle2 size={10} /> Approved
                     </span>
                   )}
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <button className="flex items-center gap-1 rounded-lg border border-[#0A1F1C]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#0A1F1C]/60 hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
+                    <button className="flex items-center gap-1 rounded-lg border border-[#0A1F1C]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#0A1F1C]/60 hover:border-[#373461]/25 hover:text-[#373461] transition-colors">
                       <Eye size={11} /> View
                     </button>
                     {doc.status === "pending" && (
                       <>
-                        <button className="flex items-center gap-1 rounded-lg bg-[#0B6E4F] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#09573F] transition-colors">
+                        <button className="flex items-center gap-1 rounded-lg bg-[#373461] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#09573F] transition-colors">
                           <Check size={11} /> Approve
                         </button>
                         <button className="flex items-center gap-1 rounded-lg bg-[#B3401F] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:opacity-90 transition-colors">
@@ -725,7 +725,7 @@ function ModulePayments() {
       <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white shadow-sm overflow-hidden">
         <div className="flex items-center justify-between border-b border-[#0A1F1C]/6 px-5 py-4">
           <h3 className="font-semibold text-[#0A1F1C]">All Transactions</h3>
-          <button className="flex items-center gap-2 rounded-xl border border-[#0A1F1C]/10 px-3.5 py-2 text-[12px] font-semibold text-[#0A1F1C]/60 hover:border-[#0B6E4F]/25 transition-colors">
+          <button className="flex items-center gap-2 rounded-xl border border-[#0A1F1C]/10 px-3.5 py-2 text-[12px] font-semibold text-[#0A1F1C]/60 hover:border-[#373461]/25 transition-colors">
             <Download size={13} /> Export CSV
           </button>
         </div>
@@ -750,7 +750,7 @@ function ModulePayments() {
                 </td>
                 <td className="px-4 py-3">
                   {pay.status === "success" ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5F0] px-2.5 py-0.5 text-[11px] font-semibold text-[#0B6E4F]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5F0] px-2.5 py-0.5 text-[11px] font-semibold text-[#373461]">
                       <CheckCircle2 size={10} /> Success
                     </span>
                   ) : (
@@ -762,7 +762,7 @@ function ModulePayments() {
                 <td className="px-4 py-3 text-[#0A1F1C]/50 whitespace-nowrap">{pay.date}</td>
                 <td className="px-4 py-3">
                   {pay.status === "pending" && pay.provider === "Bank" && (
-                    <button className="rounded-lg bg-[#0B6E4F] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#09573F] transition-colors">
+                    <button className="rounded-lg bg-[#373461] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#09573F] transition-colors">
                       Confirm
                     </button>
                   )}
@@ -781,10 +781,10 @@ function ModulePayments() {
 ══════════════════════════════════════════════════════════ */
 function ModuleCompliance() {
   const STATUS_STYLE = {
-    upcoming: { bg: "#E8F5F0", color: "#0B6E4F", label: "Upcoming" },
+    upcoming: { bg: "#E8F5F0", color: "#373461", label: "Upcoming" },
     due_soon: { bg: "#FFF4E0", color: "#C07A16", label: "Due Soon" },
     overdue:  { bg: "#FBEEE9", color: "#B3401F", label: "Overdue"  },
-    completed:{ bg: "#E8F5F0", color: "#0B6E4F", label: "Done"     },
+    completed:{ bg: "#E8F5F0", color: "#373461", label: "Done"     },
   };
 
   return (
@@ -798,7 +798,7 @@ function ModuleCompliance() {
       <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white shadow-sm overflow-hidden">
         <div className="flex items-center justify-between border-b border-[#0A1F1C]/6 px-5 py-4">
           <h3 className="font-semibold text-[#0A1F1C]">Compliance Obligations</h3>
-          <button className="flex items-center gap-2 rounded-xl bg-[#0B6E4F] px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-[#09573F] transition-colors">
+          <button className="flex items-center gap-2 rounded-xl bg-[#373461] px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-[#09573F] transition-colors">
             <Send size={12} /> Send Reminders
           </button>
         </div>
@@ -830,10 +830,10 @@ function ModuleCompliance() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex gap-2">
-                      <button className="rounded-lg border border-[#0A1F1C]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#0A1F1C]/60 hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
+                      <button className="rounded-lg border border-[#0A1F1C]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#0A1F1C]/60 hover:border-[#373461]/25 hover:text-[#373461] transition-colors">
                         <Send size={10} className="inline mr-1" />Remind
                       </button>
-                      <button className="rounded-lg border border-[#0A1F1C]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#0A1F1C]/60 hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
+                      <button className="rounded-lg border border-[#0A1F1C]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#0A1F1C]/60 hover:border-[#373461]/25 hover:text-[#373461] transition-colors">
                         <CheckCircle2 size={10} className="inline mr-1" />Mark done
                       </button>
                     </div>
@@ -856,7 +856,7 @@ function ModuleAdvisors() {
     <div className="space-y-5">
       <div className="flex justify-between items-center">
         <div />
-        <button className="flex items-center gap-2 rounded-xl bg-[#0B6E4F] px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-[#09573F] transition-colors">
+        <button className="flex items-center gap-2 rounded-xl bg-[#373461] px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-[#09573F] transition-colors">
           <UserPlus size={14} /> Add advisor
         </button>
       </div>
@@ -869,7 +869,7 @@ function ModuleAdvisors() {
             <div key={adv.id} className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-5 shadow-sm hover:shadow-md transition-shadow">
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0B6E4F]/12 font-serif font-bold text-[#0B6E4F]">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#373461]/12 font-serif font-bold text-[#373461]">
                     {adv.name.split(" ").map(w=>w[0]).join("").slice(0,2)}
                   </div>
                   <div>
@@ -882,11 +882,11 @@ function ModuleAdvisors() {
 
               <div className="space-y-2 text-[12px]">
                 <div className="flex items-center gap-1.5 text-[#0A1F1C]/55">
-                  <Mail size={11} className="text-[#0B6E4F]" /> {adv.email}
+                  <Mail size={11} className="text-[#373461]" /> {adv.email}
                 </div>
                 <div className="flex items-center gap-3 text-[#0A1F1C]/55">
-                  <span className="flex items-center gap-1"><MapPin size={11} className="text-[#0B6E4F]" />{adv.location}</span>
-                  <span className="flex items-center gap-1"><Briefcase size={11} className="text-[#0B6E4F]" />{adv.dept}</span>
+                  <span className="flex items-center gap-1"><MapPin size={11} className="text-[#373461]" />{adv.location}</span>
+                  <span className="flex items-center gap-1"><Briefcase size={11} className="text-[#373461]" />{adv.dept}</span>
                 </div>
               </div>
 
@@ -901,7 +901,7 @@ function ModuleAdvisors() {
               </div>
 
               <div className="mt-4 flex gap-2">
-                <button className="flex-1 rounded-xl border border-[#0A1F1C]/10 py-2 text-[11px] font-semibold text-[#0A1F1C]/60 hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
+                <button className="flex-1 rounded-xl border border-[#0A1F1C]/10 py-2 text-[11px] font-semibold text-[#0A1F1C]/60 hover:border-[#373461]/25 hover:text-[#373461] transition-colors">
                   <Pencil size={10} className="inline mr-1" />Edit
                 </button>
                 <button className="flex-1 rounded-xl border border-[#0A1F1C]/10 py-2 text-[11px] font-semibold text-[#0A1F1C]/60 hover:border-[#B3401F]/25 hover:text-[#B3401F] transition-colors">
@@ -967,11 +967,11 @@ function ModuleSettings() {
                   <div key={label}>
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-[#0A1F1C]/35 mb-1">{label}</label>
                     <input defaultValue={value}
-                      className="w-full rounded-xl border border-[#0A1F1C]/10 bg-[#F7F9F8] px-3.5 py-2.5 text-[13px] text-[#0A1F1C] outline-none focus:border-[#0B6E4F]/40 focus:bg-white transition-colors" />
+                      className="w-full rounded-xl border border-[#0A1F1C]/10 bg-[#F7F9F8] px-3.5 py-2.5 text-[13px] text-[#0A1F1C] outline-none focus:border-[#373461]/40 focus:bg-white transition-colors" />
                   </div>
                 ))}
               </div>
-              <button className="mt-5 rounded-xl bg-[#0B6E4F] px-5 py-2.5 text-[13px] font-semibold text-white hover:bg-[#09573F] transition-colors">
+              <button className="mt-5 rounded-xl bg-[#373461] px-5 py-2.5 text-[13px] font-semibold text-white hover:bg-[#09573F] transition-colors">
                 Save changes
               </button>
             </div>
@@ -990,11 +990,11 @@ function ModuleSettings() {
                   <div key={label}>
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-[#0A1F1C]/35 mb-1">{label}</label>
                     <input type="number" defaultValue={value}
-                      className="w-full rounded-xl border border-[#0A1F1C]/10 bg-[#F7F9F8] px-3.5 py-2.5 text-[13px] text-[#0A1F1C] outline-none focus:border-[#0B6E4F]/40 transition-colors" />
+                      className="w-full rounded-xl border border-[#0A1F1C]/10 bg-[#F7F9F8] px-3.5 py-2.5 text-[13px] text-[#0A1F1C] outline-none focus:border-[#373461]/40 transition-colors" />
                   </div>
                 ))}
               </div>
-              <button className="mt-5 rounded-xl bg-[#0B6E4F] px-5 py-2.5 text-[13px] font-semibold text-white hover:bg-[#09573F] transition-colors">
+              <button className="mt-5 rounded-xl bg-[#373461] px-5 py-2.5 text-[13px] font-semibold text-white hover:bg-[#09573F] transition-colors">
                 Save thresholds
               </button>
             </div>
@@ -1022,7 +1022,7 @@ function ModuleSettings() {
                 </div>
                 <div className="flex items-center gap-3">
                   {int.status === "connected" ? (
-                    <span className="flex items-center gap-1.5 rounded-full bg-[#E8F5F0] px-3 py-1 text-[11px] font-semibold text-[#0B6E4F]">
+                    <span className="flex items-center gap-1.5 rounded-full bg-[#E8F5F0] px-3 py-1 text-[11px] font-semibold text-[#373461]">
                       <CheckCircle2 size={10} /> Connected
                     </span>
                   ) : (
@@ -1030,7 +1030,7 @@ function ModuleSettings() {
                       <XCircle size={10} /> Disconnected
                     </span>
                   )}
-                  <button className="rounded-xl border border-[#0A1F1C]/10 px-3.5 py-2 text-[12px] font-semibold text-[#0A1F1C]/60 hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
+                  <button className="rounded-xl border border-[#0A1F1C]/10 px-3.5 py-2 text-[12px] font-semibold text-[#0A1F1C]/60 hover:border-[#373461]/25 hover:text-[#373461] transition-colors">
                     {int.status === "connected" ? "Edit" : "Connect"}
                   </button>
                 </div>
@@ -1136,7 +1136,7 @@ export default function AdminLayout() {
       >
         {/* Logo */}
         <div className="flex h-16 items-center gap-3 border-b border-white/8 px-4">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0B6E4F] font-serif text-sm font-bold text-white">F</span>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#373461] font-serif text-sm font-bold text-white">F</span>
           {sidebarOpen && (
             <div className="min-w-0">
               <p className="font-serif text-[15px] font-semibold text-white truncate">Formation</p>
@@ -1161,7 +1161,7 @@ export default function AdminLayout() {
                 key={item.id}
                 onClick={() => setActiveModule(item.id)}
                 title={!sidebarOpen ? item.label : undefined}
-                className={`relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all ${isActive ? "bg-[#0B6E4F]" : "hover:bg-white/6"}`}
+                className={`relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all ${isActive ? "bg-[#373461]" : "hover:bg-white/6"}`}
               >
                 <Icon size={18} className={isActive ? "text-white shrink-0" : "shrink-0"} style={{ color: isActive ? "white" : "rgba(255,255,255,0.55)" }} />
                 {sidebarOpen && (
@@ -1189,7 +1189,7 @@ export default function AdminLayout() {
         {/* Bottom: advisor profile */}
         <div className="border-t border-white/8 p-3">
           <div className={`flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/6 cursor-pointer transition-colors ${!sidebarOpen ? "justify-center" : ""}`}>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0B6E4F]/40 text-[11px] font-bold text-white">AO</div>
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#373461]/40 text-[11px] font-bold text-white">AO</div>
             {sidebarOpen && (
               <div className="flex-1 min-w-0">
                 <p className="text-[12px] font-semibold text-white truncate">Adewale Okafor</p>
@@ -1218,11 +1218,11 @@ export default function AdminLayout() {
           <div className="relative flex-1 max-w-sm ml-4 hidden sm:block">
             <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#0A1F1C]/30" />
             <input placeholder="Search across Formation…"
-              className="w-full rounded-xl border border-[#0A1F1C]/10 bg-[#F7F9F8] py-2 pl-9 pr-4 text-[13px] outline-none focus:border-[#0B6E4F]/40 focus:bg-white transition-colors" />
+              className="w-full rounded-xl border border-[#0A1F1C]/10 bg-[#F7F9F8] py-2 pl-9 pr-4 text-[13px] outline-none focus:border-[#373461]/40 focus:bg-white transition-colors" />
           </div>
 
           <div className="ml-auto flex items-center gap-3">
-            <button className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/55 hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
+            <button className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/55 hover:border-[#373461]/25 hover:text-[#373461] transition-colors">
               <Bell size={16} />
               {notifications > 0 && (
                 <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#B3401F] text-[9px] font-bold text-white">
@@ -1230,10 +1230,10 @@ export default function AdminLayout() {
                 </span>
               )}
             </button>
-            <button className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/55 hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
+            <button className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/55 hover:border-[#373461]/25 hover:text-[#373461] transition-colors">
               <RefreshCw size={16} />
             </button>
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0B6E4F]/12 text-[11px] font-bold text-[#0B6E4F] cursor-pointer">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#373461]/12 text-[11px] font-bold text-[#373461] cursor-pointer">
               AO
             </div>
           </div>

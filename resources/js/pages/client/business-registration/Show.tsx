@@ -1,4 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
+import { route } from 'ziggy-js';
 import { getRequiredDocuments } from '@/lib/document-requirements';
 import DocumentUploader from '@/components/client/document-uploader';
 
@@ -7,12 +8,19 @@ import DocumentUploader from '@/components/client/document-uploader';
 // wrap itself in one for now; once a layout exists, wrap the returned
 // JSX in it the same way every other client page will need to.
 
-// ASSUMPTION: status/sla_status enums confirmed from
-// Admin\EngagementController::update()'s validation rules — the client
-// controller doesn't re-declare them, so borrowing from there.
+// FIXED — Engagement.status is now a rollup derived from serviceOrders
+// and can only be one of these 4 coarse values (see Engagement::status()).
 const STATUS_LABELS: Record<string, string> = {
-    draft: 'Draft',
     pending_payment: 'Pending payment',
+    in_progress: 'In progress',
+    completed: 'Completed',
+    cancelled: 'Cancelled',
+};
+
+// The old rich CAC-specific stages now live per-filing, in each
+// ServiceOrder.details.sub_status — same values Engagement.status used to
+// carry, just scoped to one service instead of the whole case.
+const SUB_STATUS_LABELS: Record<string, string> = {
     payment_received: 'Payment received',
     documents_requested: 'Documents requested',
     documents_received: 'Documents received',
@@ -20,14 +28,19 @@ const STATUS_LABELS: Record<string, string> = {
     cac_processing: 'Processing at CAC',
     cac_approved: 'Approved',
     cac_rejected: 'Rejected by CAC',
-    completed: 'Completed',
-    cancelled: 'Cancelled',
 };
 
 const SLA_LABELS: Record<string, { label: string; className: string }> = {
     on_track: { label: 'On track', className: 'text-green-700 bg-green-50' },
     at_risk: { label: 'At risk', className: 'text-amber-700 bg-amber-50' },
     breached: { label: 'Breached', className: 'text-red-700 bg-red-50' },
+};
+
+const ORDER_STATUS_CLASS: Record<string, string> = {
+    pending_payment: 'text-amber-700 bg-amber-50',
+    in_progress: 'text-blue-700 bg-blue-50',
+    completed: 'text-green-700 bg-green-50',
+    cancelled: 'text-red-700 bg-red-50',
 };
 
 // Matches the real Document model's fillable columns (no file_url —
@@ -63,6 +76,20 @@ interface ComplianceObligation {
     due_date?: string;
 }
 
+// NEW — one per Service in the purchased Package (see
+// Client\EngagementController::store()). This is now where individual
+// filing progress actually lives; engagement.status/documents_* are just
+// a rollup across these.
+interface EngagementServiceOrder {
+    id: number;
+    status: 'pending_payment' | 'in_progress' | 'completed' | 'cancelled';
+    amount: number;
+    paid: boolean;
+    details?: { sub_status?: string | null; documents_required?: number } | null;
+    service: { id: number; name: string };
+    documents?: EngagementDocument[];
+}
+
 interface Engagement {
     id: number;
     status: string;
@@ -86,6 +113,7 @@ interface Engagement {
     documents: EngagementDocument[];
     payments: EngagementPayment[];
     complianceObligations?: ComplianceObligation[];
+    serviceOrders: EngagementServiceOrder[];
 }
 
 export default function Show() {
@@ -98,6 +126,7 @@ export default function Show() {
 
     const requiredDocuments = getRequiredDocuments(engagement.package.name);
     const latestPayment = engagement.payments?.[0];
+    const serviceOrders = engagement.serviceOrders ?? [];
 
     return (
         <>
@@ -159,6 +188,36 @@ export default function Show() {
                         link for now rather than guessing at a payment action. */}
                 </div>
 
+                {/* NEW — this package bundles several filings; each now
+                    progresses independently as its own ServiceOrder, so the
+                    single status line above is only a rollup. This section
+                    is the actual per-filing detail. */}
+                {serviceOrders.length > 0 && (
+                    <div className="rounded-lg border p-4">
+                        <p className="mb-3 font-medium text-gray-900">Filings in this order</p>
+                        <ul className="space-y-3">
+                            {serviceOrders.map((so) => {
+                                const subStatus = so.details?.sub_status;
+                                return (
+                                    <li key={so.id} className="flex items-center justify-between border-b pb-3 last:border-0 last:pb-0">
+                                        <div>
+                                            <p className="text-sm font-medium text-gray-900">{so.service.name}</p>
+                                            <p className="text-xs text-gray-500">
+                                                {subStatus ? (SUB_STATUS_LABELS[subStatus] ?? subStatus) : (STATUS_LABELS[so.status] ?? so.status)}
+                                                {' · '}
+                                                {so.paid ? 'Paid' : `₦${Number(so.amount).toLocaleString()} due`}
+                                            </p>
+                                        </div>
+                                        <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${ORDER_STATUS_CLASS[so.status] ?? 'text-gray-700 bg-gray-100'}`}>
+                                            {STATUS_LABELS[so.status] ?? so.status}
+                                        </span>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </div>
+                )}
+
                 {engagement.complianceObligations && engagement.complianceObligations.length > 0 && (
                     <div className="rounded-lg border p-4">
                         <p className="mb-2 font-medium text-gray-900">Compliance obligations</p>
@@ -181,11 +240,17 @@ export default function Show() {
                         </span>
                     </div>
 
-                    {/* ASSUMPTION: DocumentUploader's exact prop names haven't
-                        been confirmed against its real source — inferring
-                        engagementId + requiredDocuments + existingDocuments
-                        from its described behavior in the handoff. Check
-                        the actual component signature and adjust. */}
+                    {/* UNRESOLVED, not guessed at: documents now attach to each
+                        ServiceOrder (see ServiceOrder::documents()), not just the
+                        Engagement — a package with several filings should really
+                        let a client upload against the specific filing a document
+                        belongs to, not one undifferentiated pile. Doing that
+                        properly needs (a) DocumentUploader's real prop signature,
+                        which still isn't confirmed, and (b) the actual upload
+                        route for a ServiceOrder's documents, which I don't have.
+                        Left as the original engagement-wide uploader for now —
+                        it still works via Engagement::documents(), just without
+                        per-filing granularity. */}
                     <DocumentUploader
                         engagementId={engagement.id}
                         requiredDocuments={requiredDocuments}

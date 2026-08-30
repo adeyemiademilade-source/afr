@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers\Client;
 
-use App\Http\Controllers\Concerns\InitializesPaystackPayment;
 use App\Http\Controllers\Controller;
+use App\Models\Document;
 use App\Models\Service;
 use App\Models\ServiceOrder;
-use App\Services\PaystackService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rule;
@@ -21,10 +20,6 @@ use Inertia\Response;
  */
 class ServiceOrderController extends Controller
 {
-    use InitializesPaystackPayment;
-
-    public function __construct(protected PaystackService $paystack) {}
-
     /**
      * Browse the service catalog — a separate page from "my orders".
      */
@@ -47,9 +42,12 @@ class ServiceOrderController extends Controller
         return Inertia::render('client/services/Browse', [
             'services' => $services,
             'filters' => $request->only(['search']),
-            'engagements' => $client->engagements()
-                ->whereNotIn('status', ['completed', 'cancelled'])
-                ->get(['id', 'reference']),
+            // FIXED — Engagement.status was dropped (see the service-order
+            // unification for business registration). "Open" (still needs
+            // attention, safe to attach a new a-la-carte order to) now
+            // means "has at least one serviceOrder that isn't completed/
+            // cancelled" — Engagement::scopeOpen() carries that query.
+            'engagements' => $client->engagements()->open()->get(['id', 'reference']),
         ]);
     }
 
@@ -95,12 +93,32 @@ class ServiceOrderController extends Controller
             'service_id' => ['required', Rule::exists('services', 'id')->where('is_active', true)],
             'engagement_id' => ['nullable', Rule::exists('engagements', 'id')->where('client_id', $client->id)],
             'notes' => ['nullable', 'string'],
-            'pay_now' => ['boolean'],
+            // Dynamic intake answers from New.tsx's per-service questions
+            // step — shape isn't validated key-by-key against the
+            // service's intake_schema here, same "trust the JSON, degrade
+            // gracefully" stance as the admin textarea. Stored as-is
+            // under details.answers.
+            'answers' => ['nullable', 'array'],
+            'answers.*' => ['nullable', 'string'],
+            // Documents collected in the same wizard step — required-slot
+            // uploads carry `type` matching an entry from the service's
+            // resolved intake_required_documents (its own override if one
+            // is set, otherwise its ServiceType's — see
+            // Service::getIntakeRequiredDocumentsAttribute()); client-added
+            // extras (the "+" button) carry `type` = 'other' and a
+            // free-text `description` instead, since they have no
+            // predefined schema entry to identify them by. Entries with no
+            // file attached are just skipped rather than rejected — an
+            // unfilled optional slot isn't an error.
+            'documents' => ['nullable', 'array'],
+            'documents.*.type' => ['nullable', 'string', 'max:255'],
+            'documents.*.description' => ['nullable', 'string', 'max:500'],
+            'documents.*.file' => ['nullable', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png'],
         ]);
 
         $service = Service::findOrFail($validated['service_id']);
 
-        $order = ServiceOrder::create([
+        $serviceOrder = ServiceOrder::create([
             'client_id' => $client->id,
             'engagement_id' => $validated['engagement_id'] ?? null,
             'service_id' => $service->id,
@@ -108,16 +126,29 @@ class ServiceOrderController extends Controller
             'status' => 'pending_payment',
             'amount' => $service->price,
             'paid' => false,
+            'details' => ! empty($validated['answers']) ? ['answers' => $validated['answers']] : null,
         ]);
 
-        // The public virtual-address CTA modal (and any other public
-        // "buy this service now" flow) creates the order and pays for it
-        // in a single request — it has no portal page to land on between
-        // creating the order and initiating payment, so it flags pay_now
-        // instead of relying on a second visit to
-        // PaystackPaymentController::initialize().
-        if ($request->boolean('pay_now')) {
-            return $this->initializePaystackPayment($request, $order, 'service-order');
+        foreach ($validated['documents'] ?? [] as $doc) {
+            if (empty($doc['file'])) {
+                continue;
+            }
+
+            $file = $doc['file'];
+            $path = $file->store('documents/service-order/' . $serviceOrder->id, 'local');
+
+            Document::create([
+                'client_id' => $client->id,
+                'documentable_type' => ServiceOrder::class,
+                'documentable_id' => $serviceOrder->id,
+                'type' => $doc['type'] ?? 'other',
+                'description' => $doc['description'] ?? null,
+                'file_path' => $path,
+                'original_filename' => $file->getClientOriginalName(),
+                'mime_type' => $file->getMimeType(),
+                'size_bytes' => $file->getSize(),
+                'status' => 'pending',
+            ]);
         }
 
         return redirect()->route('portal.services.index')->with('status', 'Service order submitted.');

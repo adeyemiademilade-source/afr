@@ -27,7 +27,7 @@ import {
 
 const COLORS = {
     sidebarBg: "#1b1935",
-    green:     "#0B6E4F",
+    green:     "#373461",
     gold:      "#D4A954",
     navy:      "#1A3A5C",
     red:       "#B3401F",
@@ -320,7 +320,7 @@ export const Data = {
     ],
     C: {
         sidebarBg: "#1b1935",
-        green:     "#0B6E4F",
+        green:     "#373461",
         gold:      "#D4A954",
         navy:      "#1A3A5C",
         red:       "#B3401F",

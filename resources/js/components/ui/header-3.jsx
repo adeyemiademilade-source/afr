@@ -1,5 +1,6 @@
 import { Head, usePage } from '@inertiajs/react';
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { motion, AnimatePresence } from "motion/react";
 import {
   Search, ChevronDown, Menu, X, ShieldCheck, BadgeCheck, Star,
   FileText, Building2, Users, Globe2, Palette, Monitor, BookOpen,
@@ -9,6 +10,7 @@ import Logo from '../../../assets/img/logo.jpg';
 import LoanImg from '../../../assets/img/loan-bg.jpg';
 import SavingsImg from '../../../assets/img/savings-bg.jpg';
 import ServicesDropdownPanel from '@/components/ui/service-drop-down';
+import OrderModal, { consumeOrderModalResume } from '@/components/ui/order-modal';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -139,12 +141,16 @@ const TRUST_POINTS = [
 /* ─── Dropdown panel ─────────────────────────────────────────────────── */
 function DropdownPanel({ item, onClose }) {
   return (
-    <div
-      className="absolute left-1/2 top-full z-50 mt-2 w-max min-w-[560px] max-w-[860px] -translate-x-1/2 overflow-hidden rounded-2xl bg-white shadow-xl shadow-[#0A1F1C]/10"
+    <motion.div
+      initial={{ opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -8 }}
+      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+      className="absolute left-1/2 top-full z-50 mt-2 w-max min-w-[min(560px,calc(100vw-2rem))] max-w-[min(860px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-2xl bg-white shadow-xl shadow-[#0A1F1C]/10"
       onMouseLeave={onClose}
     >
-      <div className="flex gap-6">
-        {item.imgSrc && (<img src={item.imgSrc} className="max-w-60 h-fit rounded-lg" />)}
+      <div className="flex flex-wrap gap-6">
+        {item.imgSrc && (<img src={item.imgSrc} className="max-w-52 h-fit rounded-lg" />)}
         <div className={`grid gap-0 divide-x divide-[#0A1F1C]/6 ${item.groups.length === 1 ? "grid-cols-1" : item.groups.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
           {item.groups.map((group) => (
             <div key={group.heading} className="p-5">
@@ -200,7 +206,7 @@ function DropdownPanel({ item, onClose }) {
           <ArrowRight size={13} />
         </a>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -284,9 +290,31 @@ export default function FormationHeader() {
   const [checkState, setCheckState] = useState("idle");
   const navRef = useRef(null);
   const [scrolled, setScrolled] = useState(false);
+  const [orderModalOpen, setOrderModalOpen] = useState(false);
+  // True only when the modal is being reopened right after an inline
+  // sign-in/sign-up triggered by this same button — see
+  // consumeOrderModalResume()'s doc comment in order-modal.tsx for why
+  // this round-trip is necessary (Header isn't a persistent Inertia
+  // layout, so it fully remounts on that redirect and loses the "modal
+  // was open" state otherwise).
+  const [orderModalResumed, setOrderModalResumed] = useState(false);
 
   const getInitials = useInitials();
 
+  function openOrderModal() {
+    setMenuOpen(false);
+    setOrderModalOpen(true);
+  }
+
+  // Runs once on mount — if we're back here because
+  // order-modal.tsx just sent the user off to sign in/up inline, reopen
+  // the modal straight past the auth gate.
+  useEffect(() => {
+    if (consumeOrderModalResume()) {
+      setOrderModalResumed(true);
+      setOrderModalOpen(true);
+    }
+  }, []);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -334,14 +362,25 @@ export default function FormationHeader() {
 
   return (
 
-    <header className="w-full font-sans bg-white border-b border-[#0A1F1C]/10 text-slate-800" ref={navRef}>
+    <motion.header
+      initial={{ opacity: 0, y: -16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      className="w-full font-sans bg-white border-b border-[#0A1F1C]/10 text-slate-800"
+      ref={navRef}
+    >
       {/* 1. TOP UTILITY BAR */}
-      <div className="bg-slate-900 sticky  text-slate-300 text-xs py-2 px-4 sm:px-6 lg:px-8 border-b border-slate-800">
-        <div className="max-w-7xl mx-auto flex justify-between items-center ">
+      {/* Note: this previously had a bare `sticky` class with no top/bottom
+          offset — per the CSS spec, sticky positioning needs a threshold to
+          know when to stick, so without one it behaves as static and never
+          actually sticks. Removed as dead code; the bar underneath handles
+          the "fixed on scroll" behavior via the `scrolled` state instead. */}
+      <div className="bg-slate-900 text-slate-300 text-xs py-2 px-4 sm:px-6 lg:px-8 border-b border-slate-800">
+        <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-y-1.5 gap-x-4">
           <div className="flex items-center space-x-4">
             <a href="tel:02071128684" className="flex items-center space-x-1.5 hover:text-blue-400 transition-colors">
-              <Phone size={13} className="text-blue-400" />
-              <span className="font-semibold tracking-wide">0207 112 8684</span>
+              <Phone size={13} className="text-blue-400 shrink-0" />
+              <span className="font-semibold tracking-wide whitespace-nowrap">0207 112 8684</span>
             </a>
             <span className="hidden md:inline text-slate-500">|</span>
             <span className="hidden md:inline text-slate-400">Mon - Fri: 9:00 AM - 6:00 PM GMT</span>
@@ -417,9 +456,11 @@ export default function FormationHeader() {
                   </button>
 
                   {/* Dropdown */}
-                  {isActive && item.label !== "Services" && item.groups && (
-                    <DropdownPanel item={item} onClose={() => setActiveNav(null)} />
-                  )}
+                  <AnimatePresence>
+                    {isActive && item.label !== "Services" && item.groups && (
+                      <DropdownPanel item={item} onClose={() => setActiveNav(null)} />
+                    )}
+                  </AnimatePresence>
                   {isActive && item.label === "Services" && (
                     <ServicesDropdownPanel />
                   )}
@@ -430,9 +471,13 @@ export default function FormationHeader() {
 
           {/* Right actions */}
           <div className="hidden items-center gap-5 lg:flex">
-            <a href="/business-registration" className="rounded-full bg-[#373461] px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-[#423d9c] active:scale-95">
-              Register new business
-            </a>
+            <button
+              type="button"
+              onClick={openOrderModal}
+              className="rounded-full bg-[#373461] px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-[#423d9c] active:scale-95"
+            >
+              Order a service
+            </button>
           </div>
 
           {/* Mobile hamburger */}
@@ -445,6 +490,11 @@ export default function FormationHeader() {
           </button>
         </div>
       </div>
+      {/* Spacer: the nav row above switches to `fixed` once `scrolled` is
+          true, taking it out of document flow. Without this, the page
+          content below would jump up by the header's height (h-20) every
+          time that happens. */}
+      {scrolled && <div className="h-20" aria-hidden="true" />}
 
       {/* ── Mobile menu ── */}
       <div
@@ -468,20 +518,30 @@ export default function FormationHeader() {
                 <Phone size={15} className="text-[#373461]" />
                 0800 123 4567
               </a>
-              { auth.user ? (
-                <a href="/business-registration" className="w-full rounded-full bg-[#373461] px-5 py-3 text-[15px] font-semibold text-white">
-                  Register new business
-                </a>
-              ) : (
-                <a href="/business-registration" className="w-full rounded-full bg-[#373461] px-5 py-3 text-[15px] font-semibold text-white">
-                  Register new business
-                </a>
-              )}
+              <button
+                type="button"
+                onClick={openOrderModal}
+                className="w-full rounded-full bg-[#373461] px-5 py-3 text-[15px] font-semibold text-white"
+              >
+                Order a service
+              </button>
             </div>
           </div>
         </div>
       </div>
-    </header>
+
+      <AnimatePresence>
+        {orderModalOpen && (
+          <OrderModal
+            initialAuthed={orderModalResumed}
+            onClose={() => {
+              setOrderModalOpen(false);
+              setOrderModalResumed(false);
+            }}
+          />
+        )}
+      </AnimatePresence>
+    </motion.header>
 
 
   );

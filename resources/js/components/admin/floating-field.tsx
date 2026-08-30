@@ -5,13 +5,13 @@ const baseField =
 
 const baseLabel =
   "pointer-events-none absolute left-3 top-3.5 text-[13.5px] text-[#0A1F1C]/40 transition-all " +
-  "peer-focus:top-2 peer-focus:text-[11px] peer-focus:text-[#0F3D2E] " +
+  "peer-focus:top-2 peer-focus:text-[11px] peer-focus:text-[#373461] " +
   "peer-[:not(:placeholder-shown)]:top-2 peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:text-[#0A1F1C]/50";
 
 function borderClasses(error?: string) {
   return error
     ? "border-[#B3401F] focus:border-[#B3401F] focus:ring-[#B3401F]/25"
-    : "border-[#0A1F1C]/12 focus:border-[#0F3D2E] focus:ring-[#0F3D2E]/20";
+    : "border-[#0A1F1C]/12 focus:border-[#373461] focus:ring-[#373461]/20";
 }
 
 interface FieldWrapperProps {

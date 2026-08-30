@@ -74,7 +74,7 @@ export function NotificationBell() {
     return (
         <DropdownMenu open={open} onOpenChange={handleOpenChange}>
             <DropdownMenuTrigger asChild>
-                <button className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/50 hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
+                <button className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/50 hover:border-[#373461]/25 hover:text-[#373461] transition-colors">
                     <Bell size={16} />
                     {unreadCount > 0 && (
                         <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#B3401F] text-[9px] font-bold text-white">
@@ -89,7 +89,7 @@ export function NotificationBell() {
                     {unreadCount > 0 && (
                         <button
                             onClick={markAllAsRead}
-                            className="flex items-center gap-1 text-xs font-medium text-[#0B6E4F] hover:underline"
+                            className="flex items-center gap-1 text-xs font-medium text-[#373461] hover:underline"
                         >
                             <Check size={12} />
                             Mark all read
@@ -117,7 +117,7 @@ export function NotificationBell() {
                                 onClick={() => markAsRead(notification)}
                                 className={cn(
                                     'flex w-full items-start gap-2.5 border-b border-[#0A1F1C]/5 px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-[#F7F9F8]',
-                                    !notification.read_at && 'bg-[#0B6E4F]/[0.04]',
+                                    !notification.read_at && 'bg-[#373461]/[0.04]',
                                 )}
                             >
                                 <Icon size={14} className="mt-0.5 shrink-0 text-[#0A1F1C]/35" />
@@ -132,7 +132,7 @@ export function NotificationBell() {
                                     </span>
                                     <span className="text-[11px] text-[#0A1F1C]/35">{timeAgo(notification.created_at)}</span>
                                 </div>
-                                {!notification.read_at && <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0B6E4F]" />}
+                                {!notification.read_at && <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#373461]" />}
                             </button>
                         );
                     })}
@@ -140,7 +140,7 @@ export function NotificationBell() {
 
                 <Link
                     href="/notifications"
-                    className="block border-t border-[#0A1F1C]/10 px-4 py-2.5 text-center text-xs font-medium text-[#0B6E4F] hover:underline"
+                    className="block border-t border-[#0A1F1C]/10 px-4 py-2.5 text-center text-xs font-medium text-[#373461] hover:underline"
                 >
                     View all notifications
                 </Link>

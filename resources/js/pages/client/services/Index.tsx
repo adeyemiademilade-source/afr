@@ -13,7 +13,7 @@ export default function Index({ orders }: { orders: any }) {
 
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-[16px] font-semibold">Your service orders</h1>
-        <Link href={route("portal.services.browse")} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+        <Link href={route("portal.services.browse")} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
           Browse services
         </Link>
       </div>
@@ -36,7 +36,9 @@ export default function Index({ orders }: { orders: any }) {
                 <td className="px-4 py-3">{o.service?.name}</td>
                 <td className="px-4 py-3">
                   {o.paid ? (
-                    <span className="text-[12px] font-semibold text-[#0B6E4F]">Paid</span>
+                    <span className="text-[12px] font-semibold text-[#373461]">Paid</span>
+                  ) : o.amount == null ? (
+                    <span className="text-[12px] font-semibold text-[#8A6D1D]">Awaiting quote</span>
                   ) : (
                     <span className="text-[12px] font-semibold text-[#B3401F]">₦{Number(o.amount).toLocaleString()} due</span>
                   )}

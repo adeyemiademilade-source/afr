@@ -24,6 +24,7 @@ class ModuleSeeder extends Seeder
             ['key' => 'payments', 'label' => 'Payments', 'description' => 'Payment history and bank-transfer confirmation.', 'route_name' => 'admin.payments.index', 'roles' => [$admin, $staff]],
             ['key' => 'compliance-obligations', 'label' => 'Compliance Obligations', 'description' => "What's due, overdue, or upcoming.", 'route_name' => 'admin.compliance-obligations.index', 'roles' => [$admin, $staff, $vendor]],
             ['key' => 'cac-name-searches', 'label' => 'CAC Name Searches', 'description' => 'Business-name availability checks run through the public search tool.', 'route_name' => 'admin.cac-name-searches.index', 'roles' => [$admin, $staff, $agent]],
+            ['key' => 'domain-name-searches', 'label' => 'Domain Name Searches', 'description' => 'Domain availability checks run from the client order wizard.', 'route_name' => 'admin.domain-name-searches.index', 'roles' => [$admin, $staff, $agent]],
             ['key' => 'branding-orders', 'label' => 'Branding Orders', 'description' => 'Logo / brand-kit orders.', 'route_name' => 'admin.branding-orders.index', 'roles' => [$admin, $agent]],
             ['key' => 'locations', 'label' => 'Locations', 'description' => 'Physical addresses for virtual address orders.', 'route_name' => 'admin.locations.index', 'roles' => [$admin, $staff]],
             ['key' => 'virtual-address', 'label' => 'Virtual Address Orders', 'description' => 'Virtual address subscriptions.', 'route_name' => 'admin.virtual-address.index', 'roles' => [$admin, $agent, $vendor]],

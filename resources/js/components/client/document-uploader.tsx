@@ -1,4 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
+import { route } from 'ziggy-js';
 import { FormEvent } from 'react';
 import { documentTypeLabel } from '@/lib/document-requirements';
 
@@ -38,7 +39,7 @@ function UploadRow({
     requirement: RequiredDocument;
     existing?: ExistingDocument;
 }) {
-    const { data, setData, post, processing, errors, reset } = useForm<{
+    const { data, setData, post, processing, progress, errors, reset } = useForm<{
         engagement_id: number;
         type: string;
         file: File | null;
@@ -97,20 +98,31 @@ function UploadRow({
             </div>
 
             {canUpload ? (
-                <form onSubmit={submit} className="flex items-center gap-2">
-                    <input
-                        type="file"
-                        accept=".pdf,.jpg,.jpeg,.png"
-                        onChange={(e) => setData('file', e.target.files?.[0] ?? null)}
-                        className="text-sm"
-                    />
-                    <button
-                        type="submit"
-                        disabled={processing || !data.file}
-                        className="rounded bg-gray-900 px-3 py-1.5 text-sm text-white disabled:opacity-50"
-                    >
-                        Upload
-                    </button>
+                <form onSubmit={submit} className="flex flex-col items-end gap-2">
+                    <div className="flex items-center gap-2">
+                        <input
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png"
+                            onChange={(e) => setData('file', e.target.files?.[0] ?? null)}
+                            disabled={processing}
+                            className="text-sm"
+                        />
+                        <button
+                            type="submit"
+                            disabled={processing || !data.file}
+                            className="rounded bg-gray-900 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+                        >
+                            {processing ? `Uploading… ${progress?.percentage ?? 0}%` : 'Upload'}
+                        </button>
+                    </div>
+                    {processing && (
+                        <div className="h-1.5 w-40 overflow-hidden rounded-full bg-gray-200">
+                            <div
+                                className="h-full rounded-full bg-gray-900 transition-all"
+                                style={{ width: `${progress?.percentage ?? 0}%` }}
+                            />
+                        </div>
+                    )}
                 </form>
             ) : existing?.status === 'pending' ? (
                 <div className="flex items-center gap-2">

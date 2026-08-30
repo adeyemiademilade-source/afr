@@ -38,7 +38,7 @@ export default function DashAlert() {
                     </div>
                     <div className="flex items-center gap-2 self-start sm:self-auto">
                     <button onClick={handleRefresh}
-                        className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/10 bg-white px-3.5 py-2.5 text-[12px] font-semibold text-[#0A1F1C]/60 shadow-sm hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
+                        className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/10 bg-white px-3.5 py-2.5 text-[12px] font-semibold text-[#0A1F1C]/60 shadow-sm hover:border-[#373461]/25 hover:text-[#373461] transition-colors">
                         <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
                         Refresh
                     </button>

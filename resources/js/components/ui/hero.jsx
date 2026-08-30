@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
+import { motion } from "motion/react";
 import { Search, ChevronDown, Menu, X, ShieldCheck, BadgeCheck, Star } from "lucide-react";
 import ImgSided from "../../../assets/img/right-img.png";
 // NOTE: adjust this path to wherever business-registration.tsx actually lives
@@ -129,14 +130,19 @@ export default function FormationHero() {
           className="pointer-events-none absolute -right-24 -top-24 h-[420px] w-[420px] rounded-full opacity-[0.06]"
           style={{
             background:
-              "radial-gradient(circle, transparent 0%, transparent 55%, #0B6E4F 56%, #0B6E4F 58%, transparent 59%)",
+              "radial-gradient(circle, transparent 0%, transparent 55%, #373461 56%, #373461 58%, transparent 59%)",
           }}
         />
 
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-12 px-6 py-14 lg:grid-cols-2 lg:gap-10 lg:px-10 lg:py-20">
           {/* ----- LEFT: copy + search ----- */}
-          <div className="relative z-10 max-w-xl">
-            
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            className="relative z-10 max-w-xl"
+          >
+
             <h1 className="mt-5 font-serif text-[2.5rem] leading-[1.08] tracking-tight text-[#0A1F1C] sm:text-5xl lg:text-[3.25rem]">
               Register your business name in Nigeria, the easy way
             </h1>
@@ -183,14 +189,14 @@ export default function FormationHero() {
                   <p
                     className={`flex items-center gap-2 text-sm font-medium ${
                       statusCopy.tone === "available"
-                        ? "text-[#0B6E4F]"
+                        ? "text-[#373461]"
                         : statusCopy.tone === "taken"
                         ? "text-[#B3401F]"
                         : "text-[#0A1F1C]/50"
                     }`}
                   >
                     {statusCopy.tone === "available" && (
-                      <span className="h-2 w-2 rounded-full bg-[#0B6E4F]" />
+                      <span className="h-2 w-2 rounded-full bg-[#373461]" />
                     )}
                     {statusCopy.tone === "taken" && (
                       <span className="h-2 w-2 rounded-full bg-[#B3401F]" />
@@ -236,10 +242,15 @@ export default function FormationHero() {
                 2,300+ businesses registered across Nigeria
               </span>
             </div>
-          </div>
+          </motion.div>
 
           {/* ----- RIGHT: corporate photo with overlapping cards ----- */}
-          <div className="relative z-10 lg:pl-4">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+            className="relative z-10 lg:pl-4"
+          >
             <div className="relative mx-auto max-w-md lg:max-w-none">
               <div className="overflow-hidden flex  ">
                 <img
@@ -264,7 +275,7 @@ export default function FormationHero() {
               <div className="absolute -bottom-7 left-4 w-[88%] max-w-xs rounded-2xl bg-white p-4 shadow-lg shadow-[#0A1F1C]/10 sm:left-[-1.5rem] sm:w-auto">
                 <div className="flex items-center gap-3">
                   <div className="flex -space-x-2">
-                    {["#0B6E4F", "#D4A954", "#0A1F1C"].map((c, i) => (
+                    {["#373461", "#D4A954", "#0A1F1C"].map((c, i) => (
                       <span
                         key={i}
                         className="h-8 w-8 rounded-full border-2 border-white"
@@ -281,7 +292,7 @@ export default function FormationHero() {
                 </div>
               </div>
             </div>
-          </div>
+          </motion.div>
         </div>
       </section>
     </div>

@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
 use App\Models\Document;
-use App\Models\Engagement;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
@@ -14,21 +13,25 @@ class DocumentController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'engagement_id' => ['required', 'exists:engagements,id'],
+            'documentable_type' => ['required', 'string', 'in:' . implode(',', array_keys(Document::DOCUMENTABLE_TYPES))],
+            'documentable_id' => ['required', 'integer'],
             'type' => ['required', 'string'],
             'file' => ['required', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png'],
         ]);
 
-        $engagement = Engagement::findOrFail($validated['engagement_id']);
         $client = $request->user()->client;
-        abort_unless($engagement->client_id === $client->id, 403);
+        abort_unless($client, 403, 'No client profile found for this account.');
+
+        $documentable = $this->resolveDocumentable($validated['documentable_type'], $validated['documentable_id']);
+        abort_unless($documentable->client_id === $client->id, 403);
 
         $file = $request->file('file');
-        $filePath = $file->store('documents/' . $engagement->id, 'local');
+        $filePath = $file->store('documents/' . $validated['documentable_type'] . '/' . $documentable->id, 'local');
 
         Document::create([
             'client_id' => $client->id,
-            'engagement_id' => $engagement->id,
+            'documentable_type' => get_class($documentable),
+            'documentable_id' => $documentable->id,
             'type' => $validated['type'],
             'file_path' => $filePath,
             'original_filename' => $file->getClientOriginalName(),
@@ -60,5 +63,17 @@ class DocumentController extends Controller
         $document->delete();
 
         return back()->with('status', 'Document removed.');
+    }
+
+    /**
+     * Resolves a whitelisted-alias/id pair to the real model — never
+     * trusts a raw class name from the request, same pattern as
+     * Client\PaymentController::resolvePayable.
+     */
+    protected function resolveDocumentable(string $alias, int $id)
+    {
+        $modelClass = Document::DOCUMENTABLE_TYPES[$alias];
+
+        return $modelClass::findOrFail($id);
     }
 }

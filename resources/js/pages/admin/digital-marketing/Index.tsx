@@ -4,24 +4,26 @@ import { useState } from "react";
 import Modal from "@/components/admin/modal";
 import Pagination from "@/components/admin/pagination";
 import { route } from "ziggy-js";
-import StatusBadge from "@/components/admin/status-badge";
-import AdminLayout from "@/layouts/admin/layout";
-
 
 const STATUS_OPTIONS = ["pending_payment", "onboarding", "in_progress", "paused", "completed", "cancelled"];
+const BILLING_CYCLES = ["one_time", "monthly", "quarterly"];
 
-export default function Index({ orders, filters, clients, engagements, packages, advisors, vendors }: { orders: any; filters: any; clients: any[]; engagements: any[]; packages: any[]; advisors: any[]; vendors: any[] }) {
+export default function Index({ orders, filters, clients, engagements, services, advisors, vendors }: { orders: any; filters: any; clients: any[]; engagements: any[]; services: any[]; advisors: any[]; vendors: any[] }) {
   const [showCreate, setShowCreate] = useState(false);
-  const [editing, setEditing] = useState(null);
+  const [editing, setEditing] = useState<any>(null);
   const [vendorPick, setVendorPick] = useState<Record<number, string>>({});
 
-  const createForm = useForm({ client_id: "", engagement_id: "", package_id: "", scope: "" });
+  const createForm = useForm({ client_id: "", engagement_id: "", service_id: "", billing_cycle: "monthly", scope: "" });
   const editForm = useForm({ status: "pending_payment", advisor_id: "", scope: "", notes: "" });
 
   function applyFilter(status: string) {
     router.get(route("admin.digital-marketing.index"), { status }, { preserveState: true });
   }
 
+  // Sends 'status' as the rich workflow value (onboarding/paused/etc.)
+  // — DigitalMarketingOrderController::update() maps it to
+  // details.sub_status and collapses the top-level status column to its
+  // coarse equivalent internally ('completed' passes through as-is).
   function updateStatus(order: any, status: string) {
     router.patch(route("admin.digital-marketing.update", order.id), { status }, { preserveScroll: true });
   }
@@ -29,9 +31,11 @@ export default function Index({ orders, filters, clients, engagements, packages,
   function assignVendor(order: any) {
     const vendorId = vendorPick[order.id];
     if (!vendorId) return;
+    // "service-order" — not "digital-marketing-order" — every order
+    // type now creates a ServiceOrder row.
     router.post(
       route("admin.job-assignments.store"),
-      { vendor_id: vendorId, assignable_type: "digital-marketing-order", assignable_id: order.id },
+      { vendor_id: vendorId, assignable_type: "service-order", assignable_id: order.id },
       { preserveScroll: true }
     );
   }
@@ -44,11 +48,11 @@ export default function Index({ orders, filters, clients, engagements, packages,
   }
 
   function openEdit(order: any) {
-    if(!order) return; // Guard clause: If there is no order provided, do nothing
+    if (!order) return;
     editForm.setData({
-      status: order.status,
+      status: order.details?.sub_status ?? order.status,
       advisor_id: order.advisor?.id || "",
-      scope: order.scope || "",
+      scope: order.details?.scope || "",
       notes: order.notes || "",
     });
     setEditing(order);
@@ -56,7 +60,7 @@ export default function Index({ orders, filters, clients, engagements, packages,
 
   function submitEdit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if(!editing) return; // Guard clause: If there is no active order being edited, do nothing
+    if (!editing) return;
     editForm.patch(route("admin.digital-marketing.update", editing.id), {
       preserveScroll: true,
       onSuccess: () => setEditing(null),
@@ -74,7 +78,7 @@ export default function Index({ orders, filters, clients, engagements, packages,
             <option value="">All statuses</option>
             {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
-            <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+            <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
             New marketing order
             </button>
         </div>
@@ -85,7 +89,7 @@ export default function Index({ orders, filters, clients, engagements, packages,
                 <tr>
                 <th className="px-4 py-3">Reference</th>
                 <th className="px-4 py-3">Client</th>
-                <th className="px-4 py-3">Package</th>
+                <th className="px-4 py-3">Service</th>
                 <th className="px-4 py-3">Cycle</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Vendor</th>
@@ -93,14 +97,18 @@ export default function Index({ orders, filters, clients, engagements, packages,
                 </tr>
             </thead>
             <tbody>
-                {orders?.data.map((o) => (
+                {orders?.data.map((o: any) => (
                 <tr key={o.id} className="border-b border-[#0A1F1C]/6 last:border-0">
                     <td className="px-4 py-3 font-medium">{o.reference}</td>
                     <td className="px-4 py-3">{o.client?.name}</td>
-                    <td className="px-4 py-3">{o.package?.name}</td>
-                    <td className="px-4 py-3 text-[#0A1F1C]/50">{o.package?.billing_cycle}</td>
+                    <td className="px-4 py-3">{o.service?.name}</td>
+                    <td className="px-4 py-3 text-[#0A1F1C]/50">{o.details?.billing_cycle}</td>
                     <td className="px-4 py-3">
-                    <select value={o.status} onChange={(e) => updateStatus(o, e.target.value)} className="rounded-lg border-none bg-transparent text-[13px] font-semibold">
+                    <select
+                        value={o.details?.sub_status ?? o.status}
+                        onChange={(e) => updateStatus(o, e.target.value)}
+                        className="rounded-lg border-none bg-transparent text-[13px] font-semibold"
+                    >
                         {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
                     </td>
@@ -152,9 +160,12 @@ export default function Index({ orders, filters, clients, engagements, packages,
                 <option value="">No engagement (standalone)</option>
                 {relevantEngagements?.map((e) => <option key={e.id} value={e.id}>{e.reference}</option>)}
                 </select>
-                <select value={createForm.data.package_id} onChange={(e) => createForm.setData("package_id", e.target.value)} className="input">
-                <option value="">Select package…</option>
-                {packages?.map((p) => <option key={p.id} value={p.id}>{p.name} — ₦{Number(p.price).toLocaleString()} / {p.billing_cycle}</option>)}
+                <select value={createForm.data.service_id} onChange={(e) => createForm.setData("service_id", e.target.value)} className="input">
+                <option value="">Select service…</option>
+                {services?.map((s) => <option key={s.id} value={s.id}>{s.name} — ₦{Number(s.price).toLocaleString()}</option>)}
+                </select>
+                <select value={createForm.data.billing_cycle} onChange={(e) => createForm.setData("billing_cycle", e.target.value)} className="input">
+                {BILLING_CYCLES.map((c) => <option key={c} value={c}>{c.replace("_", " ")}</option>)}
                 </select>
                 <textarea placeholder="Scope (e.g. 12 posts/month, 2 ad campaigns)" value={createForm.data.scope} onChange={(e) => createForm.setData("scope", e.target.value)} className="input" rows={3} />
                 <button disabled={createForm.processing} className="btn-primary">{createForm.processing ? "Creating…" : "Create order"}</button>

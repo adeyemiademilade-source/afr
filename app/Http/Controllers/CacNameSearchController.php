@@ -52,6 +52,7 @@ class CacNameSearchController extends Controller
 
         return response()->json([
             'succeeded' => true,
+            'id' => $search->id,
             'name' => $search->name,
             'entity_type' => $search->entity_type,
             'available' => $search->available,

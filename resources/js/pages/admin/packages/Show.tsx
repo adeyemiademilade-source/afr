@@ -143,7 +143,7 @@ export default function Show({ package: pkg, availableServices }: { package: Pac
           <div className="text-right">
             <span
               className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                pkg.is_active ? "bg-[#EAF4EF] text-[#0B6E4F]" : "bg-[#F1F1EF] text-[#0A1F1C]/40"
+                pkg.is_active ? "bg-[#EAE9F4] text-[#373461]" : "bg-[#F1F1EF] text-[#0A1F1C]/40"
               }`}
             >
               {pkg.is_active ? "Active" : "Inactive"}
@@ -159,7 +159,7 @@ export default function Show({ package: pkg, availableServices }: { package: Pac
             </div>
             <p className="text-[12px] text-[#0A1F1C]/40">{pkg.billing_cycle.replace("_", " ")}</p>
             {pkg.savings_amount > 0 && (
-              <p className="mt-1 text-[12.5px] font-semibold text-[#0B6E4F]">
+              <p className="mt-1 text-[12.5px] font-semibold text-[#373461]">
                 Save ₦{Number(pkg.savings_amount).toLocaleString()} ({pkg.savings_percent}%)
               </p>
             )}
@@ -181,7 +181,7 @@ export default function Show({ package: pkg, availableServices }: { package: Pac
           />
           <button
             onClick={() => setAddingService(true)}
-            className="rounded-lg bg-[#0F3D2E] px-3 py-2 text-[12.5px] font-semibold text-white"
+            className="rounded-lg bg-[#373461] px-3 py-2 text-[12.5px] font-semibold text-white"
           >
             Add service
           </button>
@@ -238,8 +238,8 @@ export default function Show({ package: pkg, availableServices }: { package: Pac
               <td></td>
             </tr>
             <tr>
-              <td colSpan={5} className="px-4 py-3 text-right font-semibold text-[#0B6E4F]">Bundle price</td>
-              <td className="px-4 py-3 font-semibold text-[#0B6E4F]">₦{Number(pkg.price).toLocaleString()}</td>
+              <td colSpan={5} className="px-4 py-3 text-right font-semibold text-[#373461]">Bundle price</td>
+              <td className="px-4 py-3 font-semibold text-[#373461]">₦{Number(pkg.price).toLocaleString()}</td>
               <td></td>
             </tr>
           </tfoot>
@@ -287,7 +287,7 @@ export default function Show({ package: pkg, availableServices }: { package: Pac
               />
               <button
                 disabled={addForm.processing || !addForm.data.service_id}
-                className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50"
+                className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50"
               >
                 {addForm.processing ? "Adding…" : "Add to package"}
               </button>

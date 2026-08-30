@@ -81,7 +81,7 @@ export default function Show({ order }: { order: any }) {
 
                 <form method="POST" action={route("portal.payments.paystack.initialize", ["branding-order", order.id])}>
                   <input type="hidden" name="_token" value={(document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content} />
-                  <button type="submit" className="w-full rounded-xl bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white">
+                  <button type="submit" className="w-full rounded-xl bg-[#373461] py-2 text-[13.5px] font-semibold text-white">
                     Pay with card
                   </button>
                 </form>

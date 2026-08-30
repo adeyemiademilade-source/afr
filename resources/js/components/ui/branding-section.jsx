@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { motion } from "motion/react";
 import {
   Palette,
   Monitor,
@@ -13,6 +14,14 @@ import {
   Handshake,
 } from "lucide-react";
 
+/* ─── Scroll-reveal helper ─────────────────────────────────────────── */
+const revealUp = {
+  initial: { opacity: 0, y: 28 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, amount: 0.2 },
+  transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
+};
+
 /**
  * Formation — Business Branding Feature Section
  * Highlights: Logo Design · Website · Business Development Brochure
@@ -21,7 +30,7 @@ import {
 
 /* ─── Logo animation data ───────────────────────────────────────────── */
 const LOGO_VARIANTS = [
-  { letter: "A", font: "serif",      bg: "#0B6E4F", text: "#FFFFFF", name: "Adaeze Foods Ltd"     },
+  { letter: "A", font: "serif",      bg: "#373461", text: "#FFFFFF", name: "Adaeze Foods Ltd"     },
   { letter: "U", font: "sans-serif", bg: "#D4A954", text: "#0A1F1C", name: "Umaru & Associates"   },
   { letter: "C", font: "serif",      bg: "#0A1F1C", text: "#D4A954", name: "Chukwu Capital Group"  },
   { letter: "F", font: "monospace",  bg: "#1A3A5C", text: "#FFFFFF", name: "Festus Digital Ltd"   },
@@ -29,7 +38,7 @@ const LOGO_VARIANTS = [
 ];
 
 const PALETTE_ROWS = [
-  ["#0B6E4F","#D4A954","#0A1F1C","#F7F5F0","#1A3A5C"],
+  ["#373461","#D4A954","#0A1F1C","#F7F5F0","#1A3A5C"],
   ["#7B2D8B","#C0392B","#E67E22","#2980B9","#27AE60"],
 ];
 
@@ -177,7 +186,7 @@ function BrowserMockup() {
             {[60,48,56,44].map((w,i) => (
               <div key={i} className="h-2 rounded-full bg-[#0A1F1C]/15" style={{ width: w }} />
             ))}
-            <div className="h-7 w-20 rounded-full bg-[#0B6E4F]" />
+            <div className="h-7 w-20 rounded-full bg-[#373461]" />
           </div>
         </div>
 
@@ -197,7 +206,7 @@ function BrowserMockup() {
 
         {/* Fake cards row */}
         <div className="grid grid-cols-3 gap-3 px-5 py-5">
-          {["#0B6E4F","#D4A954","#1A3A5C"].map((c, i) => (
+          {["#373461","#D4A954","#1A3A5C"].map((c, i) => (
             <div key={i} className="rounded-xl bg-white p-3 shadow-sm">
               <div className="mb-2 h-6 w-6 rounded-lg" style={{ background: c + "22" }}>
                 <div className="m-1 h-4 w-4 rounded" style={{ background: c }} />
@@ -267,7 +276,7 @@ function BrochureMockup() {
           <div className="mt-2 h-16 w-full overflow-hidden rounded-lg bg-white/5">
             <svg viewBox="0 0 120 60" className="h-full w-full opacity-30">
               <ellipse cx="80" cy="30" rx="50" ry="30" fill="#fff" />
-              <ellipse cx="30" cy="40" rx="30" ry="20" fill="#0B6E4F" />
+              <ellipse cx="30" cy="40" rx="30" ry="20" fill="#373461" />
             </svg>
           </div>
 
@@ -340,7 +349,7 @@ export default function BrandingSection() {
         aria-hidden="true"
         className="pointer-events-none absolute bottom-0 left-0 h-[400px] w-[400px] opacity-[0.04]"
         style={{
-          background: "radial-gradient(circle at 30% 70%, #0B6E4F 0%, transparent 60%)",
+          background: "radial-gradient(circle at 30% 70%, #373461 0%, transparent 60%)",
         }}
       />
       {/* Subtle grid */}
@@ -358,9 +367,8 @@ export default function BrandingSection() {
 
         {/* ── Section header ── */}
         <div className="mx-auto">
-            <div className="flex gap-16 w-full mx-auto mb-2">
-          {/* <span className="h-px w-10 bg-[#373461]" /> */}
-          <div className="relative bg-[#373461] flex flex-col overflow-hidden w-full rounded-3xl shadow-sm shadow-[#373461]/25">
+            <motion.div {...revealUp} className="flex flex-col md:flex-row gap-6 md:gap-10 w-full mx-auto mb-2">
+          <div className="relative bg-[#373461] flex flex-col overflow-hidden w-full md:w-auto md:shrink-0 rounded-3xl shadow-sm shadow-[#373461]/25">
             <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full opacity-10"
@@ -369,23 +377,20 @@ export default function BrandingSection() {
                     "radial-gradient(circle, transparent 0%, transparent 55%, #D4A954 56%, #D4A954 58%, transparent 59%)",
                 }}
             />
-            <h1 className="text-2xl whitespace-nowrap relative block  py-10 px-7 font-semibold tracking-tight text-center md:text-start text-white">
+            <h1 className="text-2xl relative block py-8 px-6 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white">
               Brand & Identity
             </h1>
           </div>
           <div>
-            <h2 className="font-serif text-[2.4rem] mb-4 text-center md:text-start leading-[1.1] tracking-tight text-[#0A1F1C] sm:text-5xl lg:text-[3rem]">
+            <h2 className="font-serif text-[1.9rem] mb-4 text-center md:text-start leading-[1.15] tracking-tight text-[#0A1F1C] sm:text-4xl lg:text-[3rem]">
               Your company is registered.{" "}
               <span className="italic text-[#373461]">Now make it unforgettable.</span>
             </h2>
             <div className="flex flex-col justify-center gap-5">
-              <p className="text-[16px] leading-[1.8] text-[#0A1F1C]/70">A legally constituted enterprise demands a brand presence worthy of its ambitions. Formation's creative studio delivers end-to-end identity systems — from the first mark on paper to a live digital presence.</p>          
+              <p className="text-[16px] leading-[1.8] text-[#0A1F1C]/70 text-center md:text-start">A legally constituted enterprise demands a brand presence worthy of its ambitions. Formation's creative studio delivers end-to-end identity systems — from the first mark on paper to a live digital presence.</p>
             </div>
           </div>
-        </div>
-
-
-          
+        </motion.div>
         </div>
 
         {/* ══════════════════════════════════════════════════════════
@@ -396,7 +401,12 @@ export default function BrandingSection() {
         <div className="mt-16 grid grid-cols-1 gap-5 lg:grid-cols-12 lg:grid-rows-[auto_auto]">
 
           {/* ── 01 · Logo Design ── tall card, col-span 4 ── */}
-          <div className="group relative flex flex-col overflow-hidden rounded-3xl border border-white/8 bg-[#373461] lg:col-span-4 lg:row-span-2">
+          <motion.div
+            initial={{ opacity: 0, y: 32 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            className="group relative flex flex-col overflow-hidden rounded-3xl border border-white/8 bg-[#373461] lg:col-span-4 lg:row-span-2">
             {/* Hover glow */}
             
             <div className="pointer-events-none absolute inset-0 rounded-3xl opacity-0 transition-opacity duration-500 group-hover:opacity-100"
@@ -437,10 +447,15 @@ export default function BrandingSection() {
                 </a>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* ── 02 · Website ── wide card, col-span 8, row 1 ── */}
-          <div className="group relative flex flex-col overflow-hidden rounded-3xl border border-white/8 bg-[#373461] lg:col-span-8">
+          <motion.div
+            initial={{ opacity: 0, y: 32 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+            className="group relative flex flex-col overflow-hidden rounded-3xl border border-white/8 bg-[#373461] lg:col-span-8">
             <div className="pointer-events-none absolute inset-0 rounded-3xl opacity-0 transition-opacity duration-500 group-hover:opacity-100"
               style={{ boxShadow: "inset 0 0 60px 0 rgba(209,169,84,0.08)" }} />
 
@@ -484,10 +499,15 @@ export default function BrandingSection() {
                 </div>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* ── 03 · Brochure ── wide card, col-span 8, row 2 ── */}
-          <div className="group relative flex flex-col overflow-hidden rounded-3xl border border-white/8 bg-[#373461] lg:col-span-8">
+          <motion.div
+            initial={{ opacity: 0, y: 32 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.6, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+            className="group relative flex flex-col overflow-hidden rounded-3xl border border-white/8 bg-[#373461] lg:col-span-8">
             <div className="pointer-events-none absolute inset-0 rounded-3xl opacity-0 transition-opacity duration-500 group-hover:opacity-100"
               style={{ boxShadow: "inset 0 0 60px 0 rgba(26,58,92,0.2)" }} />
 
@@ -532,12 +552,12 @@ export default function BrandingSection() {
                 </div>
               </div>
             </div>
-          </div>
+          </motion.div>
 
         </div>{/* end bento grid */}
 
         {/* ── Bundle CTA strip ── */}
-        <div className="mt-8 overflow-hidden rounded-3xl border border-white/20 bg-linear-to-r from-[#373461] via-[#373460] to-[#373461] p-8 md:p-10">
+        <motion.div {...revealUp} className="mt-8 overflow-hidden rounded-3xl border border-white/20 bg-linear-to-r from-[#373461] via-[#373460] to-[#373461] p-8 md:p-10">
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="flex items-start gap-4">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15">
@@ -576,7 +596,7 @@ export default function BrandingSection() {
               </a>
             </div>
           </div>
-        </div>
+        </motion.div>
 
       </div>
 

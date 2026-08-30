@@ -42,8 +42,8 @@ export default function RevenueChart() {
                         <p className="text-[11px] text-[#0A1F1C]/40 mt-0.5">Monthly (₦ thousands) · Jan–Jun 2025</p>
                     </div>
                     <div className="text-right">
-                        <p className="font-serif text-lg font-bold text-[#0B6E4F]">₦2.4M</p>
-                        <p className="text-[10px] text-[#0B6E4F]/70 flex items-center gap-0.5 justify-end">
+                        <p className="font-serif text-lg font-bold text-[#373461]">₦2.4M</p>
+                        <p className="text-[10px] text-[#373461]/70 flex items-center gap-0.5 justify-end">
                         <TrendingUp size={10} /> +26% MoM
                     </p>
                     </div>

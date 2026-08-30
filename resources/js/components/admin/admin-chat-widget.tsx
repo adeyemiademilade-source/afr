@@ -102,7 +102,7 @@ export default function AdminChatWidget({
                       )}
                     </div>
                     {(c.unread_count ?? 0) > 0 && (
-                      <span className="ml-2 flex-shrink-0 rounded-full bg-[#0F3D2E] px-2 py-0.5 text-[11px] font-semibold text-white">
+                      <span className="ml-2 flex-shrink-0 rounded-full bg-[#373461] px-2 py-0.5 text-[11px] font-semibold text-white">
                         {c.unread_count}
                       </span>
                     )}
@@ -117,7 +117,7 @@ export default function AdminChatWidget({
       <button
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Close messages" : "Open messages"}
-        className="relative flex h-14 w-14 items-center justify-center rounded-full bg-[#0F3D2E] text-white shadow-lg transition-transform hover:scale-105"
+        className="relative flex h-14 w-14 items-center justify-center rounded-full bg-[#373461] text-white shadow-lg transition-transform hover:scale-105"
       >
         {open ? (
           <span className="text-[20px]">✕</span>

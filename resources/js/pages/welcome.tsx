@@ -31,6 +31,7 @@ import VirtualAddressCTA from '@/components/ui/addressing-cta';
 import CtaFeature from '@/components/ui/cta-feature-1';
 import WhyFormation from '@/components/ui/why-us-feature';
 import BrandingSection from '@/components/ui/branding-section';
+import DomainSearchBlock from '@/components/ui/domain-search-block';
 import PricingSection from '@/components/ui/pricing-section';
 import AboutTeaser from '@/components/ui/about-teaser';
 import CtaFooter from '@/components/ui/cta-footer';
@@ -145,6 +146,7 @@ export default function Welcome({
             <ServiceSection />
             <VirtualAddressCTA />
             <BrandingSection />
+            <DomainSearchBlock />
             <PricingSection />
             <CtaFooter />
             <GuestChatWidget />

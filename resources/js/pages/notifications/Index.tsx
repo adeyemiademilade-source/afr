@@ -86,7 +86,7 @@ export default function NotificationsIndex({ notifications, unreadCount, filters
                         <button
                             onClick={markAllAsRead}
                             disabled={markingAll}
-                            className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/10 bg-white px-3 py-2 text-xs font-medium text-[#0B6E4F] transition-colors hover:border-[#0B6E4F]/25 disabled:opacity-50"
+                            className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/10 bg-white px-3 py-2 text-xs font-medium text-[#373461] transition-colors hover:border-[#373461]/25 disabled:opacity-50"
                         >
                             {markingAll ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
                             Mark all read
@@ -131,7 +131,7 @@ export default function NotificationsIndex({ notifications, unreadCount, filters
                                 onClick={() => markAsRead(notification)}
                                 className={cn(
                                     'flex w-full items-start gap-3 border-b border-[#0A1F1C]/5 px-4 py-3.5 text-left transition-colors last:border-b-0 hover:bg-[#F7F9F8]',
-                                    !notification.read_at && 'bg-[#0B6E4F]/[0.04]',
+                                    !notification.read_at && 'bg-[#373461]/[0.04]',
                                 )}
                             >
                                 <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F7F9F8] text-[#0A1F1C]/45">
@@ -148,7 +148,7 @@ export default function NotificationsIndex({ notifications, unreadCount, filters
                                     </span>
                                     <span className="text-[11px] text-[#0A1F1C]/35">{timeAgo(notification.created_at)}</span>
                                 </div>
-                                {!notification.read_at && <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0B6E4F]" />}
+                                {!notification.read_at && <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#373461]" />}
                             </button>
                         );
                     })}
@@ -163,7 +163,7 @@ export default function NotificationsIndex({ notifications, unreadCount, filters
                                 preserveScroll
                                 className={cn(
                                     'flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-xs font-medium transition-colors',
-                                    link.active ? 'bg-[#0B6E4F] text-white' : 'text-[#0A1F1C]/50 hover:bg-[#F7F9F8]',
+                                    link.active ? 'bg-[#373461] text-white' : 'text-[#0A1F1C]/50 hover:bg-[#F7F9F8]',
                                     !link.url && 'pointer-events-none opacity-30',
                                 )}
                                 dangerouslySetInnerHTML={{ __html: link.label }}

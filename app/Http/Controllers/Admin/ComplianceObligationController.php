@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ComplianceObligation;
+use App\Services\ComplianceObligationGenerator;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -13,7 +14,16 @@ class ComplianceObligationController extends Controller
     public function index(Request $request): Response
     {
         $obligations = ComplianceObligation::query()
-            ->with('client:id,name')
+            ->with([
+                'client:id,name',
+                'engagement:id,reference',
+                // So the index can show which specific filing generated
+                // an auto-created obligation (see
+                // ComplianceObligationGenerator) — null for anything
+                // created manually or not tied to a specific order.
+                'serviceOrder:id,service_id',
+                'serviceOrder.service:id,name',
+            ])
             ->when($request->string('status')->toString(), fn ($q, $status) =>
                 $q->where('status', $status)
             )
@@ -46,7 +56,13 @@ class ComplianceObligationController extends Controller
     }
 
     /**
-     * "Mark done" button.
+     * "Mark done" button. For an auto-generated, recurring obligation
+     * (annual returns, VAT — see ComplianceObligationGenerator), this
+     * is also what spawns the NEXT cycle: there's no scheduled job
+     * creating next month's VAT return or next year's annual return in
+     * advance, it's generated the moment the current one is closed out.
+     * No-op for manually-created obligations (no service_order_id to
+     * chain a rule from).
      */
     public function markDone(ComplianceObligation $obligation): \Illuminate\Http\RedirectResponse
     {
@@ -54,6 +70,8 @@ class ComplianceObligationController extends Controller
             'status' => 'completed',
             'completed_at' => now(),
         ]);
+
+        ComplianceObligationGenerator::generateNextCycle($obligation);
 
         return back()->with('status', 'Marked as completed.');
     }

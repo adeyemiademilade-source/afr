@@ -97,6 +97,12 @@ const PACKAGES_SECTION_NAV = [
     },
 ];
 
+// --- ADMIN NAV — deliberately untouched by the service-order
+// unification. Branding/Virtual Address/Digital Marketing keep their
+// own nav entries and admin.* routes by design (see the service-order
+// unification design doc) — only their underlying data source changed
+// (ServiceOrder filtered by ServiceType, not their own dropped tables).
+// Nothing below this comment needed to change for that reason.
 export const Data = {
     ADMIN_SIDE_NAV_ITEMS: {
         Users: USERS_SECTION_NAV,
@@ -128,6 +134,12 @@ export const Data = {
             href: "/admin/cac-name-searches",
             icon: Search,
             module: 'cac-name-searches',
+        },
+        {
+            title: 'Domain Name Searches',
+            href: "/admin/domain-name-searches",
+            icon: Globe,
+            module: 'domain-name-searches',
         },
         {
             title: 'Compliance',
@@ -204,9 +216,14 @@ export const Data = {
             icon: BookOpen,
         },
     ],
+    // Service Orders card added — it existed in NAV_ITEMS already but
+    // was missing here, which under-represented it given it's now the
+    // umbrella log for every order type per the service-order
+    // unification. Card order otherwise unchanged.
     SAMPLE_CARDS: [
         { label: "Clients",             icon: Users,       route: "admin.clients.index",              module: 'clients' },
         { label: "Engagements",         icon: Building2,   route: "admin.engagements.index",          module: 'engagements' },
+        { label: "Service Orders",      icon: ClipboardList, route: "admin.service-orders.index",     module: 'service-orders' },
         { label: "Documents",           icon: FileText,    route: "admin.documents.index",            module: 'documents' },
         { label: "Payments",            icon: CreditCard,  route: "admin.payments.index",             module: 'payments' },
         { label: "Compliance",          icon: ShieldCheck, route: "admin.compliance-obligations.index", module: 'compliance-obligations' },
@@ -216,10 +233,20 @@ export const Data = {
         { label: "Packages",            icon: PackageIcon, route: "admin.packages.index",              module: 'packages' },
         { label: "Advisors",            icon: UserCog,     route: "admin.advisors.index",              module: 'advisors' },
     ],
-    // Client-portal sidebar (routes/client.php, prefix('portal'),
-    // role:client only). Unlike the admin nav above, none of this is
-    // module-gated — the client route group has no `module:` middleware
-    // at all, so every item here is visible to any authenticated client.
+    // --- CLIENT PORTAL NAV — redressed for the service-order
+    // unification (routes/client.php). Business Registration/Virtual
+    // Address/Branding/Digital Marketing used to each be a distinct
+    // nav destination; Virtual Address/Branding/Digital Marketing no
+    // longer are — their routes now just Route::redirect() straight to
+    // "My Orders" (portal.services.index), so linking to them from the
+    // nav would mean three items that all land on the same page as one
+    // click through a redirect. Removed, replaced with one "New Order"
+    // entry pointing at the unified wizard (portal.orders.new), which
+    // previously had no nav entry at all despite being the actual entry
+    // point for every order type going forward. Business Registration
+    // stays as its own item — Engagement/the CAC registration flow is
+    // explicitly out of scope for the unification, still a first-class
+    // flow of its own.
     PORTAL_NAV_ITEMS: [
         {
             title: 'Dashboard',
@@ -232,19 +259,9 @@ export const Data = {
             icon: Building2,
         },
         {
-            title: 'Virtual Address',
-            href: '/portal/virtual-address',
-            icon: MapPin,
-        },
-        {
-            title: 'Branding',
-            href: '/portal/branding-orders',
-            icon: Palette,
-        },
-        {
-            title: 'Digital Marketing',
-            href: '/portal/digital-marketing',
-            icon: Megaphone,
+            title: 'New Order',
+            href: '/portal/orders/new',
+            icon: PlusCircle,
         },
         {
             title: 'Services',

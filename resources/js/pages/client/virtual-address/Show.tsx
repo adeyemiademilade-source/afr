@@ -51,7 +51,7 @@ export default function Show({ order }: { order: any }) {
           ← Back to my virtual address orders
         </Link>
         {(order.status === "expiring_soon" || order.status === "expired") && (
-          <button onClick={requestRenewal} className="rounded-xl bg-[#EAF4EF] px-4 py-2 text-[13px] font-semibold text-[#0B6E4F]">
+          <button onClick={requestRenewal} className="rounded-xl bg-[#EAE9F4] px-4 py-2 text-[13px] font-semibold text-[#373461]">
             Request renewal
           </button>
         )}
@@ -87,7 +87,7 @@ export default function Show({ order }: { order: any }) {
 
                 <form method="POST" action={route("portal.payments.paystack.initialize", ["virtual-address-order", order.id])}>
                   <input type="hidden" name="_token" value={(document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content} />
-                  <button type="submit" className="w-full rounded-xl bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white">
+                  <button type="submit" className="w-full rounded-xl bg-[#373461] py-2 text-[13.5px] font-semibold text-white">
                     Pay with card
                   </button>
                 </form>

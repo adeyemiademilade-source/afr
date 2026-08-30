@@ -6,25 +6,27 @@ use App\Models\Advisor;
 use App\Models\Client;
 use App\Models\Engagement;
 use App\Models\Package;
+use App\Models\ServiceOrder;
 use Illuminate\Database\Seeder;
 
 class EngagementSeeder extends Seeder
 {
+    protected array $slaStatuses = ['on_track', 'at_risk', 'breached'];
+
+    /**
+     * Coarse ServiceOrder statuses — each service in a seeded package's
+     * bundle gets its own, independently randomized, since a real case can
+     * have some filings done and others still pending.
+     */
+    protected array $orderStatuses = ['pending_payment', 'in_progress', 'completed', 'cancelled'];
+
     /**
      * Run the database seeds.
      */
     public function run(): void
     {
-        $statuses = [
-            'draft', 'pending_payment', 'payment_received', 'documents_requested',
-            'documents_received', 'cac_submitted', 'cac_processing', 'cac_approved',
-            'cac_rejected', 'completed', 'cancelled',
-        ];
-
-        $slaStatuses = ['on_track', 'at_risk', 'breached'];
-
         $advisors = Advisor::all();
-        $packages = Package::all();
+        $packages = Package::with('services')->get();
         $clients = Client::all();
         $reference = 1;
 
@@ -32,23 +34,38 @@ class EngagementSeeder extends Seeder
             return;
         }
 
-        $makeEngagement = function (Client $client, Package $package) use (
-            &$reference, $advisors, $statuses, $slaStatuses
-        ) {
-            $requiredDocs = fake()->numberBetween(2, 6);
+        $makeEngagement = function (Client $client, Package $package) use (&$reference, $advisors) {
+            if ($package->services->isEmpty()) {
+                return;
+            }
 
-            return Engagement::create([
+            $advisor = $advisors->random();
+
+            $engagement = Engagement::create([
                 'reference' => sprintf('ENG-%03d', $reference++),
                 'client_id' => $client->id,
-                'advisor_id' => $advisors->random()->id,
+                'advisor_id' => $advisor->id,
                 'package_id' => $package->id,
-                'status' => fake()->randomElement($statuses),
-                'sla_status' => fake()->randomElement($slaStatuses),
-                'amount' => $package->price,
-                'paid' => fake()->boolean(80),
-                'documents_required' => $requiredDocs,
-                'documents_uploaded' => fake()->numberBetween(0, $requiredDocs),
+                'sla_status' => fake()->randomElement($this->slaStatuses),
             ]);
+
+            foreach ($package->services as $service) {
+                $unitPrice = $service->pivot->price_override ?? $service->price;
+                $status = fake()->randomElement($this->orderStatuses);
+
+                ServiceOrder::create([
+                    'client_id' => $client->id,
+                    'engagement_id' => $engagement->id,
+                    'advisor_id' => $advisor->id,
+                    'service_id' => $service->id,
+                    'status' => $status,
+                    'amount' => $unitPrice * $service->pivot->quantity,
+                    'paid' => $status === 'pending_payment' ? fake()->boolean(30) : true,
+                    'details' => [
+                        'documents_required' => fake()->numberBetween(1, 3),
+                    ],
+                ]);
+            }
         };
 
         // Guaranteed coverage first: every package — including the
@@ -61,8 +78,8 @@ class EngagementSeeder extends Seeder
             $makeEngagement($clients->random(), $package);
         }
 
-        // Then layer on realistic variety: 0–2 additional engagements
-        // per client, picked from the full catalog at random.
+        // Then layer on realistic variety: 0–2 additional engagements per
+        // client, picked from the full catalog at random.
         foreach ($clients as $client) {
             $extra = fake()->numberBetween(0, 2);
 

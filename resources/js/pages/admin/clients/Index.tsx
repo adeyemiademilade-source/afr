@@ -52,11 +52,11 @@ function FloatingInput({
         onChange={onChange}
         type={type}
         placeholder=" "
-        className="peer w-full rounded-lg border border-[#0A1F1C]/12 px-3 pb-1.5 pt-4 text-[13.5px] outline-none focus:border-[#0F3D2E]"
+        className="peer w-full rounded-lg border border-[#0A1F1C]/12 px-3 pb-1.5 pt-4 text-[13.5px] outline-none focus:border-[#373461]"
       />
       <label
         className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13.5px] text-[#0A1F1C]/40 transition-all
-          peer-focus:top-2.5 peer-focus:text-[10px] peer-focus:text-[#0F3D2E]
+          peer-focus:top-2.5 peer-focus:text-[10px] peer-focus:text-[#373461]
           peer-[:not(:placeholder-shown)]:top-2.5 peer-[:not(:placeholder-shown)]:text-[10px]"
       >
         {label}
@@ -82,7 +82,7 @@ function FloatingSelect({
       <select
         value={value}
         onChange={onChange}
-        className="w-full rounded-lg border border-[#0A1F1C]/12 px-3 pb-1.5 pt-4 text-[13.5px] outline-none focus:border-[#0F3D2E]"
+        className="w-full rounded-lg border border-[#0A1F1C]/12 px-3 pb-1.5 pt-4 text-[13.5px] outline-none focus:border-[#373461]"
       >
         {options.map((s) => (
           <option key={s} value={s}>
@@ -251,7 +251,7 @@ export default function Index({ clients, filters, advisors }: { clients: any; fi
           </button>
           <button
             onClick={exportPdf}
-            className="flex items-center gap-1.5 rounded-xl bg-[#0F3D2E] px-3 py-2 text-[13px] font-semibold text-white hover:bg-[#0F3D2E]/90"
+            className="flex items-center gap-1.5 rounded-xl bg-[#373461] px-3 py-2 text-[13px] font-semibold text-white hover:bg-[#373461]/90"
           >
             <FileText size={14} /> PDF
           </button>
@@ -277,7 +277,7 @@ export default function Index({ clients, filters, advisors }: { clients: any; fi
                   <div className="text-[11px] font-medium text-[#0A1F1C]/40">{c.reference}</div>
                   <Link
                     href={route("admin.clients.show", c.id)}
-                    className="font-medium text-[#0A1F1C] hover:text-[#0F3D2E] hover:underline"
+                    className="font-medium text-[#0A1F1C] hover:text-[#373461] hover:underline"
                     title={`View ${c.name}`}
                   >
                     {c.name}
@@ -314,7 +314,7 @@ export default function Index({ clients, filters, advisors }: { clients: any; fi
                     </button>
                     <Link
                       href={route("admin.clients.show", c.id)}
-                      className="font-semibold text-[#0F3D2E]"
+                      className="font-semibold text-[#373461]"
                       title={`View ${c.name}`}
                     >
                       <Eye size={16} />
@@ -343,7 +343,7 @@ export default function Index({ clients, filters, advisors }: { clients: any; fi
               onChange={(e) => form.setData("kyc_status", e.target.value)}
               options={Object.keys(KYC_TONE)}
             />
-            <button disabled={form.processing} className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={form.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
               {form.processing ? "Saving…" : "Save changes"}
             </button>
           </form>

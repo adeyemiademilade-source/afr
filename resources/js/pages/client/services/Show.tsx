@@ -58,7 +58,17 @@ export default function Show({ order }: { order: any }) {
           <StatusBadge label={order.status} tone={STATUS_TONE[order.status]} />
         </div>
 
-        {order.status === "pending_payment" && !order.paid && (
+        {order.status === "pending_payment" && !order.paid && order.amount == null && (
+          <div className="mb-6 rounded-xl border border-[#0A1F1C]/8 p-4">
+            <div className="mb-2 text-[13px] font-semibold text-[#8A6D1D]">Awaiting quote</div>
+            <p className="text-[12.5px] text-[#0A1F1C]/60">
+              This service is priced after assessment. Our team is reviewing your request and will confirm the exact
+              price here shortly — you'll be able to pay once it's set.
+            </p>
+          </div>
+        )}
+
+        {order.status === "pending_payment" && !order.paid && order.amount != null && (
           <div className="mb-6 rounded-xl border border-[#0A1F1C]/8 p-4">
             <div className="mb-3 text-[13px] font-semibold text-[#0A1F1C]/70">
               This order is awaiting payment. Work begins once it's confirmed.
@@ -79,7 +89,7 @@ export default function Show({ order }: { order: any }) {
 
                 <form method="POST" action={route("portal.payments.paystack.initialize", ["service-order", order.id])}>
                   <input type="hidden" name="_token" value={(document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content} />
-                  <button type="submit" className="w-full rounded-xl bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white">
+                  <button type="submit" className="w-full rounded-xl bg-[#373461] py-2 text-[13.5px] font-semibold text-white">
                     Pay with card
                   </button>
                 </form>
@@ -110,7 +120,7 @@ export default function Show({ order }: { order: any }) {
 
         <div className="mb-6 grid grid-cols-2 gap-6 border-t border-[#0A1F1C]/8 pt-6 sm:grid-cols-3">
           <Field label="Service">{order.service?.name}</Field>
-          <Field label="Amount">₦{Number(order.amount).toLocaleString()}</Field>
+          <Field label="Amount">{order.amount == null ? "Awaiting quote" : `₦${Number(order.amount).toLocaleString()}`}</Field>
           <Field label="Engagement">{order.engagement?.reference ?? "Standalone"}</Field>
         </div>
 

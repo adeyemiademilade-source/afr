@@ -42,11 +42,11 @@ export default function GuestIndex({ conversations: initial, advisorId, isAdmin 
                   </div>
                 </div>
                 {c.status === "open" ? (
-                  <button onClick={() => claim(c.id)} className="rounded-lg bg-[#0F3D2E] px-3 py-1.5 text-[12.5px] font-semibold text-white">
+                  <button onClick={() => claim(c.id)} className="rounded-lg bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white">
                     Claim
                   </button>
                 ) : isAdmin || c.claimed_by_advisor_id === advisorId ? (
-                  <Link href={route("admin.guest-chat.show", c.id)} className="text-[12.5px] font-semibold text-[#0F3D2E]">
+                  <Link href={route("admin.guest-chat.show", c.id)} className="text-[12.5px] font-semibold text-[#373461]">
                     Open
                   </Link>
                 ) : null}

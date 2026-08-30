@@ -9,7 +9,7 @@ import autoTable from "jspdf-autotable";
 import { route } from "ziggy-js";
 
 const STATUS_OPTIONS = ["active", "inactive", "suspended"];
-const STATUS_COLOR = { active: "#0B6E4F", inactive: "rgba(10,31,28,0.5)", suspended: "#B3401F" };
+const STATUS_COLOR = { active: "#373461", inactive: "rgba(10,31,28,0.5)", suspended: "#B3401F" };
 
 // Floating label field — shared across the create/edit forms so every input
 // gets the same "pull up" label behaviour (label sits inside the field until
@@ -40,11 +40,11 @@ function FloatingField({
         required={required}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="peer w-full rounded-lg border border-[#0A1F1C]/12 bg-white px-3 pb-2 pt-5 text-[13.5px] text-[#0A1F1C] placeholder-transparent focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+        className="peer w-full rounded-lg border border-[#0A1F1C]/12 bg-white px-3 pb-2 pt-5 text-[13.5px] text-[#0A1F1C] placeholder-transparent focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
       />
       <label
         htmlFor={id}
-        className="pointer-events-none absolute left-3 top-2 text-[11px] font-medium text-[#0A1F1C]/40 transition-all duration-150 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-[13.5px] peer-placeholder-shown:text-[#0A1F1C]/35 peer-focus:top-2 peer-focus:translate-y-0 peer-focus:text-[11px] peer-focus:text-[#0F3D2E]"
+        className="pointer-events-none absolute left-3 top-2 text-[11px] font-medium text-[#0A1F1C]/40 transition-all duration-150 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-[13.5px] peer-placeholder-shown:text-[#0A1F1C]/35 peer-focus:top-2 peer-focus:translate-y-0 peer-focus:text-[11px] peer-focus:text-[#373461]"
       >
         {label}
       </label>
@@ -73,7 +73,7 @@ function FloatingSelect({
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="peer w-full rounded-lg border border-[#0A1F1C]/12 bg-white px-3 pb-2 pt-5 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+        className="peer w-full rounded-lg border border-[#0A1F1C]/12 bg-white px-3 pb-2 pt-5 text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
       >
         {options.map((o) => (
           <option key={o} value={o}>
@@ -83,7 +83,7 @@ function FloatingSelect({
       </select>
       <label
         htmlFor={id}
-        className="pointer-events-none absolute left-3 top-2 text-[11px] font-medium text-[#0F3D2E]/70"
+        className="pointer-events-none absolute left-3 top-2 text-[11px] font-medium text-[#373461]/70"
       >
         {label}
       </label>
@@ -195,7 +195,7 @@ function exportAdvisorsPdf(advisors: any[], analytics: { total: number; active: 
   const doc = new jsPDF({ orientation: "landscape" });
 
   doc.setFontSize(16);
-  doc.setTextColor(15, 61, 46); // #0F3D2E
+  doc.setTextColor(15, 61, 46); // #373461
   doc.text("Advisors", 14, 16);
 
   doc.setFontSize(10);
@@ -303,7 +303,7 @@ export default function Index({ advisors }: { advisors: any }) {
             {statCard("Inactive", analytics.inactive, STATUS_COLOR.inactive)}
             {statCard("Suspended", analytics.suspended, STATUS_COLOR.suspended)}
             {statCard("Open cases", `${analytics.activeCases} / ${analytics.capacity}`)}
-            {statCard("Utilization", `${analytics.utilization}%`, "#0F3D2E")}
+            {statCard("Utilization", `${analytics.utilization}%`, "#373461")}
         </div>
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -312,12 +312,12 @@ export default function Index({ advisors }: { advisors: any }) {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search name, reference, title, department…"
-                  className="w-full max-w-xs rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+                  className="w-full max-w-xs rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
                 />
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#0F3D2E] focus:outline-none focus:ring-1 focus:ring-[#0F3D2E]/20"
+                  className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
                 >
                   <option value="all">All statuses</option>
                   {STATUS_OPTIONS.map((s) => (
@@ -339,7 +339,7 @@ export default function Index({ advisors }: { advisors: any }) {
                   onCsv={() => exportAdvisorsCsv(filteredAdvisors)}
                   onPdf={() => exportAdvisorsPdf(filteredAdvisors, analytics)}
                 />
-                <button onClick={() => setCreating(true)} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+                <button onClick={() => setCreating(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
                 Add advisor
                 </button>
             </div>
@@ -397,7 +397,7 @@ export default function Index({ advisors }: { advisors: any }) {
                 <FloatingField id="create-department" label="Department" value={createForm.data.department} onChange={(v) => createForm.setData("department", v)} />
                 <FloatingField id="create-location" label="Location" value={createForm.data.location} onChange={(v) => createForm.setData("location", v)} />
                 <FloatingField id="create-max-cases" label="Max cases" type="number" value={createForm.data.max_cases} onChange={(v) => createForm.setData("max_cases", v)} />
-                <button disabled={createForm.processing} className="col-span-2 rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+                <button disabled={createForm.processing} className="col-span-2 rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
                 {createForm.processing ? "Saving…" : "Save advisor"}
                 </button>
             </form>
@@ -412,7 +412,7 @@ export default function Index({ advisors }: { advisors: any }) {
                 <FloatingField id="edit-location" label="Location" value={editForm.data.location} onChange={(v) => editForm.setData("location", v)} />
                 <FloatingSelect id="edit-status" label="Status" value={editForm.data.status} onChange={(v) => editForm.setData("status", v)} options={STATUS_OPTIONS} />
                 <FloatingField id="edit-max-cases" label="Max cases" type="number" value={editForm.data.max_cases} onChange={(v) => editForm.setData("max_cases", v)} />
-                <button disabled={editForm.processing} className="w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+                <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
                 {editForm.processing ? "Saving…" : "Save changes"}
                 </button>
             </form>

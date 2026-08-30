@@ -252,7 +252,7 @@ export default function VendorsIndex({ vendors, linkableUsers }: { vendors: Vend
                   <span
                     className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
                       v.is_active
-                        ? "bg-[#0B6E4F]/10 text-[#0B6E4F]"
+                        ? "bg-[#373461]/10 text-[#373461]"
                         : "bg-[#0A1F1C]/8 text-[#0A1F1C]/50"
                     }`}
                   >

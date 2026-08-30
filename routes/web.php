@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\CacNameSearchController;
+use App\Http\Controllers\DomainNameSearchController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PackagesPageController;
 use App\Http\Controllers\GuestChatController;
+use App\Http\Controllers\Auth\GoogleAuthController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
@@ -25,6 +27,23 @@ Route::post('cac-name-search', [CacNameSearchController::class, 'store'])
     ->middleware('throttle:10,1')
     ->name('cac-name-search.store');
 
+// Domain-availability check — same idea as cac-name-search above: open to
+// guests (no account required to check a domain). The domain-search-block
+// widget on the welcome page and the order wizard's domain-search step
+// both hit this; an account is only required once someone wants to
+// actually claim a domain, not to search one.
+Route::post('domain-name-search', [DomainNameSearchController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('domain-name-search.store');
+
+// Extension picker — one base label, checked against every active TLD in
+// the DomainTldPrice catalog at once. Higher throttle ceiling than the
+// single-domain check above since one submit fans out into several
+// provider calls server-side.
+Route::post('domain-name-search/extensions', [DomainNameSearchController::class, 'checkExtensions'])
+    ->middleware('throttle:5,1')
+    ->name('domain-name-search.extensions');
+
 Route::get('packages', [PackagesPageController::class, 'index'])->name('packages');
 Route::inertia('team', 'team')->name('team');
 Route::inertia('blog', 'blog')->name('blog');
@@ -45,6 +64,17 @@ Route::middleware('auth')->get('email/verification-status', function (Request $r
         'verified' => $request->user()->hasVerifiedEmail(),
     ]);
 })->name('verification.status');
+
+// "Continue with Google" — a second front door onto the same Fortify
+// login system (see GoogleAuthController's doc comment), so this is
+// 'guest'-only the same way Fortify's own /login and /register are:
+// nothing for an already-authenticated user to do here.
+Route::middleware('guest')->group(function () {
+    Route::get('auth/google/redirect', [GoogleAuthController::class, 'redirect'])
+        ->name('auth.google.redirect');
+    Route::get('auth/google/callback', [GoogleAuthController::class, 'callback'])
+        ->name('auth.google.callback');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');

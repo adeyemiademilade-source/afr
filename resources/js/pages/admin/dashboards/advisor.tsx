@@ -25,7 +25,7 @@ export default function AdvisorDashboard({ auth, modules }: { auth?: { user?: { 
             <Link
               key={m.route}
               href={route(m.route)}
-              className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-4 transition hover:border-[#0F3D2E]/30 hover:shadow-sm"
+              className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-4 transition hover:border-[#373461]/30 hover:shadow-sm"
             >
               <div className="text-[14px] font-semibold text-[#0A1F1C]">{m.label}</div>
               {m.description && <div className="mt-1 text-[12.5px] text-[#0A1F1C]/50">{m.description}</div>}

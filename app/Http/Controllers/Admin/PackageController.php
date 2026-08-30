@@ -15,41 +15,6 @@ use Inertia\Response;
 
 class PackageController extends Controller
 {
-    protected array $serviceTypes = [
-        'business_name',
-        'private_ltd',
-        'plc',
-        'llp',
-        'ngo_trustee',
-        'trademark',
-        'reservation',
-        'tin_vat',
-        'branding',
-        'virtual_address',
-        'digital_marketing',
-    ];
-
-    /**
-     * packages.service_type is still a standalone enum column (not the
-     * service_type_id FK that services.php uses) — this maps each enum
-     * value to its equivalent service_types.slug purely so the filter/
-     * select can show a real, admin-editable label instead of the raw
-     * enum string. Filtering itself still queries by the enum value.
-     */
-    protected array $serviceTypeSlugs = [
-        'business_name' => 'business-name',
-        'private_ltd' => 'private-limited-company',
-        'plc' => 'public-limited-company',
-        'llp' => 'limited-liability-partnership',
-        'ngo_trustee' => 'incorporated-trustees-ngo',
-        'trademark' => 'trademark',
-        'reservation' => 'name-reservation',
-        'tin_vat' => 'tin-vat',
-        'branding' => 'branding',
-        'virtual_address' => 'virtual-address',
-        'digital_marketing' => 'digital-marketing',
-    ];
-
     protected array $billingCycles = ['one_time', 'monthly', 'quarterly', 'annual'];
 
     /**
@@ -89,19 +54,23 @@ class PackageController extends Controller
      * Service type filter/select options, labelled from the live
      * service_types table (falling back to the raw enum value if a
      * matching row hasn't been seeded yet, so nothing silently disappears
-     * from the dropdown).
+     * from the dropdown). Reads Package::SERVICE_TYPE_SLUGS rather than
+     * its own copy — that's also what Package::intake_questions/
+     * intake_required_documents resolve through now, so the enum-value ->
+     * slug mapping can't drift between "what label does the filter show"
+     * and "which ServiceType's intake schema does this package inherit".
      *
      * @return array<int, array{value: string, label: string}>
      */
     protected function serviceTypeOptions(): array
     {
-        $labels = ServiceType::whereIn('slug', array_values($this->serviceTypeSlugs))
+        $labels = ServiceType::whereIn('slug', array_values(Package::SERVICE_TYPE_SLUGS))
             ->pluck('name', 'slug');
 
-        return collect($this->serviceTypes)
+        return collect(array_keys(Package::SERVICE_TYPE_SLUGS))
             ->map(fn (string $value) => [
                 'value' => $value,
-                'label' => $labels[$this->serviceTypeSlugs[$value]] ?? $value,
+                'label' => $labels[Package::SERVICE_TYPE_SLUGS[$value]] ?? $value,
             ])
             ->values()
             ->all();
@@ -220,7 +189,7 @@ class PackageController extends Controller
     protected function validatePackage(Request $request): array
     {
         return $request->validate([
-            'service_type' => ['required', Rule::in($this->serviceTypes)],
+            'service_type' => ['required', Rule::in(array_keys(Package::SERVICE_TYPE_SLUGS))],
             'name' => ['required', 'string', 'max:255'],
             'tagline' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],

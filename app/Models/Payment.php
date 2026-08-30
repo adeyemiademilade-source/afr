@@ -36,12 +36,15 @@ class Payment extends Model
      * Whitelist of what a payment can be made against — same pattern as
      * JobAssignmentController::ASSIGNABLE_TYPES. Never resolve payable_type
      * from raw request input — only through this map.
+     *
+     * branding-order / virtual-address-order / digital-marketing-order
+     * removed — BrandingOrder, VirtualAddressOrder, DigitalMarketingOrder
+     * were retired into ServiceOrder (see the service-order unification
+     * design doc). No live rows existed under the old aliases (pre-launch),
+     * so no historical payments need to keep resolving through them.
      */
     public const PAYABLE_TYPES = [
         'engagement' => Engagement::class,
-        'branding-order' => BrandingOrder::class,
-        'virtual-address-order' => VirtualAddressOrder::class,
-        'digital-marketing-order' => DigitalMarketingOrder::class,
         'service-order' => ServiceOrder::class,
     ];
 
@@ -73,9 +76,6 @@ class Payment extends Model
         
         $moduleLabel = match ($this->payable_type) {
             Engagement::class => 'Business Registration',
-            BrandingOrder::class => 'Branding Order',
-            VirtualAddressOrder::class => 'Virtual Address',
-            DigitalMarketingOrder::class => 'Digital Marketing',
             ServiceOrder::class => 'Service Order',
             default => 'Order',
         };

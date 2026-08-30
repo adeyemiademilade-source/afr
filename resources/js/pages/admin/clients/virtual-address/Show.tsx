@@ -37,7 +37,7 @@ export default function Show({ order }: { order: any }) {
           ← Back to my virtual address orders
         </Link>
         {(order.status === "expiring_soon" || order.status === "expired") && (
-          <button onClick={requestRenewal} className="rounded-xl bg-[#EAF4EF] px-4 py-2 text-[13px] font-semibold text-[#0B6E4F]">
+          <button onClick={requestRenewal} className="rounded-xl bg-[#EAE9F4] px-4 py-2 text-[13px] font-semibold text-[#373461]">
             Request renewal
           </button>
         )}

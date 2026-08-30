@@ -39,7 +39,7 @@ export default function Index({ orders, packages, engagements }: { orders: any; 
 
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-[16px] font-semibold">Your digital marketing orders</h1>
-        <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#0F3D2E] px-4 py-2 text-[13.5px] font-semibold text-white">
+        <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
           New marketing order
         </button>
       </div>
@@ -65,12 +65,12 @@ export default function Index({ orders, packages, engagements }: { orders: any; 
                 <td className="px-4 py-3 text-[#0A1F1C]/50">{o.package?.billing_cycle}</td>
                 <td className="px-4 py-3">
                   {o.paid ? (
-                    <span className="text-[12px] font-semibold text-[#0B6E4F]">Paid</span>
+                    <span className="text-[12px] font-semibold text-[#373461]">Paid</span>
                   ) : payingId === o.id ? (
                     <div className="space-y-1.5">
                       <form method="POST" action={route("portal.payments.paystack.initialize", ["digital-marketing-order", o.id])}>
                         <input type="hidden" name="_token" value={(document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content} />
-                        <button type="submit" className="w-full rounded-lg bg-[#0F3D2E] px-2 py-1 text-[12px] font-semibold text-white">Pay with card</button>
+                        <button type="submit" className="w-full rounded-lg bg-[#373461] px-2 py-1 text-[12px] font-semibold text-white">Pay with card</button>
                       </form>
                       <form onSubmit={(e) => submitPayment(o.id, e)} className="flex gap-1">
                         <input

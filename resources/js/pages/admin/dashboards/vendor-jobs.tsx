@@ -21,7 +21,7 @@ const STATUS_LABEL: Record<JobAssignment["status"], string> = {
 const STATUS_COLOR: Record<JobAssignment["status"], string> = {
   pending: "bg-[#0A1F1C]/8 text-[#0A1F1C]/60",
   in_progress: "bg-blue-500/10 text-blue-600",
-  completed: "bg-[#0B6E4F]/10 text-[#0B6E4F]",
+  completed: "bg-[#373461]/10 text-[#373461]",
   on_hold: "bg-[#B3401F]/10 text-[#B3401F]",
 };
 

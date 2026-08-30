@@ -41,11 +41,13 @@ class ServiceTypeController extends Controller
             'description' => ['nullable', 'string'],
             'is_active' => ['boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
+            'intake_schema' => ['nullable', 'string', $this->validJsonRule()],
         ]);
 
         ServiceType::create([
             ...$validated,
             'slug' => Str::slug($validated['name']),
+            'intake_schema' => $this->decodeIntakeSchema($validated['intake_schema'] ?? null),
         ]);
 
         return back();
@@ -58,10 +60,15 @@ class ServiceTypeController extends Controller
             'description' => ['nullable', 'string'],
             'is_active' => ['boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
+            'intake_schema' => ['nullable', 'string', $this->validJsonRule()],
         ]);
 
         if (isset($validated['name'])) {
             $validated['slug'] = Str::slug($validated['name']);
+        }
+
+        if (array_key_exists('intake_schema', $validated)) {
+            $validated['intake_schema'] = $this->decodeIntakeSchema($validated['intake_schema']);
         }
 
         $serviceType->update($validated);
@@ -96,5 +103,45 @@ class ServiceTypeController extends Controller
         $serviceType->update(['is_active' => ! $serviceType->is_active]);
 
         return back();
+    }
+
+    /**
+     * The admin form sends intake_schema as raw JSON text (a textarea,
+     * not structured inputs — see the design doc). This only checks it
+     * parses; it does not validate the {questions, required_documents}
+     * shape itself, since the admin is trusted to write correct keys and
+     * ServiceType::getIntakeQuestionsAttribute()/
+     * getIntakeRequiredDocumentsAttribute() both fall back to [] if a key
+     * is missing or misspelled — a malformed shape degrades gracefully
+     * rather than breaking anything downstream.
+     */
+    private function validJsonRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) {
+            if ($value === null || trim($value) === '') {
+                return;
+            }
+
+            json_decode($value, true);
+
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                $fail('The intake schema must be valid JSON.');
+            }
+        };
+    }
+
+    /**
+     * Converts the validated raw JSON string into the array the
+     * intake_schema cast expects. Assigning a raw string directly would
+     * double-encode it (the array cast json_encodes whatever it's given
+     * on save), so this must decode before it ever reaches the model.
+     */
+    private function decodeIntakeSchema(?string $raw): ?array
+    {
+        if ($raw === null || trim($raw) === '') {
+            return null;
+        }
+
+        return json_decode($raw, true);
     }
 }

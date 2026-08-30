@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
+import { motion } from "motion/react";
 import {
   ShieldCheck,
   Zap,
@@ -12,10 +13,18 @@ import {
   ChevronRight,
 } from "lucide-react";
 
+/* ─── Scroll-reveal helper ─────────────────────────────────────────── */
+const revealUp = {
+  initial: { opacity: 0, y: 28 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, amount: 0.2 },
+  transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
+};
+
 /**
  * Formation — Why Use Our Platform Section
  * Six-pillar single-row self-scrolling carousel with prev/next controls.
- * Palette: #0B6E4F · #D4A954 · #0A1F1C · #F7F5F0
+ * Palette: #373461 · #D4A954 · #0A1F1C · #F7F5F0
  */
 
 const TAGLINE = "Nigeria's corporate compliance infrastructure";
@@ -183,9 +192,25 @@ function ReasonCard({ reason, isActive }) {
 
 /* ── Main export ──────────────────────────────────────────────────── */
 export default function WhyFormation() {
-  const CARD_W      = 340;   // px — visible card width
-  const CARD_H      = 250;   // px — visible card height
-  const GAP         = 20;    // px — gap between cards
+  // Card width scales down on small screens so a card never overflows
+  // the viewport (fixed 340px was wider than most phones).
+  const [cardW, setCardW] = useState(340);
+  useEffect(() => {
+    function computeCardW() {
+      const vw = window.innerWidth;
+      if (vw < 400) return Math.round(vw - 96); // room for both edge fades
+      if (vw < 640) return 300;
+      return 340;
+    }
+    const update = () => setCardW(computeCardW());
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+
+  const CARD_W      = cardW;  // px — visible card width, responsive
+  const CARD_H      = 250;    // px — visible card height
+  const GAP         = 20;     // px — gap between cards
   const STEP        = CARD_W + GAP;
   const TOTAL       = REASONS.length;
   const AUTO_MS     = 3200;  // auto-advance interval
@@ -236,9 +261,8 @@ export default function WhyFormation() {
 
       {/* ── Company description ── */}
       <div className="mx-auto max-w-7xl px-6 pb-0 pt-20 lg:px-10 lg:pt-24">
-        <div className="flex gap-16 w-full mx-auto mb-2">
-          {/* <span className="h-px w-10 bg-[#373461]" /> */}
-          <div className="relative bg-[#373461] flex flex-col overflow-hidden w-full rounded-3xl shadow-sm shadow-[#373461]/25">
+        <motion.div {...revealUp} className="flex flex-col md:flex-row gap-6 md:gap-10 w-full mx-auto mb-2">
+          <div className="relative bg-[#373461] flex flex-col overflow-hidden w-full md:w-auto md:shrink-0 rounded-3xl shadow-sm shadow-[#373461]/25">
             <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full opacity-10"
@@ -247,39 +271,39 @@ export default function WhyFormation() {
                     "radial-gradient(circle, transparent 0%, transparent 55%, #D4A954 56%, #D4A954 58%, transparent 59%)",
                 }}
             />
-            <h1 className="text-2xl whitespace-nowrap relative block  py-10 px-7 font-semibold tracking-tight text-center md:text-start text-white">
+            <h1 className="text-2xl relative block py-8 px-6 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white">
               Why DAS Formation
             </h1>
           </div>
           <div>
-            <h2 className="font-serif text-[2.4rem] mb-4 text-center md:text-start leading-[1.1] tracking-tight text-[#0A1F1C] sm:text-5xl lg:text-[3rem]">
+            <h2 className="font-serif text-[1.9rem] mb-4 text-center md:text-start leading-[1.15] tracking-tight text-[#0A1F1C] sm:text-4xl lg:text-[3rem]">
               The institutional backbone behind{" "}
               <span className="italic text-[#373461]">Nigeria's fastest-growing enterprises</span>
             </h2>
             <div className="flex flex-col justify-center gap-5">
               {DESCRIPTION_PARAS.map((para, i) => (
-                <p key={i} className="text-[16px] leading-[1.8] text-[#0A1F1C]/70">{para}</p>
-              ))}              
+                <p key={i} className="text-[16px] leading-[1.8] text-[#0A1F1C]/70 text-center md:text-start">{para}</p>
+              ))}
             </div>
           </div>
-        </div>
+        </motion.div>
 
-        <div className="py-20 items-center flex gap-10 ">
-          
+        <motion.div {...revealUp} className="py-20 items-center flex flex-wrap gap-10 ">
+
           {/* Left */}
           <div className="w-full ">
             {/* <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-[#373461]/20 bg-white px-4 py-2 shadow-sm">
               <Award size={15} className="text-[#D4A954]" />
               <span className="text-sm font-semibold text-[#0A1F1C]">{TAGLINE}</span>
             </div> */}
-            <div className="w-full flex items-center justify-center ">
-                <div className="grid items-center grid-cols-4 gap-6 border-[#0A1F1C]/10 ">
+            <motion.div {...revealUp} className="w-full flex items-center justify-center ">
+                <div className="grid items-center grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-6 gap-y-10 border-[#0A1F1C]/10 ">
                     <StatCounter value={5200} suffix="+" label="Companies incorporated" />
                     <StatCounter value={1500} suffix="+" label="Businesses incorporated" />
                     <StatCounter value={98}   suffix="%" label="Client satisfaction rate" />
                     <StatCounter value={9}    suffix=""  label="Years of CAC expertise" />
                 </div>
-            </div>
+            </motion.div>
           </div>
 
           {/* Right */}
@@ -297,7 +321,7 @@ export default function WhyFormation() {
               </cite>
             </blockquote>
           </div> */}
-        </div>
+        </motion.div>
       </div>
 
       {/* ══════════════════════════════════
@@ -310,8 +334,8 @@ export default function WhyFormation() {
         
       >
         {/* Header row: label left · prev/next right */}
-        <div className="mb-8 flex items-center justify-between">
-          <div>
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-[200px] flex-1">
             {/* ── Progress bar (auto-scroll timer) ── */}
             <div className="h-[3px] mb-4 w-48 overflow-hidden rounded-full bg-[#0A1F1C]/10">
               <div
@@ -432,11 +456,11 @@ export default function WhyFormation() {
 
       {/* ── Regulatory trust bar ── */}
       <div className="mx-auto max-w-7xl px-6 py-14 lg:px-10 lg:py-16">
-        <div className="rounded-3xl bg-white px-8 py-10">
+        <motion.div {...revealUp} className="rounded-3xl bg-white px-8 py-10">
           <p className="mb-8 text-center text-xs font-semibold uppercase tracking-widest text-[#0A1F1C]/40">
             Regulatory accreditations &amp; institutional affiliations
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-8 lg:gap-14">
+          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-6 lg:gap-14">
             {TRUST_PARTNERS.map((p) => (
               <div key={p.abbr} className="flex flex-col items-center gap-1">
                 <span className="font-serif text-xl font-bold tracking-tight text-[#0A1F1C]/30">
@@ -448,7 +472,7 @@ export default function WhyFormation() {
               </div>
             ))}
           </div>
-        </div>
+        </motion.div>
       </div>
 
       <div className="h-px bg-linear-to-r from-transparent via-[#0A1F1C]/10 to-transparent" />

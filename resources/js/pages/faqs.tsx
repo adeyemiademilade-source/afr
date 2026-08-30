@@ -9,10 +9,52 @@ import CTAFooter from "@/components/ui/cta-footer";
 import { Head } from "@inertiajs/react";
 import ScrollMeter from "@/components/ui/scroll-meter";
 import Header3 from "@/components/ui/header-3";
+
 /**
  * Formation — FAQs Page
- * Hero + search · category tabs · accordion questions · contact CTA
+ * Updated: Responsive across screen sizes + on-scroll reveal animations.
  */
+
+/* ══════════════════════════════════════════════════════════
+   SCROLL ANIMATION WRAPPER COMPONENT
+══════════════════════════════════════════════════════════ */
+function FadeInSection({ children, className = "", delay = 0 }) {
+  const [isVisible, setVisible] = useState(false);
+  const domRef = useRef(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setVisible(true);
+            if (domRef.current) observer.unobserve(domRef.current);
+          }
+        });
+      },
+      { threshold: 0.1 }
+    );
+
+    const currentRef = domRef.current;
+    if (currentRef) observer.observe(currentRef);
+
+    return () => {
+      if (currentRef) observer.unobserve(currentRef);
+    };
+  }, []);
+
+  return (
+    <div
+      ref={domRef}
+      style={{ transitionDelay: `${delay}ms` }}
+      className={`transition-all duration-700 ease-out transform ${
+        isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
+      } ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
 
 /* ══════════════════════════════════════════════════════════
    FAQ CATEGORIES & DATA
@@ -312,18 +354,16 @@ const FAQS = [
    ACCORDION ITEM
 ══════════════════════════════════════════════════════════ */
 function AccordionItem({ faq, index, isOpen, onToggle, color }) {
-  const bodyRef = useRef(null);
-
   return (
     <div className={`border-b last:border-0 ${isOpen ? "border-[#0A1F1C]/10" : "border-[#0A1F1C]/6"}`}>
       <button
         onClick={onToggle}
-        className="flex w-full items-start justify-between gap-4 py-5 text-left"
+        className="flex w-full items-start justify-between gap-3 py-4 sm:py-5 text-left"
         aria-expanded={isOpen}
       >
-        <div className="flex items-start gap-3 min-w-0">
+        <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
           <span
-            className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
+            className="mt-0.5 flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-full text-[9px] sm:text-[10px] font-bold"
             style={{
               background: isOpen ? color + "18" : "rgba(10,31,28,0.06)",
               color: isOpen ? color : "rgba(10,31,28,0.35)",
@@ -332,14 +372,14 @@ function AccordionItem({ faq, index, isOpen, onToggle, color }) {
             {String(index + 1).padStart(2, "0")}
           </span>
           <span
-            className="text-[15px] font-semibold leading-snug transition-colors"
+            className="text-[14px] sm:text-[15px] font-semibold leading-snug transition-colors"
             style={{ color: isOpen ? "#0A1F1C" : "rgba(10,31,28,0.80)" }}
           >
             {faq.question}
           </span>
         </div>
         <span
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-all duration-300"
+          className="flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-full transition-all duration-300"
           style={{
             background: isOpen ? color : "rgba(10,31,28,0.06)",
             transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
@@ -357,8 +397,8 @@ function AccordionItem({ faq, index, isOpen, onToggle, color }) {
         }}
       >
         <div style={{ overflow: "hidden" }}>
-          <div className="pb-5 pl-9 pr-2">
-            <p className="text-[14px] leading-relaxed text-[#0A1F1C]/65">{faq.answer}</p>
+          <div className="pb-4 sm:pb-5 pl-7 sm:pl-9 pr-1 sm:pr-2">
+            <p className="text-[13px] sm:text-[14px] leading-relaxed text-[#0A1F1C]/65">{faq.answer}</p>
           </div>
         </div>
       </div>
@@ -370,7 +410,6 @@ function AccordionItem({ faq, index, isOpen, onToggle, color }) {
    MAIN PAGE
 ══════════════════════════════════════════════════════════ */
 export default function FAQsPage() {
-  const [mobileMenu, setMobileMenu]   = useState(false);
   const [activeCategory, setActiveCat] = useState("all");
   const [searchQuery, setSearch]       = useState("");
   const [openIds, setOpenIds]          = useState({});
@@ -402,280 +441,216 @@ export default function FAQsPage() {
     }
   }, [searchQuery]);
 
-  const activeCatColor = FAQ_CATEGORIES.find(c => c.id === activeCategory)?.color ?? "#34325d";
-
   return (
     <>
-
-        <Head title="Meet the team at DAS Formation">
-            <link rel="preconnect" href="https://fonts.bunny.net" />
-            <link
-                href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600"
-                rel="stylesheet"
-            />
-        </Head>
-        <style>{`
+      <Head title="Meet the team at DAS Formation">
+        <link rel="preconnect" href="https://fonts.bunny.net" />
+        <link
+          href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600"
+          rel="stylesheet"
+        />
+      </Head>
+      <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
     
         * {
-            font-family: 'Poppins', sans-serif;
+          font-family: 'Poppins', sans-serif;
         }
-    `}</style>
+      `}</style>
 
-        <div className="font-sans antialiased bg-white">
+      <div className="font-sans antialiased bg-white">
+        <ScrollMeter containerRef={null} />
+        <Header3 />
 
-            <ScrollMeter containerRef={null} />
-            <Header3 />
-
-      
-      {/* ════════════════════════════
-          HERO
-      ════════════════════════════ */}
-      <section className="relative overflow-hidden bg-linear-to-r from-[#27264b] to-[#0a0921]">        
-
-        <div className="relative z-10 mx-auto max-w-7xl px-6 py-12 lg:px-10 lg:py-18">
-          <div className="grid grid-cols-1 items-center">
-            {/* Left */}
-            <div>
-              <div className="flex items-center gap-2 mb-5">
-                <span className="h-px w-8 bg-gray-400" />
-                <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">Help Centre</span>
-              </div>
-              <h1 className="font-serif text-[3rem] leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.5rem]">
-                Frequently asked{" "}
-                <span className="italic ">questions.</span>
-              </h1>
-              <p className="mt-5 text-[17px] leading-relaxed text-white/60 max-w-4xl">
-                Answers to the most common questions about business registration, packages, compliance, tax, virtual addresses, and Formation's services.
-              </p>
-              <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2">
-                {[`${FAQS.length} questions answered`, "8 categories", "Updated June 2025"].map(t => (
-                  <span key={t} className="flex items-center gap-1.5 text-[13px] text-white/45">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#D4A954]" />{t}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Right — search */}
-            {/* <div className="lg:pl-6">
-              <label htmlFor="faq-search" className="block mb-2 text-sm font-semibold text-white/60">
-                Search all questions
-              </label>
-              <div className="relative">
-                <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/30" />
-                <input
-                  id="faq-search"
-                  type="text"
-                  value={searchQuery}
-                  onChange={e => setSearch(e.target.value)}
-                  placeholder="e.g. 'How long does registration take?'"
-                  className="w-full rounded-xl border border-white/12 bg-white/8 py-4 pl-11 pr-10 text-[15px] text-white placeholder:text-white/30 outline-none focus:border-[#D4A954]/40 focus:ring-2 focus:ring-[#D4A954]/10 transition"
-                />
-                {searchQuery && (
-                  <button onClick={() => setSearch("")}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors">
-                    <X size={16} />
-                  </button>
-                )}
-              </div>
-
-              
-              <div className="mt-4 space-y-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/30">Popular questions</p>
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    "How long does registration take?",
-                    "What documents do I need?",
-                    "Are CAC fees included?",
-                    "Can I upgrade my package?",
-                    "How do I get a TCC?",
-                  ].map(q => (
-                    <button
-                      key={q}
-                      onClick={() => setSearch(q)}
-                      className="rounded-full border border-white/12 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-white/50 hover:border-white/25 hover:text-white/80 transition-colors text-left"
-                    >
-                      {q}
-                    </button>
-                  ))}
+        {/* ════ HERO ════ */}
+        <section className="relative overflow-hidden bg-gradient-to-r from-[#27264b] to-[#0a0921]">
+          <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 py-10 sm:py-16 lg:px-10 lg:py-20">
+            <FadeInSection>
+              <div className="grid grid-cols-1 items-center">
+                <div>
+                  <div className="flex items-center gap-2 mb-4">
+                    <span className="h-px w-8 bg-gray-400" />
+                    <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">Help Centre</span>
+                  </div>
+                  <h1 className="font-serif text-3xl leading-tight sm:text-5xl lg:text-[3.5rem] tracking-tight text-white">
+                    Frequently asked <span className="italic">questions.</span>
+                  </h1>
+                  <p className="mt-4 sm:mt-5 text-sm sm:text-base lg:text-[17px] leading-relaxed text-white/60 max-w-3xl">
+                    Answers to the most common questions about business registration, packages, compliance, tax, virtual addresses, and Formation's services.
+                  </p>
+                  <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2">
+                    {[`${FAQS.length} questions answered`, "8 categories", "Updated June 2025"].map(t => (
+                      <span key={t} className="flex items-center gap-1.5 text-xs sm:text-[13px] text-white/45">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#D4A954]" />{t}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               </div>
-
-              
-              {searchQuery && (
-                <p className="mt-4 text-[13px]" style={{ color: filtered.length > 0 ? "rgba(212,169,84,0.85)" : "rgba(179,64,31,0.85)" }}>
-                  {filtered.length > 0
-                    ? `${filtered.length} question${filtered.length !== 1 ? "s" : ""} match "${searchQuery}"`
-                    : `No questions match "${searchQuery}" — try different keywords`}
-                </p>
-              )}
-            </div> */}
+            </FadeInSection>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ════════════════════════════
-          CATEGORY TABS + ACCORDION
-      ════════════════════════════ */}
-      <section className="mx-auto max-w-7xl px-6 py-16 lg:px-10 lg:py-20">
-        <div className="flex flex-col gap-10 lg:flex-row lg:gap-14">
+        {/* ════ CATEGORY TABS + ACCORDION ════ */}
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 py-10 sm:py-16 lg:px-10 lg:py-20">
+          <div className="flex flex-col gap-8 lg:flex-row lg:gap-14">
 
-          {/* ── Left sidebar: category nav ── */}
-          <aside className="sticky top-26 left-4 hidden h-[90vh] w-64 shrink-0 overflow-y-auto  lg:block xl:w-72">
-            <p className="mb-4 text-[11px] font-bold uppercase tracking-widest text-[#0A1F1C]/35">Browse by topic</p>
-            <nav className="flex flex-row flex-wrap gap-2 lg:flex-col lg:gap-1">
-              {FAQ_CATEGORIES.map(cat => {
-                const Icon = cat.icon;
-                const isActive = activeCategory === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    onClick={() => { setActiveCat(cat.id); setSearch(""); setOpenIds({}); }}
-                    className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left transition-all duration-150"
-                    style={{
-                      background: isActive ? cat.color + "12" : "transparent",
-                      border: isActive ? `1px solid ${cat.color}25` : "1px solid transparent",
-                    }}
-                  >
-                    <span
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
-                      style={{ background: isActive ? cat.color + "20" : "rgba(10,31,28,0.06)" }}
-                    >
-                      <Icon size={14} style={{ color: isActive ? cat.color : "rgba(10,31,28,0.40)" }} />
-                    </span>
-                    <span
-                      className="flex-1 text-[13px] font-semibold leading-snug"
-                      style={{ color: isActive ? cat.color : "rgba(10,31,28,0.60)" }}
-                    >
-                      {cat.label}
-                    </span>
-                    <span
-                      className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
+            {/* ── Category nav (Responsive: Scrollable on mobile, Sticky sidebar on desktop) ── */}
+            <aside className="w-full shrink-0 lg:w-64 xl:w-72 lg:sticky lg:top-28 lg:h-[80vh] lg:overflow-y-auto">
+              <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-[#0A1F1C]/35">Browse by topic</p>
+              
+              <nav className="flex flex-row overflow-x-auto pb-2 sm:pb-0 gap-2 lg:flex-col lg:gap-1 no-scrollbar">
+                {FAQ_CATEGORIES.map(cat => {
+                  const Icon = cat.icon;
+                  const isActive = activeCategory === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      onClick={() => { setActiveCat(cat.id); setSearch(""); setOpenIds({}); }}
+                      className="flex shrink-0 items-center gap-2.5 sm:gap-3 rounded-xl px-3.5 py-2.5 text-left transition-all duration-150"
                       style={{
-                        background: isActive ? cat.color + "20" : "rgba(10,31,28,0.06)",
-                        color: isActive ? cat.color : "rgba(10,31,28,0.35)",
+                        background: isActive ? cat.color + "12" : "transparent",
+                        border: isActive ? `1px solid ${cat.color}25` : "1px solid transparent",
                       }}
                     >
-                      {counts[cat.id]}
-                    </span>
-                  </button>
-                );
-              })}
-            </nav>
+                      <span
+                        className="flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-lg"
+                        style={{ background: isActive ? cat.color + "20" : "rgba(10,31,28,0.06)" }}
+                      >
+                        <Icon size={14} style={{ color: isActive ? cat.color : "rgba(10,31,28,0.40)" }} />
+                      </span>
+                      <span
+                        className="text-[12px] sm:text-[13px] font-semibold leading-snug whitespace-nowrap lg:whitespace-normal"
+                        style={{ color: isActive ? cat.color : "rgba(10,31,28,0.60)" }}
+                      >
+                        {cat.label}
+                      </span>
+                      <span
+                        className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
+                        style={{
+                          background: isActive ? cat.color + "20" : "rgba(10,31,28,0.06)",
+                          color: isActive ? cat.color : "rgba(10,31,28,0.35)",
+                        }}
+                      >
+                        {counts[cat.id]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </nav>
 
-            {/* Sidebar contact card */}
-            <div className="mt-8 hidden lg:block rounded-2xl border border-[#34325d]/20 bg-[#34325d]/5 p-5">
-              <MessageCircle size={18} className="text-[#34325d] mb-3" />
-              <p className="font-semibold text-[#0A1F1C] text-[14px]">Still have questions?</p>
-              <p className="mt-1 text-[12px] text-[#0A1F1C]/55">Our advisors are available Mon–Fri, 8am–6pm WAT.</p>
-              <div className="mt-4 space-y-2">
-                <a href="tel:+2348001234567" className="flex items-center gap-2 text-[12px] font-semibold text-[#34325d] hover:text-[#09573F] transition-colors">
-                  <Phone size={12} /> 0800 123 4567
-                </a>
-                <a href="mailto:hello@formation.ng" className="flex items-center gap-2 text-[12px] font-semibold text-[#34325d] hover:text-[#09573F] transition-colors">
-                  <Mail size={12} /> hello@formation.ng
-                </a>
+              {/* Sidebar contact card */}
+              <div className="mt-8 hidden lg:block rounded-2xl border border-[#34325d]/20 bg-[#34325d]/5 p-5">
+                <MessageCircle size={18} className="text-[#34325d] mb-3" />
+                <p className="font-semibold text-[#0A1F1C] text-[14px]">Still have questions?</p>
+                <p className="mt-1 text-[12px] text-[#0A1F1C]/55">Our advisors are available Mon–Fri, 8am–6pm WAT.</p>
+                <div className="mt-4 space-y-2">
+                  <a href="tel:+2348001234567" className="flex items-center gap-2 text-[12px] font-semibold text-[#34325d] hover:text-[#09573F] transition-colors">
+                    <Phone size={12} /> 0800 123 4567
+                  </a>
+                  <a href="mailto:hello@formation.ng" className="flex items-center gap-2 text-[12px] font-semibold text-[#34325d] hover:text-[#09573F] transition-colors">
+                    <Mail size={12} /> hello@formation.ng
+                  </a>
+                </div>
               </div>
-            </div>
-          </aside>
+            </aside>
 
-          {/* ── Right: FAQ accordion ── */}
-          <div className="flex-1 min-w-0">
-            {/* Section header */}
-            <div className="mb-6 flex items-center justify-between">
-              <div>
-                <h2 className="font-serif text-2xl font-semibold text-[#0A1F1C]">
-                  {searchQuery
-                    ? `Results for "${searchQuery}"`
-                    : FAQ_CATEGORIES.find(c => c.id === activeCategory)?.label ?? "All Questions"}
-                </h2>
-                <p className="mt-1 text-[13px] text-[#0A1F1C]/45">
-                  {filtered.length} question{filtered.length !== 1 ? "s" : ""}
-                  {(searchQuery || activeCategory !== "all") && (
+            {/* ── Right: FAQ accordion ── */}
+            <div className="flex-1 min-w-0">
+              <FadeInSection>
+                {/* Section header */}
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#0A1F1C]">
+                      {searchQuery
+                        ? `Results for "${searchQuery}"`
+                        : FAQ_CATEGORIES.find(c => c.id === activeCategory)?.label ?? "All Questions"}
+                    </h2>
+                    <p className="mt-1 text-xs sm:text-[13px] text-[#0A1F1C]/45">
+                      {filtered.length} question{filtered.length !== 1 ? "s" : ""}
+                      {(searchQuery || activeCategory !== "all") && (
+                        <button
+                          onClick={() => { setSearch(""); setActiveCat("all"); setOpenIds({}); }}
+                          className="ml-2 text-[#34325d] hover:underline"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </p>
+                  </div>
+                  {filtered.length > 0 && (
                     <button
-                      onClick={() => { setSearch(""); setActiveCat("all"); setOpenIds({}); }}
-                      className="ml-2 text-[#34325d] hover:underline"
+                      onClick={() => {
+                        const allOpen = filtered.every(f => openIds[f.id]);
+                        const next = {};
+                        filtered.forEach(f => { next[f.id] = !allOpen; });
+                        setOpenIds(next);
+                      }}
+                      className="text-xs font-semibold text-[#34325d] hover:text-[#34325d] transition-colors"
                     >
-                      Clear
+                      {filtered.every(f => openIds[f.id]) ? "Collapse all" : "Expand all"}
                     </button>
                   )}
-                </p>
-              </div>
-              {filtered.length > 0 && (
-                <button
-                  onClick={() => {
-                    const allOpen = filtered.every(f => openIds[f.id]);
-                    const next = {};
-                    filtered.forEach(f => { next[f.id] = !allOpen; });
-                    setOpenIds(next);
-                  }}
-                  className="hidden text-[12px] font-semibold text-[#34325d] hover:text-[#34325d] transition-colors sm:block"
-                >
-                  {filtered.every(f => openIds[f.id]) ? "Collapse all" : "Expand all"}
-                </button>
-              )}
-            </div>
+                </div>
 
-            {/* Accordion */}
-            {filtered.length > 0 ? (
-              <div className="rounded-3xl border border-[#0A1F1C]/8 bg-white px-6 py-2 shadow-sm">
-                {filtered.map((faq, i) => (
-                  <AccordionItem
-                    key={faq.id}
-                    faq={faq}
-                    index={i}
-                    isOpen={!!openIds[faq.id]}
-                    onToggle={() => toggleItem(faq.id)}
-                    color={FAQ_CATEGORIES.find(c => c.id === faq.category)?.color ?? "#34325d"}
-                  />
+                {/* Accordion */}
+                {filtered.length > 0 ? (
+                  <div className="rounded-2xl sm:rounded-3xl border border-[#0A1F1C]/8 bg-white px-4 sm:px-6 py-1 sm:py-2 shadow-xs">
+                    {filtered.map((faq, i) => (
+                      <AccordionItem
+                        key={faq.id}
+                        faq={faq}
+                        index={i}
+                        isOpen={!!openIds[faq.id]}
+                        onToggle={() => toggleItem(faq.id)}
+                        color={FAQ_CATEGORIES.find(c => c.id === faq.category)?.color ?? "#34325d"}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl sm:rounded-3xl border border-[#0A1F1C]/8 bg-white py-14 text-center shadow-xs px-4">
+                    <HelpCircle size={36} className="mx-auto mb-3 text-[#0A1F1C]/20" />
+                    <p className="text-sm sm:text-[15px] font-semibold text-[#0A1F1C]/50">No questions match your search.</p>
+                    <p className="mt-1 text-xs sm:text-[13px] text-[#0A1F1C]/35">Try different keywords or browse all categories.</p>
+                    <button
+                      onClick={() => { setSearch(""); setActiveCat("all"); }}
+                      className="mt-4 text-xs sm:text-[13px] font-semibold text-[#34325d] hover:underline"
+                    >
+                      Show all questions
+                    </button>
+                  </div>
+                )}
+              </FadeInSection>
+            </div>
+          </div>
+        </section>
+
+        {/* ════ QUICK FACTS STRIP ════ */}
+        <section className="bg-gray-100 border-t border-gray-200">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 py-10 sm:py-14 lg:px-10 lg:py-16">
+            <FadeInSection>
+              <p className="mb-6 sm:mb-8 text-center text-[10px] sm:text-xs font-bold uppercase tracking-widest text-[#34325d]">
+                Formation at a glance
+              </p>
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-4">
+                {[
+                  { v: "5,200+", l: "Businesses registered",      color: "#34325d" },
+                  { v: "48 hrs", l: "Avg. name registration",     color: "#34325d" },
+                  { v: "99%",    l: "Filing accuracy rate",       color: "#34325d" },
+                  { v: "₦0",     l: "Hidden charges — ever",      color: "#34325d" },
+                ].map(({ v, l, color }, idx) => (
+                  <div key={idx} className="rounded-xl sm:rounded-2xl border border-[#34325d]/20 bg-white p-4 sm:p-5 text-center shadow-2xs">
+                    <p className="font-serif text-2xl sm:text-3xl font-bold" style={{ color }}>{v}</p>
+                    <p className="mt-1 text-xs sm:text-[12px] text-[#34325d]">{l}</p>
+                  </div>
                 ))}
               </div>
-            ) : (
-              <div className="rounded-3xl border border-[#0A1F1C]/8 bg-white py-20 text-center shadow-sm">
-                <HelpCircle size={40} className="mx-auto mb-4 text-[#0A1F1C]/20" />
-                <p className="text-[15px] font-semibold text-[#0A1F1C]/50">No questions match your search.</p>
-                <p className="mt-1 text-[13px] text-[#0A1F1C]/35">Try different keywords or browse all categories.</p>
-                <button
-                  onClick={() => { setSearch(""); setActiveCat("all"); }}
-                  className="mt-4 text-[13px] font-semibold text-[#34325d] hover:underline"
-                >
-                  Show all questions
-                </button>
-              </div>
-            )}
+            </FadeInSection>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
-      {/* ════════════════════════════
-          QUICK FACTS STRIP
-      ════════════════════════════ */}
-      <section className="bg-gray-300">
-        <div className="mx-auto max-w-7xl px-6 py-14 lg:px-10 lg:py-16">
-          <p className="mb-8 text-center text-[10px] font-bold uppercase tracking-widest text-[#34325d">
-            Formation at a glance
-          </p>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            {[
-              { v: "5,200+", l: "Businesses registered",      color: "#34325d" },
-              { v: "48 hrs", l: "Avg. name registration",     color: "#34325d" },
-              { v: "99%",    l: "Filing accuracy rate",       color: "#34325d" },
-              { v: "₦0",     l: "Hidden charges — ever",      color: "#34325d" },
-            ].map(({ v, l, color }) => (
-              <div key={l} className="rounded-2xl border border-[#34325d]/20 bg-[#34325d]/5 p-5 text-center">
-                <p className="font-serif text-3xl font-bold" style={{ color }}>{v}</p>
-                <p className="mt-1 text-[12px] text-[#34325d]">{l}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      
-      {/* Footer */}      
-    </div>
-    <CTAFooter />
+      <CTAFooter />
     </>
   );
 }

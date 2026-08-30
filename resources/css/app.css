@@ -149,7 +149,7 @@
   }
 
   .btn-primary {
-    @apply w-full rounded-lg bg-[#0F3D2E] py-2 text-[13.5px] font-semibold text-white transition;
+    @apply w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white transition;
     @apply hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50;
   }
 }

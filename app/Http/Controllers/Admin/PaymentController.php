@@ -3,10 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\BrandingOrder;
 use App\Models\Client;
 use App\Models\Engagement;
-use App\Models\VirtualAddressOrder;
 use App\Models\Payment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -42,8 +40,12 @@ class PaymentController extends Controller
             ],
             'clients' => Client::select('id', 'name')->orderBy('name')->get(),
             'engagements' => Engagement::select('id', 'reference', 'client_id', 'amount')->get(),
-            'brandingOrders' => BrandingOrder::select('id', 'reference', 'client_id', 'amount')->get(),
-            'virtualAddressOrders' => VirtualAddressOrder::select('id', 'reference', 'client_id', 'amount')->get(),
+            // brandingOrders / virtualAddressOrders removed — BrandingOrder
+            // and VirtualAddressOrder no longer exist (tables dropped,
+            // see the service-order unification design doc). Every order
+            // those used to represent is a ServiceOrder now; serviceOrders
+            // below already covers them, nothing else needed to replace
+            // the two removed keys.
             'serviceOrders' => ServiceOrder::select('id', 'reference', 'client_id', 'amount')->get(),
         ]);
     }

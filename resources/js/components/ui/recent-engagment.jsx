@@ -30,10 +30,10 @@ export default function RecentEngagement() {
               <p className="text-[11px] text-[#0A1F1C]/40 mt-0.5">Last 7 days · sorted by updated</p>
             </div>
             <div className="flex items-center gap-2">
-              <button className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/10 px-3 py-1.5 text-[11px] font-semibold text-[#0A1F1C]/55 hover:border-[#0B6E4F]/25 hover:text-[#0B6E4F] transition-colors">
+              <button className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/10 px-3 py-1.5 text-[11px] font-semibold text-[#0A1F1C]/55 hover:border-[#373461]/25 hover:text-[#373461] transition-colors">
                 <Plus size={11} /> New
               </button>
-              <button className="text-[12px] font-semibold text-[#0B6E4F] hover:underline transition-colors whitespace-nowrap">
+              <button className="text-[12px] font-semibold text-[#373461] hover:underline transition-colors whitespace-nowrap">
                 View all →
               </button>
             </div>
@@ -54,7 +54,7 @@ export default function RecentEngagement() {
                   <tr key={eng.id} className="group hover:bg-[#F7F9F8] transition-colors cursor-pointer">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <div className="h-7 w-7 shrink-0 rounded-full flex items-center justify-center text-[10px] font-bold text-[#0B6E4F]"
+                        <div className="h-7 w-7 shrink-0 rounded-full flex items-center justify-center text-[10px] font-bold text-[#373461]"
                           style={{ background: Data.C.green + "15" }}>
                           {eng.initials}
                         </div>
@@ -70,7 +70,7 @@ export default function RecentEngagement() {
                     <td className="px-4 py-3 text-[#0A1F1C]/55 whitespace-nowrap">{eng.advisor}</td>
                     <td className="px-4 py-3 font-semibold text-[#0A1F1C] whitespace-nowrap">{eng.amount}</td>
                     <td className="px-4 py-3">
-                      <span className={`font-semibold text-[11px] ${eng.docs.split("/")[0] === eng.docs.split("/")[1] ? "text-[#0B6E4F]" : "text-[#C07A16]"}`}>
+                      <span className={`font-semibold text-[11px] ${eng.docs.split("/")[0] === eng.docs.split("/")[1] ? "text-[#373461]" : "text-[#C07A16]"}`}>
                         {eng.docs}
                       </span>
                     </td>
@@ -126,7 +126,7 @@ export default function RecentEngagement() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] text-[#0A1F1C]/35">Wait: {doc.wait}</span>
-                    <button className="rounded-lg bg-[#0B6E4F] px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#09573F] transition-colors">
+                    <button className="rounded-lg bg-[#373461] px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#09573F] transition-colors">
                       Review
                     </button>
                   </div>
@@ -134,7 +134,7 @@ export default function RecentEngagement() {
               ))}
             </div>
             <div className="border-t border-[#0A1F1C]/6 px-4 py-3">
-              <button className="text-[11px] font-semibold text-[#0B6E4F] hover:underline">View all 7 pending →</button>
+              <button className="text-[11px] font-semibold text-[#373461] hover:underline">View all 7 pending →</button>
             </div>
           </div>
 
