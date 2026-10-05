@@ -1,6 +1,7 @@
-import { Form, Head, setLayoutProps } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import AuthPageShell from '@/components/auth-page-shell';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,36 +13,22 @@ import {
 import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
 import { store } from '@/routes/two-factor/login';
 
-export default function TwoFactorChallenge() {
+type Props = {
+    /** Admin-editable copy (Admin > Website Pages), merged with defaults server-side. */
+    page: { title: string };
+    sections: {
+        code_mode: { title: string; description: string; toggle_label: string };
+        recovery_mode: { title: string; description: string; placeholder: string; toggle_label: string };
+        form: { submit_label: string; toggle_prompt: string };
+    };
+};
+
+export default function TwoFactorChallenge({ page, sections }: Props) {
     const [showRecoveryInput, setShowRecoveryInput] = useState<boolean>(false);
     const [code, setCode] = useState<string>('');
 
-    const authConfigContent = useMemo<{
-        title: string;
-        description: string;
-        toggleText: string;
-    }>(() => {
-        if (showRecoveryInput) {
-            return {
-                title: 'Recovery code',
-                description:
-                    'Please confirm access to your account by entering one of your emergency recovery codes.',
-                toggleText: 'login using an authentication code',
-            };
-        }
-
-        return {
-            title: 'Authentication code',
-            description:
-                'Enter the authentication code provided by your authenticator application.',
-            toggleText: 'login using a recovery code',
-        };
-    }, [showRecoveryInput]);
-
-    setLayoutProps({
-        title: authConfigContent.title,
-        description: authConfigContent.description,
-    });
+    const { form } = sections;
+    const mode = showRecoveryInput ? sections.recovery_mode : sections.code_mode;
 
     const toggleRecoveryMode = (clearErrors: () => void): void => {
         setShowRecoveryInput(!showRecoveryInput);
@@ -50,8 +37,8 @@ export default function TwoFactorChallenge() {
     };
 
     return (
-        <>
-            <Head title="Two-factor authentication" />
+        <AuthPageShell title={mode.title} description={mode.description}>
+            <Head title={page.title} />
 
             <div className="space-y-6">
                 <Form
@@ -67,7 +54,7 @@ export default function TwoFactorChallenge() {
                                     <Input
                                         name="recovery_code"
                                         type="text"
-                                        placeholder="Enter recovery code"
+                                        placeholder={sections.recovery_mode.placeholder}
                                         autoFocus={showRecoveryInput}
                                         required
                                     />
@@ -108,11 +95,11 @@ export default function TwoFactorChallenge() {
                                 className="w-full"
                                 disabled={processing}
                             >
-                                Continue
+                                {form.submit_label}
                             </Button>
 
                             <div className="text-center text-sm text-muted-foreground">
-                                <span>or you can </span>
+                                <span>{form.toggle_prompt} </span>
                                 <button
                                     type="button"
                                     className="cursor-pointer text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
@@ -120,13 +107,13 @@ export default function TwoFactorChallenge() {
                                         toggleRecoveryMode(clearErrors)
                                     }
                                 >
-                                    {authConfigContent.toggleText}
+                                    {mode.toggle_label}
                                 </button>
                             </div>
                         </>
                     )}
                 </Form>
             </div>
-        </>
+        </AuthPageShell>
     );
 }

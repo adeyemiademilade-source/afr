@@ -6,8 +6,11 @@ export default function Index({ clients }: { clients: any[] }) {
     <>
       <Head title="Client Messages" />
 
-      <div className="mb-4">
-        <h1 className="text-[16px] font-semibold">Client conversations</h1>
+      <div className="mb-3 md:mb-4">
+        <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">Client Messages</h1>
+        <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">
+          Direct conversations with clients assigned to you.
+        </p>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white">
@@ -46,3 +49,9 @@ export default function Index({ clients }: { clients: any[] }) {
     </>
   );
 }
+
+Index.layout = {
+  breadcrumbs: [
+    { title: "Chat", href: "/admin/advisor-chat" },
+  ],
+};

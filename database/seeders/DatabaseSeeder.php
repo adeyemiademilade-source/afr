@@ -13,8 +13,25 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             ModuleSeeder::class,
+            // Marketing-page content (home/about/services/packages/team/
+            // blog/faqs/contacts/business-registration/document-templates)
+            // for the unified pages module. Independent of everything
+            // else below — no FK dependency on users/clients/etc.
+            PageContentSeeder::class,
+            // Blog posts, business guides, and document template articles
+            // — independent of PageContentSeeder (separate table), but
+            // logically the same "marketing content" batch, so it sits
+            // right after it.
+            ArticleSeeder::class,
             UserSeeder::class,
             ClientSeeder::class,
+            // Picklists used by the admin advisor/vendor onboarding forms
+            // instead of raw text input — independent of everything else,
+            // safe to run any time before AdvisorSeeder/VendorSeeder.
+            JobTitleSeeder::class,
+            DepartmentSeeder::class,
+            VendorTypeSeeder::class,
+            VendorCategorySeeder::class,
             ServiceTypeSeeder::class,
             ServiceSeeder::class,
             // Must run after both of the above — populates intake_schema
@@ -38,6 +55,7 @@ class DatabaseSeeder extends Seeder
             LocationSeeder::class,
             VirtualAddressOrderSeeder::class,
             DigitalMarketingOrderSeeder::class,
+            HostingServiceOrderSeeder::class,
             DocumentSeeder::class,
             PaymentSeeder::class,
             ComplianceObligationSeeder::class,

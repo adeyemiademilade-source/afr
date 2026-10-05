@@ -1,20 +1,36 @@
 // Components
 import { Form, Head } from '@inertiajs/react';
+import AuthPageShell from '@/components/auth-page-shell';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { logout } from '@/routes';
 import { send } from '@/routes/verification';
 
-export default function VerifyEmail({ status }: { status?: string }) {
+type Props = {
+    status?: string;
+    /** Admin-editable copy (Admin > Website Pages), merged with defaults server-side. */
+    page: { title: string };
+    sections: {
+        header: { title: string; description: string };
+        form: {
+            link_sent_message: string;
+            resend_label: string;
+            logout_label: string;
+        };
+    };
+};
+
+export default function VerifyEmail({ status, page, sections }: Props) {
+    const { header, form } = sections;
+
     return (
-        <>
-            <Head title="Email verification" />
+        <AuthPageShell title={header.title} description={header.description}>
+            <Head title={page.title} />
 
             {status === 'verification-link-sent' && (
                 <div className="mb-4 text-center text-sm font-medium text-green-600">
-                    A new verification link has been sent to the email address
-                    you provided during registration.
+                    {form.link_sent_message}
                 </div>
             )}
 
@@ -23,24 +39,18 @@ export default function VerifyEmail({ status }: { status?: string }) {
                     <>
                         <Button disabled={processing} variant="secondary">
                             {processing && <Spinner />}
-                            Resend verification email
+                            {form.resend_label}
                         </Button>
 
                         <TextLink
                             href={logout()}
                             className="mx-auto block text-sm"
                         >
-                            Log out
+                            {form.logout_label}
                         </TextLink>
                     </>
                 )}
             </Form>
-        </>
+        </AuthPageShell>
     );
 }
-
-VerifyEmail.layout = {
-    title: 'Verify email',
-    description:
-        'Please verify your email address by clicking on the link we just emailed to you.',
-};

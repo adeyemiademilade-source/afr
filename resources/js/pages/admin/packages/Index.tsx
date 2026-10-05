@@ -1,4 +1,5 @@
 import { Head, Link, router, useForm } from "@inertiajs/react";
+import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 import { FormEvent, useMemo, useState } from "react";
 import { Star, Eye, Pencil, Archive } from "lucide-react";
 import Modal from "@/components/admin/modal";
@@ -9,6 +10,76 @@ import { FloatingInput, FloatingSelect, FloatingTextarea } from "@/components/ad
 import { route } from "ziggy-js";
 
 const CYCLES = ["one_time", "monthly", "quarterly", "annual"];
+
+/**
+ * Same "only checks it parses" JSON validation as admin/services/
+ * Index.tsx's PageExtrasField below — duplicated here rather than
+ * shared since no common location was established for it this session.
+ */
+function jsonError(raw: string): string | null {
+  if (!raw || raw.trim() === "") return null;
+  try {
+    JSON.parse(raw);
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : "Invalid JSON";
+  }
+}
+
+const PAGE_EXTRAS_PLACEHOLDER = `{
+  "benefits": [
+    { "title": "Everything filed for you", "body": "We handle every statutory step end to end..." }
+  ],
+  "faqs": [
+    { "q": "How long does this take?", "a": "..." }
+  ]
+}`;
+
+/**
+ * Raw-JSON-textarea for packages.page_extras — identical shape/
+ * validation pattern to admin/services/Index.tsx's PageExtrasField.
+ * Drives the public package-detail page's benefits grid and FAQ
+ * accordion sections (package-detail.tsx).
+ */
+function PageExtrasField({
+  id,
+  value,
+  onChange,
+  serverError,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  serverError?: string;
+}) {
+  const localError = useMemo(() => jsonError(value), [value]);
+
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1 block text-[13px] font-medium text-[#0A1F1C]/70">
+        Page extras — benefits & FAQs (JSON, optional)
+      </label>
+      <textarea
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={PAGE_EXTRAS_PLACEHOLDER}
+        rows={10}
+        spellCheck={false}
+        className={`w-full rounded-lg border px-3 py-2 font-mono text-[12.5px] leading-relaxed outline-none focus:border-[#373461] ${
+          localError || serverError ? "border-[#B3401F]" : "border-[#0A1F1C]/12"
+        }`}
+      />
+      <p className="mt-1 text-[12px] text-[#0A1F1C]/40">
+        Drives the benefits grid and FAQ accordion on this package's public detail page. Leave a key out (or the
+        whole field blank) to skip that section.
+      </p>
+      {(localError || serverError) && (
+        <p className="mt-1 text-[12px] text-[#B3401F]">{serverError ?? `Invalid JSON — ${localError}`}</p>
+      )}
+    </div>
+  );
+}
 
 interface Package {
   id: number;
@@ -27,6 +98,7 @@ interface Package {
   computed_services_total: number;
   savings_amount: number;
   savings_percent: number;
+  page_extras: { benefits?: { title: string; body: string }[]; faqs?: { q: string; a: string }[] } | null;
   services?: { id: number; name: string }[];
 }
 
@@ -89,6 +161,7 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
     price: "",
     billing_cycle: "one_time",
     turnaround_estimate: "",
+    page_extras: "",
     is_featured: false,
   });
 
@@ -100,6 +173,7 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
     price: "",
     billing_cycle: "one_time",
     turnaround_estimate: "",
+    page_extras: "",
     is_active: true,
     is_featured: false,
     sort_order: 0,
@@ -107,6 +181,7 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
 
   function submitCreate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (jsonError(createForm.data.page_extras)) return;
     createForm.post(route("admin.packages.store"), { onSuccess: () => { createForm.reset(); setCreating(false); } });
   }
 
@@ -120,6 +195,7 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
       price: String(pkg.price),
       billing_cycle: pkg.billing_cycle,
       turnaround_estimate: pkg.turnaround_estimate || "",
+      page_extras: pkg.page_extras ? JSON.stringify(pkg.page_extras, null, 2) : "",
       is_active: pkg.is_active,
       is_featured: pkg.is_featured,
       sort_order: pkg.sort_order,
@@ -129,6 +205,7 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
   function submitEdit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!editing) return; // Guard clause: If there is no active package being edited, do nothing
+    if (jsonError(editForm.data.page_extras)) return;
 
     editForm.patch(route("admin.packages.update", editing.id), {
       preserveScroll: true,
@@ -164,8 +241,15 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
     <>
         <Head title="Packages" />
 
+        <div className="mb-3 md:mb-5">
+            <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">Packages</h1>
+            <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">
+                Bundled service packages offered to clients on the pricing page.
+            </p>
+        </div>
+
         {/* Analytics */}
-        <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-5">
+        <div className="mb-4 grid grid-cols-3 gap-2 md:mb-5 md:gap-3 md:grid-cols-5">
           <AnalyticsCard label="Total packages" value={analytics.total} />
           <AnalyticsCard label="Active" value={analytics.active} accent="#373461" />
           <AnalyticsCard label="Average price" value={`₦${analytics.average_price.toLocaleString()}`} />
@@ -184,19 +268,19 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
         </div>
 
         {/* Toolbar */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 md:mb-4 md:gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && applyFilters({ search })}
               placeholder="Search packages…"
-              className="rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13px]"
+              className="rounded-lg border border-[#0A1F1C]/12 px-2.5 py-1.5 text-[12.5px] md:px-3 md:py-2 md:text-[13px]"
             />
             <select
               value={filters.service_type ?? ""}
               onChange={(e) => applyFilters({ service_type: e.target.value })}
-              className="rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13px]"
+              className="min-w-[8.5rem] flex-1 rounded-xl border border-[#0A1F1C]/12 bg-white px-2.5 py-1.5 text-[12.5px] text-[#0A1F1C] md:min-w-0 md:flex-none md:px-3.5 md:py-2 md:text-[13.5px] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
             >
               <option value="">All types</option>
               {serviceTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
@@ -204,7 +288,7 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
             <select
               value={filters.billing_cycle ?? ""}
               onChange={(e) => applyFilters({ billing_cycle: e.target.value })}
-              className="rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13px]"
+              className="min-w-[8.5rem] flex-1 rounded-xl border border-[#0A1F1C]/12 bg-white px-2.5 py-1.5 text-[12.5px] text-[#0A1F1C] md:min-w-0 md:flex-none md:px-3.5 md:py-2 md:text-[13.5px] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
             >
               <option value="">All cycles</option>
               {billingCycles.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -213,14 +297,14 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
 
           <div className="flex items-center gap-2">
             <ExportControls data={packages.data} columns={EXPORT_COLUMNS} filename="packages" title="Packages" />
-            <button onClick={() => setCreating(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
+            <button onClick={() => setCreating(true)} className="rounded-xl bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px]">
               Add package
             </button>
           </div>
         </div>
 
         <div className="overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white">
-            <table className="w-full text-left text-[13.5px]">
+            <ResponsiveTable>
             <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
                 <tr>
                 <th className="px-4 py-3">Reference &amp; Service</th>
@@ -234,11 +318,11 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
             <tbody>
                 {packages.data.map((p) => (
                 <tr key={p.id} className="border-b border-[#0A1F1C]/6 last:border-0">
-                    <td className="px-4 py-3">
+                    <td data-cell="meta" data-label="Package" className="px-4 py-3">
                       <p className="font-medium">{p.reference}</p>
                       <p className="text-[#0A1F1C]/50">{serviceTypeLabel[p.service_type] ?? p.service_type}</p>
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-cell="title" className="px-4 py-3">
                       <Link href={route("admin.packages.show", p.id)} className="flex items-center gap-1.5 hover:underline">
                         {p.name}
                         {p.is_featured && (
@@ -247,10 +331,10 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
                           </span>
                         )}
                       </Link>
-                      {p.tagline && <p className="text-[11.5px] italic text-[#0A1F1C]/40">{p.tagline}</p>}
+                      {p.tagline && <p data-rt-sub className="text-[11.5px] italic text-[#0A1F1C]/40">{p.tagline}</p>}
                     </td>
-                    <td className="px-4 py-3">
-                    <div className="flex items-baseline gap-2">
+                    <td data-cell="meta" data-label="Price" className="px-4 py-3">
+                    <div className="flex items-baseline gap-2 md:justify-start">
                         {p.savings_amount > 0 && (
                         <span className="text-[#0A1F1C]/30 line-through">
                             ₦{Number(p.computed_services_total).toLocaleString()}
@@ -264,47 +348,29 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
                         </span>
                     )}
                     </td>
-                    <td className="px-4 py-3 text-[#0A1F1C]/50">
+                    <td data-cell="meta" data-label="Cycle" className="px-4 py-3 text-[#0A1F1C]/50">
                       <p>{p.billing_cycle}</p>
                       {p.turnaround_estimate && <p className="text-[11.5px]">{p.turnaround_estimate}</p>}
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-cell="status" className="px-4 py-3">
                     <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${p.is_active ? "bg-[#EAE9F4] text-[#373461]" : "bg-[#F1F1EF] text-[#0A1F1C]/40"}`}>
                         {p.is_active ? "Active" : "Inactive"}
                     </span>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                    <div className="flex justify-end gap-3">
-                        <Link
-                          href={route("admin.packages.show", p.id)}
-                          title="View package details"
-                          aria-label="View package details"
-                          className="text-[#0A1F1C]/60 hover:text-[#0A1F1C]"
-                        >
-                          <Eye size={16} />
-                        </Link>
-                        <button
-                          onClick={() => openEdit(p)}
-                          title="Edit package"
-                          aria-label="Edit package"
-                          className="text-[#0A1F1C]/60 hover:text-[#0A1F1C]"
-                        >
-                          <Pencil size={16} />
-                        </button>
-                        <button
-                          onClick={() => destroy(p)}
-                          title="Archive package"
-                          aria-label="Archive package"
-                          className="text-[#B3401F] hover:text-[#8f3118]"
-                        >
-                          <Archive size={16} />
-                        </button>
-                    </div>
+                    <td data-cell="actions" className="px-4 py-3 text-right">
+                    <RowActions
+                        label={`Actions for ${p.name}`}
+                        actions={[
+                            { label: "View package details", icon: <Eye size={16} />, href: route("admin.packages.show", p.id) },
+                            { label: "Edit package", icon: <Pencil size={16} />, onClick: () => openEdit(p) },
+                            { label: "Archive package", icon: <Archive size={16} />, tone: "danger", onClick: () => destroy(p) },
+                        ]}
+                    />
                     </td>
                 </tr>
                 ))}
             </tbody>
-            </table>
+            </ResponsiveTable>
         </div>
 
         <Pagination paginator={packages} />
@@ -375,6 +441,12 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
                   onChange={(e) => createForm.setData("turnaround_estimate", e.target.value)}
                   error={createForm.errors.turnaround_estimate}
                 />
+                <PageExtrasField
+                  id="create-package-page-extras"
+                  value={createForm.data.page_extras}
+                  onChange={(v) => createForm.setData("page_extras", v)}
+                  serverError={createForm.errors.page_extras}
+                />
                 <label className="flex items-center gap-2 text-[13px]">
                   <input
                     type="checkbox"
@@ -383,7 +455,7 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
                   />
                   Featured ("Most popular" badge on the public packages page)
                 </label>
-                <button disabled={createForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+                <button disabled={createForm.processing} className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50">
                 {createForm.processing ? "Saving…" : "Save package"}
                 </button>
             </form>
@@ -447,6 +519,12 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
                   onChange={(e) => editForm.setData("turnaround_estimate", e.target.value)}
                   error={editForm.errors.turnaround_estimate}
                 />
+                <PageExtrasField
+                  id="edit-package-page-extras"
+                  value={editForm.data.page_extras}
+                  onChange={(v) => editForm.setData("page_extras", v)}
+                  serverError={editForm.errors.page_extras}
+                />
                 <label className="flex items-center gap-2 text-[13px]">
                 <input type="checkbox" checked={editForm.data.is_active} onChange={(e) => editForm.setData("is_active", e.target.checked)} />
                 Active (visible for new orders)
@@ -455,7 +533,7 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
                 <input type="checkbox" checked={editForm.data.is_featured} onChange={(e) => editForm.setData("is_featured", e.target.checked)} />
                 Featured ("Most popular" badge on the public packages page)
                 </label>
-                <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+                <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50">
                 {editForm.processing ? "Saving…" : "Save changes"}
                 </button>
             </form>
@@ -467,10 +545,16 @@ export default function Index({ packages, filters, serviceTypes, billingCycles, 
 
 function AnalyticsCard({ label, value, sub, accent = "#0A1F1C" }: { label: string; value: string | number; sub?: string; accent?: string }) {
   return (
-    <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-4">
-      <p className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">{label}</p>
-      <p className="mt-1 truncate text-[20px] font-semibold" style={{ color: accent }}>{value}</p>
-      {sub && <p className="mt-0.5 text-[11.5px] text-[#0A1F1C]/40">{sub}</p>}
+    <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white px-3 py-2.5 md:p-4">
+      <p className="text-[10px] uppercase tracking-wide text-[#0A1F1C]/40 md:text-[11px]">{label}</p>
+      <p className="mt-0.5 truncate text-lg font-semibold md:mt-1 md:text-[20px]" style={{ color: accent }}>{value}</p>
+      {sub && <p className="mt-0.5 text-[10.5px] text-[#0A1F1C]/40 md:text-[11.5px]">{sub}</p>}
     </div>
   );
 }
+
+Index.layout = {
+  breadcrumbs: [
+    { title: "Packages", href: "/admin/packages" },
+  ],
+};

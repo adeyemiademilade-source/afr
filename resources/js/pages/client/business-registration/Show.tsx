@@ -1,263 +1,231 @@
-import { Head, Link, usePage } from '@inertiajs/react';
-import { route } from 'ziggy-js';
-import { getRequiredDocuments } from '@/lib/document-requirements';
-import DocumentUploader from '@/components/client/document-uploader';
+import { Head, Link } from "@inertiajs/react";
+import { route } from "ziggy-js";
+import type { CommentMap } from "@/components/client/order-comments";
+import {
+  ClientDocumentsCard,
+  StaffDocumentsCard,
+  type DocumentRequestItem,
+  type OrderDocument,
+} from "@/components/client/order-documents-card";
+import OrderIntakeCard, { type IntakeRow } from "@/components/client/order-intake-card";
+import { IconLabel, OBLIGATION_ICON, SLA_ICON, StatusIcon, ViewLink } from "@/components/client/status-icon";
+import { ArrowLeft, Circle } from "lucide-react";
+import OrderPaymentCard, { type PaymentInfo, type PaymentRecord } from "@/components/client/order-payment-card";
+import { getRequiredDocuments } from "@/lib/document-requirements";
+import { formatDate, formatNaira, humanize, stageLabel, statusLabel, type Tone } from "@/lib/order-status";
 
-// ASSUMPTION: no client-portal layout component has been confirmed yet
-// (per handoff item #8 — "no layout was shared"). This page does NOT
-// wrap itself in one for now; once a layout exists, wrap the returned
-// JSX in it the same way every other client page will need to.
-
-// FIXED — Engagement.status is now a rollup derived from serviceOrders
-// and can only be one of these 4 coarse values (see Engagement::status()).
-const STATUS_LABELS: Record<string, string> = {
-    pending_payment: 'Pending payment',
-    in_progress: 'In progress',
-    completed: 'Completed',
-    cancelled: 'Cancelled',
+const SLA: Record<string, { label: string; tone: Tone }> = {
+  on_track: { label: "On track", tone: "green" },
+  at_risk: { label: "At risk", tone: "gold" },
+  breached: { label: "Breached", tone: "red" },
 };
 
-// The old rich CAC-specific stages now live per-filing, in each
-// ServiceOrder.details.sub_status — same values Engagement.status used to
-// carry, just scoped to one service instead of the whole case.
-const SUB_STATUS_LABELS: Record<string, string> = {
-    payment_received: 'Payment received',
-    documents_requested: 'Documents requested',
-    documents_received: 'Documents received',
-    cac_submitted: 'Submitted to CAC',
-    cac_processing: 'Processing at CAC',
-    cac_approved: 'Approved',
-    cac_rejected: 'Rejected by CAC',
+const OBLIGATION_TONE: Record<string, Tone> = {
+  upcoming: "blue",
+  due_soon: "gold",
+  overdue: "red",
+  completed: "green",
 };
 
-const SLA_LABELS: Record<string, { label: string; className: string }> = {
-    on_track: { label: 'On track', className: 'text-green-700 bg-green-50' },
-    at_risk: { label: 'At risk', className: 'text-amber-700 bg-amber-50' },
-    breached: { label: 'Breached', className: 'text-red-700 bg-red-50' },
+// Shapes come from Client\EngagementController::show() — explicit
+// snake_case arrays. (The old page read engagement.serviceOrders and
+// .complianceObligations, which Laravel never sends under those names, so
+// the filings and obligations sections never rendered.)
+type FilingOrder = {
+  id: number;
+  reference: string;
+  name: string;
+  status: string;
+  sub_status: string | null;
+  amount: number | string | null;
+  paid: boolean;
+  documents_required: number;
+  documents_uploaded: number;
 };
 
-const ORDER_STATUS_CLASS: Record<string, string> = {
-    pending_payment: 'text-amber-700 bg-amber-50',
-    in_progress: 'text-blue-700 bg-blue-50',
-    completed: 'text-green-700 bg-green-50',
-    cancelled: 'text-red-700 bg-red-50',
+type Engagement = {
+  id: number;
+  reference: string;
+  status: string;
+  sla_status: string;
+  amount: number | string;
+  paid: boolean;
+  notes: string | null;
+  created_at: string;
+  documents_required: number;
+  documents_uploaded: number;
+  package: { id: number; name: string; service_type: string | null };
+  // False for branding / domain packages, which share this page but
+  // aren't CAC-style registrations — drives the wording and whether the
+  // registration document checklist stand-in is used.
+  is_registration: boolean;
+  advisor: string | null;
+  required_documents: { type: string; label: string; required?: boolean }[];
+  service_orders: FilingOrder[];
+  compliance_obligations: { id: number; label: string; due_date: string | null; status: string }[];
 };
 
-// Matches the real Document model's fillable columns (no file_url —
-// Document has no URL accessor, only file_path, which isn't safe to
-// expose directly; a download route would need to be added, same as
-// the admin-side "no way to view/download" gap noted in the handoff).
-interface EngagementDocument {
-    id: number;
-    type: string;
-    status: 'pending' | 'approved' | 'rejected';
-    rejection_reason?: string | null;
-    original_filename?: string;
-    created_at: string;
+type Props = {
+  engagement: Engagement;
+  intake: IntakeRow[];
+  payment: PaymentInfo;
+  payments: PaymentRecord[];
+  documents: OrderDocument[];
+  // False once every filing is completed/cancelled — answers and uploads
+  // lock (comments stay open).
+  can_edit: boolean;
+  // Documents the advisor has asked for on the case or its filings (open requests).
+  document_requests: DocumentRequestItem[];
+  // "answer:{key}" / "document:{id}" => comment thread.
+  comments: CommentMap;
+};
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <div className="text-[12px] uppercase tracking-wide text-[#0A1F1C]/65">{label}</div>
+      <div className="mt-0.5 text-[13.5px] text-[#0A1F1C] md:mt-1 md:text-[15px]">{children ?? "—"}</div>
+    </div>
+  );
 }
 
-// ASSUMPTION: shape of Payment not confirmed anywhere yet — kept minimal
-// and defensive. Confirm against the real Payment model when available.
-interface EngagementPayment {
-    id: number;
-    amount: number;
-    status: string;
-    created_at: string;
-    invoice_url?: string;
+function filingPayment(order: FilingOrder): string {
+  if (order.paid) return "Paid";
+  if (order.status === "cancelled") return "Cancelled";
+  if (order.amount == null) return "Awaiting quote";
+  return `${formatNaira(order.amount)} due`;
 }
 
-// ASSUMPTION: complianceObligations relation appeared for the first time
-// in this controller — shape entirely unknown, rendered defensively as a
-// generic list rather than assuming specific fields beyond a label/date.
-interface ComplianceObligation {
-    id: number;
-    label?: string;
-    name?: string;
-    due_date?: string;
-}
+export default function Show({ engagement, intake, payment, payments, documents, can_edit, document_requests = [], comments }: Props) {
+  const sla = SLA[engagement.sla_status] ?? { label: humanize(engagement.sla_status), tone: "gray" as Tone };
 
-// NEW — one per Service in the purchased Package (see
-// Client\EngagementController::store()). This is now where individual
-// filing progress actually lives; engagement.status/documents_* are just
-// a rollup across these.
-interface EngagementServiceOrder {
-    id: number;
-    status: 'pending_payment' | 'in_progress' | 'completed' | 'cancelled';
-    amount: number;
-    paid: boolean;
-    details?: { sub_status?: string | null; documents_required?: number } | null;
-    service: { id: number; name: string };
-    documents?: EngagementDocument[];
-}
+  // The order's own required-document list (the package's ServiceType
+  // schema — the same slots the wizard collected against). The
+  // keyword-matching stand-in is only a fallback for a registration
+  // package with no schema — it lists CAC documents (means of ID,
+  // director details…), so a branding or domain package without a schema
+  // gets no checklist rather than the wrong one.
+  const requiredDocuments =
+    engagement.required_documents.length > 0
+      ? engagement.required_documents
+      : engagement.is_registration
+        ? getRequiredDocuments(engagement.package.name)
+        : [];
 
-interface Engagement {
-    id: number;
-    status: string;
-    sla_status: string;
-    amount: number;
-    paid: boolean;
-    notes: string | null;
-    documents_required: number;
-    documents_uploaded: number;
-    package: {
-        id: number;
-        name: string;
-        service_type: string;
-        price: number;
-        billing_cycle?: string;
-    };
-    advisor?: {
-        id: number;
-        user?: { name: string };
-    } | null;
-    documents: EngagementDocument[];
-    payments: EngagementPayment[];
-    complianceObligations?: ComplianceObligation[];
-    serviceOrders: EngagementServiceOrder[];
-}
+  const documentsTotal = engagement.documents_required || requiredDocuments.length;
 
-export default function Show() {
-    const { engagement } = usePage<{ engagement: Engagement }>().props;
+  // What a bundled service is called on this page.
+  const servicesHeading = engagement.is_registration ? "Filings in this order" : "Services in this order";
 
-    const sla = SLA_LABELS[engagement.sla_status] ?? {
-        label: engagement.sla_status,
-        className: 'text-gray-700 bg-gray-100',
-    };
+  return (
+    <>
+      <Head title={`Order — ${engagement.package.name}`} />
 
-    const requiredDocuments = getRequiredDocuments(engagement.package.name);
-    const latestPayment = engagement.payments?.[0];
-    const serviceOrders = engagement.serviceOrders ?? [];
+      <div className="mb-4">
+        <Link
+          href={route("portal.services.index")}
+          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#0A1F1C]/75 hover:text-[#0A1F1C] md:text-[14px]"
+        >
+          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+          Back to my orders
+        </Link>
+      </div>
 
-    return (
-        <>
-            <Head title={`Order — ${engagement.package.name}`} />
-
-            <div className="mx-auto max-w-3xl space-y-6 p-6">
-                <div>
-                    <Link href={route('portal.business-registration.index')} className="text-sm text-gray-500 hover:underline">
-                        &larr; Back to your registration orders
-                    </Link>
-                </div>
-
-                <div className="flex items-start justify-between">
-                    <div>
-                        <h1 className="text-xl font-semibold">{engagement.package.name}</h1>
-                        <p className="text-sm text-gray-500">
-                            {STATUS_LABELS[engagement.status] ?? engagement.status}
-                        </p>
-                    </div>
-                    <span className={`rounded-full px-3 py-1 text-xs font-medium ${sla.className}`}>
-                        {sla.label}
-                    </span>
-                </div>
-
-                {engagement.notes && (
-                    <div className="rounded-lg border p-4 text-sm text-gray-700">
-                        <p className="mb-1 font-medium text-gray-900">Notes</p>
-                        <p>{engagement.notes}</p>
-                    </div>
-                )}
-
-                <div className="rounded-lg border p-4">
-                    <p className="mb-2 font-medium text-gray-900">Advisor</p>
-                    <p className="text-sm text-gray-600">
-                        {engagement.advisor?.user?.name ?? 'Not yet assigned'}
-                    </p>
-                </div>
-
-                <div className="rounded-lg border p-4">
-                    <div className="mb-2 flex items-center justify-between">
-                        <p className="font-medium text-gray-900">Payment</p>
-                        <span className="text-sm text-gray-500">
-                            {engagement.paid ? 'Paid' : 'Unpaid'}
-                        </span>
-                    </div>
-                    <p className="text-sm text-gray-600">
-                        Amount due: ₦{Number(engagement.amount).toLocaleString()}
-                    </p>
-                    {latestPayment?.invoice_url && (
-                        <a
-                            href={latestPayment.invoice_url}
-                            className="mt-2 inline-block text-sm text-blue-600 hover:underline"
-                        >
-                            Download invoice
-                        </a>
-                    )}
-                    {/* ASSUMPTION: no confirmed "pay now" route for engagements
-                        exists yet — this section only surfaces status + invoice
-                        link for now rather than guessing at a payment action. */}
-                </div>
-
-                {/* NEW — this package bundles several filings; each now
-                    progresses independently as its own ServiceOrder, so the
-                    single status line above is only a rollup. This section
-                    is the actual per-filing detail. */}
-                {serviceOrders.length > 0 && (
-                    <div className="rounded-lg border p-4">
-                        <p className="mb-3 font-medium text-gray-900">Filings in this order</p>
-                        <ul className="space-y-3">
-                            {serviceOrders.map((so) => {
-                                const subStatus = so.details?.sub_status;
-                                return (
-                                    <li key={so.id} className="flex items-center justify-between border-b pb-3 last:border-0 last:pb-0">
-                                        <div>
-                                            <p className="text-sm font-medium text-gray-900">{so.service.name}</p>
-                                            <p className="text-xs text-gray-500">
-                                                {subStatus ? (SUB_STATUS_LABELS[subStatus] ?? subStatus) : (STATUS_LABELS[so.status] ?? so.status)}
-                                                {' · '}
-                                                {so.paid ? 'Paid' : `₦${Number(so.amount).toLocaleString()} due`}
-                                            </p>
-                                        </div>
-                                        <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${ORDER_STATUS_CLASS[so.status] ?? 'text-gray-700 bg-gray-100'}`}>
-                                            {STATUS_LABELS[so.status] ?? so.status}
-                                        </span>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    </div>
-                )}
-
-                {engagement.complianceObligations && engagement.complianceObligations.length > 0 && (
-                    <div className="rounded-lg border p-4">
-                        <p className="mb-2 font-medium text-gray-900">Compliance obligations</p>
-                        <ul className="space-y-1 text-sm text-gray-600">
-                            {engagement.complianceObligations.map((o) => (
-                                <li key={o.id}>
-                                    {o.label ?? o.name ?? `Obligation #${o.id}`}
-                                    {o.due_date ? ` — due ${o.due_date}` : ''}
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                )}
-
-                <div className="rounded-lg border p-4">
-                    <div className="mb-3 flex items-center justify-between">
-                        <p className="font-medium text-gray-900">Documents</p>
-                        <span className="text-sm text-gray-500">
-                            {engagement.documents_uploaded} / {engagement.documents_required || requiredDocuments.length} uploaded
-                        </span>
-                    </div>
-
-                    {/* UNRESOLVED, not guessed at: documents now attach to each
-                        ServiceOrder (see ServiceOrder::documents()), not just the
-                        Engagement — a package with several filings should really
-                        let a client upload against the specific filing a document
-                        belongs to, not one undifferentiated pile. Doing that
-                        properly needs (a) DocumentUploader's real prop signature,
-                        which still isn't confirmed, and (b) the actual upload
-                        route for a ServiceOrder's documents, which I don't have.
-                        Left as the original engagement-wide uploader for now —
-                        it still works via Engagement::documents(), just without
-                        per-filing granularity. */}
-                    <DocumentUploader
-                        engagementId={engagement.id}
-                        requiredDocuments={requiredDocuments}
-                        existingDocuments={engagement.documents}
-                    />
-                </div>
+      <div className="space-y-4">
+        <section className="rounded-2xl border border-[#0A1F1C]/15 bg-white shadow-sm shadow-[#373461]/10 p-4 md:p-6">
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-2 md:mb-6 md:gap-3">
+            <div>
+              <h1 className="font-serif text-base font-bold text-[#0A1F1C] md:text-xl">{engagement.package.name}</h1>
+              <p className="mt-0.5 text-[12.5px] text-[#0A1F1C]/75 md:text-[14px]">
+                {engagement.reference} · Requested {formatDate(engagement.created_at)}
+              </p>
             </div>
-        </>
-    );
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <IconLabel icon={SLA_ICON[engagement.sla_status] ?? Circle} label={sla.label} tone={sla.tone} />
+              <StatusIcon status={engagement.status} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[#0A1F1C]/15 pt-4 md:gap-6 md:pt-6 sm:grid-cols-3">
+            <Field label="Total">{formatNaira(engagement.amount)}</Field>
+            <Field label="Advisor">{engagement.advisor || "Not yet assigned"}</Field>
+            <Field label="Documents">
+              {documentsTotal > 0
+                ? `${engagement.documents_uploaded} / ${documentsTotal} uploaded`
+                : `${engagement.documents_uploaded} uploaded`}
+            </Field>
+          </div>
+        </section>
+
+        <OrderPaymentCard payableType="engagement" payableId={engagement.id} payment={payment} payments={payments} />
+
+        {engagement.service_orders.length > 0 && (
+          <section className="rounded-2xl border border-[#0A1F1C]/15 bg-white shadow-sm shadow-[#373461]/10 p-4 md:p-6">
+            <h2 className="mb-3 text-[13.5px] font-semibold text-[#0A1F1C] md:mb-4 md:text-[14px]">{servicesHeading}</h2>
+            <ul className="space-y-3">
+              {engagement.service_orders.map((so) => (
+                <li
+                  key={so.id}
+                  className="flex flex-col gap-2 border-b border-[#0A1F1C]/15 pb-3 last:border-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[13.5px] font-semibold text-[#0A1F1C] md:text-[14.5px]">{so.name}</p>
+                    <p className="text-[12px] text-[#0A1F1C]/75 md:text-[13px]">
+                      {so.sub_status ? stageLabel(so.sub_status) : statusLabel(so.status)} · {filingPayment(so)}
+                      {so.documents_uploaded > 0 &&
+                        ` · ${so.documents_uploaded} document${so.documents_uploaded === 1 ? "" : "s"}`}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:shrink-0">
+                    <StatusIcon status={so.status} />
+                    <ViewLink href={route("portal.services.show", so.id)} label={`View ${so.name}`} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* Order notes live in "Your responses" (as "Additional notes")
+            so the client can edit them with their answers. */}
+        <OrderIntakeCard intake={intake} orderId={engagement.id} canEdit={can_edit} comments={comments} scope="engagement" />
+
+        {engagement.compliance_obligations.length > 0 && (
+          <section className="rounded-2xl border border-[#0A1F1C]/15 bg-white shadow-sm shadow-[#373461]/10 p-4 md:p-6">
+            <h2 className="mb-3 text-[13.5px] font-semibold text-[#0A1F1C] md:mb-4 md:text-[14px]">Compliance obligations</h2>
+            <ul className="space-y-2">
+              {engagement.compliance_obligations.map((o) => (
+                <li key={o.id} className="flex flex-col gap-1 text-[13.5px] text-[#0A1F1C] sm:flex-row sm:items-center sm:justify-between sm:gap-3 md:text-[14.5px]">
+                  <span>
+                    {o.label}
+                    {o.due_date && <span className="text-[#0A1F1C]/75"> — due {formatDate(o.due_date)}</span>}
+                  </span>
+                  <IconLabel icon={OBLIGATION_ICON[o.status] ?? Circle} label={humanize(o.status)} tone={OBLIGATION_TONE[o.status]} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <StaffDocumentsCard documents={documents} orderId={engagement.id} comments={comments} scope="engagement" />
+
+        <ClientDocumentsCard
+          documents={documents}
+          orderId={engagement.id}
+          requiredDocuments={requiredDocuments}
+          requests={document_requests}
+          canEdit={can_edit}
+          comments={comments}
+          scope="engagement"
+        />
+      </div>
+    </>
+  );
 }
+
+Show.layout = {
+  breadcrumbs: [
+    { title: "My orders", href: "/portal/services/orders" },
+    { title: "Order details", href: "#" },
+  ],
+};

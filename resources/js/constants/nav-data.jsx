@@ -20,6 +20,10 @@ import {
   MessageCircle,
   Headset,
   Globe,
+  FileEdit,
+  Briefcase,
+  IdCard,
+  Phone,
 } from "lucide-react";
 
 // Shared "Users" section sub-nav. `module` matches the `module:<key>`
@@ -76,6 +80,27 @@ const VIRTUAL_ADDRESS_SECTION_NAV = [
     },
 ];
 
+// Client Messages / Website Visitor Chats share this section — both
+// are just different inbox types (advisor<->client vs. anonymous
+// website visitor), so they're grouped the same way Users/Clients/
+// Vendors/Advisors/Roles are. Both routes are agent-only (see
+// routes/admin.php), so the section carries agentOnly rather than a
+// toggleable module like the other sections above.
+const MESSAGES_SECTION_NAV = [
+    {
+        title: 'Client Messages',
+        href: '/admin/advisor-chat',
+        icon: MessageCircle,
+        agentOnly: true,
+    },
+    {
+        title: 'Website Visitor Chats',
+        href: '/admin/guest-chat',
+        icon: Headset,
+        agentOnly: true,
+    },
+];
+
 const PACKAGES_SECTION_NAV = [
     {
         title: 'Packages',
@@ -97,6 +122,12 @@ const PACKAGES_SECTION_NAV = [
     },
 ];
 
+// NOTE: this file's own ADMIN_SIDE_NAV_ITEMS (below) is unused dead code
+// — layout.tsx (the component that actually renders the admin sub-nav
+// aside) reads Data.ADMIN_SIDE_NAV_ITEMS from constants/mock-data.jsx
+// instead, not this file. That's where Pages/Articles' sub-nav entries
+// are defined; see mock-data.jsx.
+
 // --- ADMIN NAV — deliberately untouched by the service-order
 // unification. Branding/Virtual Address/Digital Marketing keep their
 // own nav entries and admin.* routes by design (see the service-order
@@ -115,13 +146,57 @@ export const Data = {
         Packages: PACKAGES_SECTION_NAV,
         Services: PACKAGES_SECTION_NAV,
         'Service-types': PACKAGES_SECTION_NAV,
+        Chat: MESSAGES_SECTION_NAV,
+        'Guest-chat': MESSAGES_SECTION_NAV,
     },
     NAV_ITEMS: [
         {
             title: 'Dashboard',
-            href: "/admin/dashboard",
+            href: "/admin",
             icon: LayoutGrid,
             adminOnly: true, // route is role:admin-only (see admin.php)
+        },
+        {
+            title: 'My Jobs',
+            href: "/admin/my-jobs",
+            icon: Briefcase,
+            vendorOnly: true, // route is role:vendor-only (see admin.php) — the vendor's own work queue, not a toggleable module
+        },
+        {
+            title: 'My Profile',
+            href: "/admin/my-profile",
+            icon: IdCard,
+            vendorOnly: true, // route is role:vendor-only (see admin.php) — self-service profile completion for admin review
+        },
+        {
+            title: 'Messages',
+            href: "/admin/my-messages",
+            icon: MessageCircle,
+            vendorOnly: true, // route is role:vendor-only (see admin.php) — the vendor's own thread with admin/staff
+        },
+        {
+            title: 'Dashboard',
+            href: "/admin/agent",
+            icon: LayoutGrid,
+            advisorOnly: true, // route is role:agent-only (see admin.php) — the advisor's own home
+        },
+        {
+            title: 'My Cases',
+            href: "/admin/my-cases",
+            icon: Briefcase,
+            advisorOnly: true, // route is role:agent-only (see admin.php) — the advisor's assigned-case queue
+        },
+        {
+            title: 'My Calls',
+            href: "/admin/my-calls",
+            icon: Phone,
+            advisorOnly: true, // route is role:agent-only (see admin.php) — call bookings admin assigned to this advisor
+        },
+        {
+            title: 'My Profile',
+            href: "/admin/my-advisor-profile",
+            icon: IdCard,
+            advisorOnly: true, // route is role:agent-only (see admin.php) — self-service advisor profile
         },
         {
             title: 'Engagements',
@@ -154,24 +229,6 @@ export const Data = {
             module: 'documents',
         },
         {
-            title: 'Branding',
-            href: "/admin/branding-orders",
-            icon: Palette,
-            module: 'branding-orders',
-        },
-        {
-            title: 'Virtual Address',
-            href: "/admin/virtual-address",
-            icon: MapPin,
-            module: 'virtual-address',
-        },
-        {
-            title: 'Digital Marketing',
-            href: "/admin/digital-marketing",
-            icon: Megaphone,
-            module: 'digital-marketing',
-        },
-        {
             title: 'Packages',
             href: "/admin/packages",
             icon: PackageIcon,
@@ -196,16 +253,18 @@ export const Data = {
             module: 'users',
         },
         {
-            title: 'Client Messages',
+            title: 'Messages',
             href: "/admin/advisor-chat",
             icon: MessageCircle,
-            agentOnly: true, // route is role:agent-only (see routes/admin.php)
+            agentOnly: true, // route is role:agent,admin (see routes/admin.php); unifies
+            // Client Messages + Website Visitor Chats — see MESSAGES_SECTION_NAV
+            // for the Chat/Guest-chat sub-nav shown once inside either inbox.
         },
         {
-            title: 'Website Visitor Chats',
-            href: "/admin/guest-chat",
-            icon: Headset,
-            agentOnly: true, // route is role:agent-only (see routes/admin.php)
+            title: 'Website Pages',
+            href: "/admin/pages",
+            icon: FileEdit,
+            module: 'pages',
         },
     ], 
     NAV_FOOTER_ITEMS: [
@@ -234,34 +293,23 @@ export const Data = {
         { label: "Advisors",            icon: UserCog,     route: "admin.advisors.index",              module: 'advisors' },
     ],
     // --- CLIENT PORTAL NAV — redressed for the service-order
-    // unification (routes/client.php). Business Registration/Virtual
-    // Address/Branding/Digital Marketing used to each be a distinct
-    // nav destination; Virtual Address/Branding/Digital Marketing no
-    // longer are — their routes now just Route::redirect() straight to
-    // "My Orders" (portal.services.index), so linking to them from the
-    // nav would mean three items that all land on the same page as one
-    // click through a redirect. Removed, replaced with one "New Order"
-    // entry pointing at the unified wizard (portal.orders.new), which
-    // previously had no nav entry at all despite being the actual entry
-    // point for every order type going forward. Business Registration
-    // stays as its own item — Engagement/the CAC registration flow is
-    // explicitly out of scope for the unification, still a first-class
-    // flow of its own.
+    // unification (routes/client.php). Virtual Address/Branding/Digital
+    // Marketing/Business Registration used to each be a distinct nav
+    // destination; none of them are any more — every one of those
+    // index routes now just Route::redirect()s straight to "My Orders"
+    // (portal.services.index, which lists business-registration
+    // engagements alongside every other order type — see
+    // ServiceOrderController::index), so linking to them from the nav
+    // would mean separate items that all land on the same page through
+    // a redirect. Removed. There is deliberately no "New Order" entry
+    // either: ordering starts from "Services" (add to cart -> checkout ->
+    // payment -> intake), and the cart sits in the header beside the
+    // notification bell.
     PORTAL_NAV_ITEMS: [
         {
             title: 'Dashboard',
             href: '/portal',
             icon: LayoutGrid,
-        },
-        {
-            title: 'Business Registration',
-            href: '/portal/business-registration',
-            icon: Building2,
-        },
-        {
-            title: 'New Order',
-            href: '/portal/orders/new',
-            icon: PlusCircle,
         },
         {
             title: 'Services',
@@ -303,17 +351,37 @@ export const Data = {
  * - `adminOnly` items only show for admins — they map to routes gated by
  *   plain `role:admin`, not a toggleable module, so no roles-page setting
  *   can ever surface them for anyone else.
- * - `agentOnly` items only show for agents (advisors) — same idea, for
- *   routes gated by plain `role:agent` (e.g. the advisor chat inbox).
+ * - `agentOnly` items show for admin or agents (advisors) — for routes
+ *   gated by plain `role:agent,admin` (e.g. the Client Messages /
+ *   Website Visitor Chats inboxes), not a toggleable module and not
+ *   open to staff/vendor.
+ * - `advisorOnly` items only show for advisors (the `agent` role) — for
+ *   routes gated by plain `role:agent` (e.g. "My Cases" — the advisor's
+ *   own assigned-case queue; admin is deliberately excluded).
+ * - `vendorOnly` items only show for vendors — same idea again, for
+ *   routes gated by plain `role:vendor` (e.g. "My Jobs" — the vendor's
+ *   own work queue, not a module any other role could be granted).
+ * - `staffOnly` items show for admin or staff — for routes gated by
+ *   plain `role:admin,staff` (e.g. the vendor negotiation chat inbox),
+ *   not a toggleable module and not open to agent/vendor.
  * - `module` items show only if that key is in `accessibleModules`.
  */
-export function filterNavItemsByAccess(items, { accessibleModules = [], isAdmin = false, isAgent = false } = {}) {
+export function filterNavItemsByAccess(items, { accessibleModules = [], isAdmin = false, isAgent = false, isVendor = false, isStaff = false } = {}) {
     return items.filter((item) => {
         if (item.adminOnly) {
             return isAdmin;
         }
+        if (item.advisorOnly) {
+            return isAgent;
+        }
         if (item.agentOnly) {
             return isAdmin || isAgent;
+        }
+        if (item.vendorOnly) {
+            return isVendor;
+        }
+        if (item.staffOnly) {
+            return isAdmin || isStaff;
         }
         if (item.module) {
             return isAdmin || accessibleModules.includes(item.module);

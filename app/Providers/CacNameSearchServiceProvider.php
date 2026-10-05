@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Contracts\CacNameSearchProvider;
 use App\Models\CacNameSearchSetting;
+use App\Services\InterswitchService;
 use App\Services\MonoService;
 use App\Services\PremblyService;
 use Illuminate\Support\Facades\Log;
@@ -17,6 +18,7 @@ class CacNameSearchServiceProvider extends ServiceProvider
         $this->app->bind(CacNameSearchProvider::class, function ($app) {
             return match ($this->activeDriver()) {
                 'mono' => $app->make(MonoService::class),
+                'interswitch' => $app->make(InterswitchService::class),
                 default => $app->make(PremblyService::class),
             };
         });

@@ -4,8 +4,12 @@ import { route } from "ziggy-js";
 import Modal from "@/components/admin/modal";
 import { FloatingInput, FloatingSelect, FloatingTextarea } from "@/components/admin/floating-field";
 import StatusBadge from "@/components/admin/status-badge";
+import ActivityTimeline, { type ActivityItem } from "@/components/admin/activity-timeline";
 import { Pencil, Trash2, Truck } from "lucide-react";
 import { documentTypeLabel } from "@/lib/document-requirements";
+import { formatDate } from "@/lib/order-status";
+import OrderIntakeCard, { type IntakeRow } from "@/components/client/order-intake-card";
+import ClientCommentsPanel, { type CommentThreadData } from "@/components/admin/client-comments-panel";
 
 const STATUSES = ["pending_payment", "in_progress", "completed", "cancelled"];
 
@@ -20,6 +24,20 @@ const DOCUMENT_STATUS_TONE: Record<string, string> = {
   pending: "gray",
   approved: "green",
   rejected: "red",
+};
+
+const QUOTE_STATUS_LABEL: Record<string, string> = {
+  draft: "No invoice yet",
+  submitted: "Awaiting review",
+  approved: "Approved",
+  returned: "Returned to vendor",
+};
+
+const QUOTE_STATUS_TONE: Record<string, string> = {
+  draft: "gray",
+  submitted: "gold",
+  approved: "green",
+  returned: "red",
 };
 
 interface Advisor {
@@ -46,6 +64,28 @@ interface DocumentItem {
   status: string;
   original_filename?: string | null;
   created_at: string;
+  // Document::source() — 'staff' for anything admin/advisor uploaded for
+  // the client, 'client' for the client's own submissions.
+  source?: "client" | "staff";
+  uploader?: { user?: { id: number; name: string } | null } | null;
+}
+
+interface QuoteLine {
+  description: string;
+  price: number | string;
+}
+
+interface VendorAssignment {
+  id: number;
+  status?: string;
+  vendor?: Vendor;
+  quote_status?: "draft" | "submitted" | "approved" | "returned";
+  quoted_amount?: number | string | null;
+  quote_notes?: string | null;
+  quote_lines?: QuoteLine[] | null;
+  quote_review_notes?: string | null;
+  quoted_at?: string | null;
+  quote_reviewed_at?: string | null;
 }
 
 interface ServiceOrder {
@@ -62,35 +102,29 @@ interface ServiceOrder {
   engagement?: { id: number; reference: string } | null;
   payments?: Payment[];
   documents?: DocumentItem[];
-  vendor_assignment?: { id: number; status?: string; vendor?: Vendor } | null;
+  vendor_assignment?: VendorAssignment | null;
 }
 
 interface ShowProps {
   order: ServiceOrder;
+  intake: IntakeRow[];
+  comment_threads: CommentThreadData[];
+  // Audit trail — empty for vendors (admin/staff only, server-side).
+  activity?: ActivityItem[];
   vendors: Vendor[];
   advisors: Advisor[];
-}
-
-function formatDate(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  const dd = String(date.getDate()).padStart(2, "0");
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  const yy = String(date.getFullYear()).slice(-2);
-  return `${dd}/${mm}/${yy}`;
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
       <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">{label}</div>
-      <div className="mt-1 text-[14px] text-[#0A1F1C]">{children ?? "—"}</div>
+      <div className="mt-0.5 text-[13px] text-[#0A1F1C] md:mt-1 md:text-[14px]">{children ?? "—"}</div>
     </div>
   );
 }
 
-export default function Show({ order, vendors, advisors }: ShowProps) {
+export default function Show({ order, intake, comment_threads, activity = [], vendors, advisors }: ShowProps) {
   const [editing, setEditing] = useState(false);
   const [assigning, setAssigning] = useState(false);
 
@@ -134,6 +168,23 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
     }
   }
 
+  function approveInvoice() {
+    if (!order.vendor_assignment) return;
+    if (!confirm("Approve this vendor's invoice? This locks it and counts it toward their disbursement total.")) return;
+    router.patch(route("admin.job-assignments.quote.approve", order.vendor_assignment.id), {}, { preserveScroll: true });
+  }
+
+  function returnInvoice() {
+    if (!order.vendor_assignment) return;
+    const quote_review_notes = window.prompt("What should the vendor fix before resubmitting this invoice?");
+    if (!quote_review_notes) return;
+    router.patch(
+      route("admin.job-assignments.quote.return", order.vendor_assignment.id),
+      { quote_review_notes },
+      { preserveScroll: true }
+    );
+  }
+
   function destroy() {
     if (confirm(`Delete service order ${order.reference}? This can't be undone.`)) {
       router.delete(route("admin.service-orders.destroy", order.id));
@@ -153,13 +204,13 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
         </Link>
       </div>
 
-      <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-6">
-        <div className="mb-6 flex items-center justify-between">
+      <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-4 md:p-6">
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-2 md:mb-6">
           <div>
-            <div className="text-[20px] font-semibold text-[#0A1F1C]">{order.reference}</div>
-            <div className="text-[13px] text-[#0A1F1C]/50">Requested {formatDate(order.created_at)}</div>
+            <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">{order.reference}</h1>
+            <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">Requested {formatDate(order.created_at)}</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 md:gap-3">
             <StatusBadge label={order.status} tone={STATUS_TONE[order.status]} />
             <button
               onClick={() => setAssigning(true)}
@@ -225,14 +276,31 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
           </div>
         )}
 
-        <div className="mb-6 grid grid-cols-2 gap-6 border-t border-[#0A1F1C]/8 pt-6 sm:grid-cols-3">
+        <div className="mb-6 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[#0A1F1C]/8 pt-4 md:gap-6 md:pt-6 sm:grid-cols-3">
           <Field label="Client">{order.client?.name}</Field>
           <Field label="Service">{order.service?.name}</Field>
           <Field label="Amount">{order.amount == null ? "Awaiting quote" : `₦${Number(order.amount).toLocaleString()}`}</Field>
           <Field label="Engagement">{order.engagement?.reference ?? "Standalone"}</Field>
           <Field label="Advisor">{order.advisor?.user?.name ?? "Not assigned"}</Field>
           <Field label="Vendor">
-            {order.vendor_assignment?.vendor?.name ?? "Not assigned"}
+            {order.vendor_assignment?.vendor ? (
+              <span className="flex items-center gap-2">
+                <Link
+                  href={route("admin.vendors.show", order.vendor_assignment.vendor.id)}
+                  className="font-medium text-[#373461] hover:underline"
+                >
+                  {order.vendor_assignment.vendor.name}
+                </Link>
+                <Link
+                  href={route("admin.vendor-chat.show", order.vendor_assignment.vendor.id)}
+                  className="text-[11.5px] font-semibold text-[#0A1F1C]/40 hover:text-[#373461] hover:underline"
+                >
+                  Message
+                </Link>
+              </span>
+            ) : (
+              "Not assigned"
+            )}
             {order.vendor_assignment?.status && (
               <span className="ml-1 text-[12px] capitalize text-[#0A1F1C]/50">
                 ({order.vendor_assignment.status.replace(/_/g, " ")})
@@ -241,7 +309,7 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
           </Field>
         </div>
 
-        <div className="mb-6 grid grid-cols-2 gap-6 border-t border-[#0A1F1C]/8 pt-6 sm:grid-cols-3">
+        <div className="mb-6 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[#0A1F1C]/8 pt-4 md:gap-6 md:pt-6 sm:grid-cols-3">
           <Field label="Paid">
             {order.paid ? (
               <div className="flex items-center gap-2">
@@ -261,35 +329,121 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
           </Field>
         </div>
 
+        <OrderIntakeCard intake={intake} />
+
+        <ClientCommentsPanel orderId={order.id} postRoute="admin.service-orders.comments.store" threads={comment_threads ?? []} />
+
         {/* Documents — collected at wizard submission (required slots +
             client-added extras) or afterward via the order's own upload
             flow. Description shown as the primary label for client-added
             extras (which have no predefined type to fall back on);
             required-slot documents show their type via documentTypeLabel,
-            same helper the admin depository index uses. */}
+            same helper the admin depository index uses. Each row is
+            tagged by who provided it (Document::source()) so admin can
+            tell what the client submitted apart from what the team
+            uploaded for them. */}
         {order.documents && order.documents.length > 0 && (
           <div className="mb-6 border-t border-[#0A1F1C]/8 pt-6">
             <div className="mb-3 text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Documents</div>
             <div className="space-y-2">
-              {order.documents.map((d) => (
-                <div key={d.id} className="flex items-center justify-between rounded-xl border border-[#0A1F1C]/8 p-3">
-                  <div>
-                    <a
-                      href={route("admin.documents.preview", d.id)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[13.5px] font-medium text-[#373461] hover:underline"
-                    >
-                      {d.description || documentTypeLabel(d.type)}
-                    </a>
-                    <div className="text-[11px] text-[#0A1F1C]/40">
-                      {d.description ? documentTypeLabel(d.type) : formatDate(d.created_at)}
+              {order.documents.map((d) => {
+                const isStaff = d.source === "staff";
+                return (
+                  <div key={d.id} className="flex items-center justify-between rounded-xl border border-[#0A1F1C]/8 p-3">
+                    <div>
+                      <a
+                        href={route("admin.documents.preview", d.id)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[13.5px] font-medium text-[#373461] hover:underline"
+                      >
+                        {d.description || documentTypeLabel(d.type)}
+                      </a>
+                      <div className="text-[11px] text-[#0A1F1C]/40">
+                        {isStaff
+                          ? `Uploaded by ${d.uploader?.user?.name ?? "team"} · ${formatDate(d.created_at)}`
+                          : d.description
+                            ? `Submitted by client · ${documentTypeLabel(d.type)}`
+                            : `Submitted by client · ${formatDate(d.created_at)}`}
+                      </div>
                     </div>
+                    <StatusBadge label={d.status} tone={DOCUMENT_STATUS_TONE[d.status]} />
                   </div>
-                  <StatusBadge label={d.status} tone={DOCUMENT_STATUS_TONE[d.status]} />
-                </div>
-              ))}
+                );
+              })}
             </div>
+          </div>
+        )}
+
+        {/* Vendor's invoice — itemized quote lines submitted from their
+            "My Jobs" detail page (VendorJobController::submitQuote).
+            Admin approves (locks it in, counts toward disbursement) or
+            returns it with feedback for the vendor to fix. */}
+        {order.vendor_assignment && order.vendor_assignment.quote_status !== "draft" && (
+          <div className="mb-6 border-t border-[#0A1F1C]/8 pt-6">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Vendor invoice</div>
+              <StatusBadge
+                label={QUOTE_STATUS_LABEL[order.vendor_assignment.quote_status ?? "draft"]}
+                tone={QUOTE_STATUS_TONE[order.vendor_assignment.quote_status ?? "draft"]}
+              />
+            </div>
+
+            {order.vendor_assignment.quote_lines && order.vendor_assignment.quote_lines.length > 0 && (
+              <div className="overflow-hidden rounded-xl border border-[#0A1F1C]/8">
+                <table className="table-scroll w-full text-left text-[13px]">
+                  <thead className="bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
+                    <tr>
+                      <th className="px-3 py-2">Description</th>
+                      <th className="px-3 py-2 text-right">Price</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {order.vendor_assignment.quote_lines.map((line, i) => (
+                      <tr key={i} className="border-t border-[#0A1F1C]/6">
+                        <td className="px-3 py-2 text-[#0A1F1C]/80">{line.description}</td>
+                        <td className="px-3 py-2 text-right text-[#0A1F1C]/80">
+                          ₦{Number(line.price).toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="border-t border-[#0A1F1C]/8 font-semibold">
+                      <td className="px-3 py-2">Total</td>
+                      <td className="px-3 py-2 text-right">
+                        ₦{Number(order.vendor_assignment.quoted_amount ?? 0).toLocaleString()}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {order.vendor_assignment.quote_notes && (
+              <p className="mt-2 text-[12.5px] text-[#0A1F1C]/60">Note from vendor: {order.vendor_assignment.quote_notes}</p>
+            )}
+
+            {order.vendor_assignment.quote_status === "returned" && order.vendor_assignment.quote_review_notes && (
+              <p className="mt-2 text-[12.5px] text-[#B3401F]">
+                Sent back: {order.vendor_assignment.quote_review_notes}
+              </p>
+            )}
+
+            {order.vendor_assignment.quote_status === "submitted" && (
+              <div className="mt-3 flex gap-2">
+                <button
+                  onClick={approveInvoice}
+                  className="rounded-lg bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white"
+                >
+                  Approve invoice
+                </button>
+                <button
+                  onClick={returnInvoice}
+                  className="rounded-lg border border-[#B3401F]/30 px-2.5 py-1 text-[12px] md:px-3 md:py-1.5 md:text-[12.5px] font-semibold text-[#B3401F]"
+                >
+                  Return for changes
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -297,6 +451,13 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
           <div className="border-t border-[#0A1F1C]/8 pt-6">
             <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Notes</div>
             <p className="mt-1 text-[14px] text-[#0A1F1C]/80">{order.notes}</p>
+          </div>
+        )}
+
+        {activity.length > 0 && (
+          <div className="border-t border-[#0A1F1C]/8 pt-6">
+            <div className="mb-3 text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Activity</div>
+            <ActivityTimeline activity={activity} />
           </div>
         )}
       </div>
@@ -355,7 +516,7 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
               onChange={(e) => editForm.setData("notes", e.target.value)}
               error={editForm.errors.notes}
             />
-            <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50">
               {editForm.processing ? "Saving…" : "Save changes"}
             </button>
           </form>
@@ -379,7 +540,7 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
                 </option>
               ))}
             </FloatingSelect>
-            <button disabled={assignForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={assignForm.processing} className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50">
               {assignForm.processing ? "Saving…" : "Assign vendor"}
             </button>
           </form>
@@ -388,3 +549,10 @@ export default function Show({ order, vendors, advisors }: ShowProps) {
     </>
   );
 }
+
+Show.layout = {
+  breadcrumbs: [
+    { title: "Service orders", href: "/admin/service-orders" },
+    { title: "Order details", href: "#" },
+  ],
+};

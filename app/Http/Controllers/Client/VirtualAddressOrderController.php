@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class VirtualAddressOrderController extends Controller
 {
@@ -76,7 +77,7 @@ class VirtualAddressOrderController extends Controller
      * an advisor assigns the physical location once payment is confirmed,
      * same as the admin-side flow.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|HttpResponse
     {
         $client = $this->client($request);
 

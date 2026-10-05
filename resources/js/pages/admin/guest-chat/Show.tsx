@@ -109,6 +109,11 @@ export default function GuestShow({ conversation, messages: initial }: { convers
     <>
       <Head title={`Chat — ${conversation.name}`} />
 
+      <div className="mb-3 md:mb-4">
+        <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">Chat</h1>
+        <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">Conversation with {conversation.name}.</p>
+      </div>
+
       <div className="mb-4">
         <Link href={route("admin.guest-chat.index")} className="text-[13px] font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]">
           ← Back to visitor chats
@@ -139,7 +144,7 @@ export default function GuestShow({ conversation, messages: initial }: { convers
           )}
         </div>
 
-        <div className="flex-1 space-y-2 overflow-y-auto p-4" style={{ maxHeight: 480, minHeight: 280 }}>
+        <div className="max-h-[calc(100dvh-22rem)] min-h-[220px] flex-1 space-y-2 overflow-y-auto overscroll-contain p-3 sm:max-h-[480px] sm:min-h-[280px] sm:p-4">
           {messages.length === 0 ? (
             <p className="text-[13px] text-[#0A1F1C]/40">No messages yet.</p>
           ) : (
@@ -159,7 +164,7 @@ export default function GuestShow({ conversation, messages: initial }: { convers
                           {isAdvisor ? "You" : conversation.name}
                         </span>
                         <div
-                          className={`max-w-[80%] rounded-lg px-3 py-1.5 text-[12.5px] ${
+                          className={`max-w-[88%] break-words rounded-lg px-3 py-1.5 text-[12.5px] sm:max-w-[80%] ${
                             isAdvisor ? "bg-[#373461] text-white" : "bg-[#0A1F1C]/[0.05] text-[#0A1F1C]"
                           }`}
                         >
@@ -187,9 +192,9 @@ export default function GuestShow({ conversation, messages: initial }: { convers
               value={form.data.body}
               onChange={(e) => form.setData("body", e.target.value)}
               placeholder="Type a message…"
-              className="flex-1 rounded-lg border border-[#0A1F1C]/12 bg-white px-3 py-2 text-[13.5px] text-[#0A1F1C] outline-none focus:border-[#373461]"
+              className="min-w-0 flex-1 rounded-lg border border-[#0A1F1C]/12 bg-white px-3 py-2 text-base text-[#0A1F1C] outline-none focus:border-[#373461] sm:text-[13.5px]"
             />
-            <button disabled={form.processing} className="rounded-lg bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={form.processing} className="rounded-lg bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px] disabled:opacity-50">
               Send
             </button>
           </form>
@@ -198,3 +203,10 @@ export default function GuestShow({ conversation, messages: initial }: { convers
     </>
   );
 }
+
+GuestShow.layout = {
+  breadcrumbs: [
+    { title: "Guest chat", href: "/admin/guest-chat" },
+    { title: "Conversation", href: "#" },
+  ],
+};

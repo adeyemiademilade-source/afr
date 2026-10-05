@@ -3,6 +3,7 @@
 namespace App\Http\Responses;
 
 use App\Http\Responses\Concerns\RedirectsToRoleDashboard;
+use App\Support\AuthPageContent;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Laravel\Fortify\Contracts\RegisterResponse as RegisterResponseContract;
@@ -50,9 +51,13 @@ class InlineAwareRegisterResponse implements RegisterResponseContract
             // be resolved here rather than returned as-is (returning it
             // directly caused a 500 — Symfony's Response::setContent()
             // choking on a non-string, non-Response object as content).
-            return Inertia::render('auth/register', [
-                'verifiedRedirectUrl' => route($this->dashboardRouteFor($user)),
-            ])->toResponse($request);
+            // Same admin-editable copy as the plain /register view (see
+            // FortifyServiceProvider::configureViews) — the page reads
+            // page/sections unconditionally, so they must ride along here.
+            return Inertia::render('auth/register', array_merge(
+                AuthPageContent::props('register'),
+                ['verifiedRedirectUrl' => route($this->dashboardRouteFor($user))],
+            ))->toResponse($request);
         }
 
         return redirect()->route($this->dashboardRouteFor($user));

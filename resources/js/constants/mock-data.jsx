@@ -22,6 +22,10 @@ import {
   PlusCircle,
   Users2Icon,
   Globe,
+  Server,
+  MessageCircle,
+  Headset,
+  ClipboardList,
 } from "lucide-react";
 
 
@@ -38,6 +42,107 @@ const COLORS = {
     border:    "rgba(10,31,28,0.09)",
 }
 
+
+
+// Service Orders / Branding Orders / Virtual Address / Digital Marketing
+// share this section — Branding, Virtual Address, and Digital Marketing
+// used to be their own top-level sidebar entries (see NAV_ITEMS in
+// constants/nav-data.jsx); they're now folded under "Service Orders" as
+// a sub-nav instead, the same way Packages/Services/Service Types share
+// PACKAGES_SECTION_NAV.
+const SERVICE_ORDER_SECTION_NAV = [
+    {
+        title: 'Service Orders',
+        href: '/admin/service-orders',
+        icon: ClipboardList,
+    },
+    {
+        title: 'Branding Orders',
+        href: '/admin/branding-orders',
+        icon: Palette,
+    },
+    {
+        title: 'Virtual Address',
+        href: '/admin/virtual-address',
+        icon: MapPin,
+    },
+    {
+        title: 'Digital Marketing',
+        href: '/admin/digital-marketing',
+        icon: Megaphone,
+    },
+];
+
+// Client Messages / Website Visitor Chats / Vendor Messages share this
+// section — Vendor Messages used to be its own top-level sidebar entry
+// (see NAV_ITEMS in constants/nav-data.jsx); it's now folded in here
+// alongside the other inbox types. 'Chat' is the page key for
+// admin/chat/* (Client Messages, routed at /admin/advisor-chat),
+// 'Guest-chat' is the page key for admin/guest-chat/* (Website Visitor
+// Chats), and 'Vendor-chat' is the page key for admin/vendor-chat/*
+// (Vendor Messages) — see app.tsx's layout resolver for how the page
+// key is derived.
+const MESSAGES_SECTION_NAV = [
+    {
+        title: 'Client Messages',
+        href: '/admin/advisor-chat',
+        icon: MessageCircle,
+    },
+    {
+        title: 'Website Visitor Chats',
+        href: '/admin/guest-chat',
+        icon: Headset,
+    },
+    {
+        title: 'Vendor Messages',
+        href: '/admin/vendor-chat',
+        icon: MessageCircle,
+        // routes/admin.php gates vendor-chat with role:admin,staff — advisors
+        // (agent) can't open it, so the aside hides it from them (the aside
+        // is filtered with filterNavItemsByAccess in layouts/admin/layout.tsx).
+        staffOnly: true,
+    },
+];
+
+// Website Pages / Blog & Guides / Newsletter Subscribers share this
+// section — all three are "manage what visitors see/receive from the
+// public site" screens, so each shows the other two as sub-nav while
+// you're on any one of them. 'Pages' is the page key for admin/pages
+// (Website Pages), 'Articles' is admin/articles (Blog & Guides), and
+// 'Newsletter-subscribers' is admin/newsletter-subscribers — see
+// app.tsx's layout resolver for how the page key is derived.
+const WEBSITE_CONTENT_SECTION_NAV = [
+    {
+        title: 'Website Pages',
+        href: '/admin/pages',
+        icon: FileText,
+    },
+    {
+        title: 'Blog & Guides',
+        href: '/admin/articles',
+        icon: BookOpen,
+    },
+    {
+        title: 'Newsletter Subscribers',
+        href: '/admin/newsletter-subscribers',
+        icon: Mail,
+    },
+    {
+        title: 'Business Enquiries',
+        href: '/admin/business-enquiries',
+        icon: Inbox,
+    },
+    {
+        title: 'Quote Requests',
+        href: '/admin/quote-requests',
+        icon: ClipboardList,
+    },
+    {
+        title: 'Call Bookings',
+        href: '/admin/call-bookings',
+        icon: Phone,
+    },
+];
 
 export const Data = {
     ADMIN_SIDE_NAV_ITEMS: {
@@ -176,17 +281,16 @@ export const Data = {
                 icon: ShieldCheck,
             },
         ],
-        'Virtual-address': [
+        'Service-orders': SERVICE_ORDER_SECTION_NAV,
+        'Branding-orders': SERVICE_ORDER_SECTION_NAV,
+        'Virtual-address': SERVICE_ORDER_SECTION_NAV,
+        'Digital-marketing': SERVICE_ORDER_SECTION_NAV,
+        'Quote-requests': [
             {
-                title: 'Virtual Address Orders',
-                href: '/admin/virtual-address',
-                icon: MapPin,
+                title: 'Quote Requests',
+                href: '/admin/quote-requests',
+                icon: Inbox,
             },
-            {
-                title: 'Locations',
-                href: '/admin/locations',
-                icon: MapPin,
-            },            
         ],
         Locations: [
             {
@@ -241,11 +345,56 @@ export const Data = {
                 icon: PlusCircle,
             },            
         ],
+        // Domain Name Searches / Hosting Services share this section —
+        // a hosting order is placed right alongside a domain-availability
+        // check in the client order wizard (see ServiceType::
+        // DOMAIN_SEARCH_TYPE_SLUGS's 'domain-hosting' type), so they're
+        // grouped the same way Users/Clients/Vendors/Advisors/Roles are.
+        'Domain-name-searches': [
+            {
+                title: 'Domain Name Searches',
+                href: '/admin/domain-name-searches',
+                icon: Globe,
+            },
+            {
+                title: 'Hosting Services',
+                href: '/admin/hosting-services',
+                icon: Server,
+            },
+        ],
+        'Hosting-services': [
+            {
+                title: 'Domain Name Searches',
+                href: '/admin/domain-name-searches',
+                icon: Globe,
+            },
+            {
+                title: 'Hosting Services',
+                href: '/admin/hosting-services',
+                icon: Server,
+            },
+        ],
+        // Client Messages / Website Visitor Chats share this section —
+        // both are just different inbox types, grouped the same way
+        // Users/Clients/Vendors/Advisors/Roles are. 'Chat' is the page
+        // key for admin/chat/* (Client Messages, routed at
+        // /admin/advisor-chat) and 'Guest-chat' is the page key for
+        // admin/guest-chat/* (Website Visitor Chats) — see app.tsx's
+        // layout resolver for how the page key is derived.
+        Chat: MESSAGES_SECTION_NAV,
+        'Guest-chat': MESSAGES_SECTION_NAV,
+        'Vendor-chat': MESSAGES_SECTION_NAV,
+        Pages: WEBSITE_CONTENT_SECTION_NAV,
+        Articles: WEBSITE_CONTENT_SECTION_NAV,
+        'Newsletter-subscribers': WEBSITE_CONTENT_SECTION_NAV,
+        'Business-enquiries': WEBSITE_CONTENT_SECTION_NAV,
+        'Quote-requests': WEBSITE_CONTENT_SECTION_NAV,
+        'Call-bookings': WEBSITE_CONTENT_SECTION_NAV,
     },
     NAV_ITEMS: [
         {
             title: 'Dashboard',
-            href: "/admin/dashboard",
+            href: "/admin",
             icon: LayoutGrid,
         },        
         {

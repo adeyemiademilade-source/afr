@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\GuardsVendorMutations;
 use App\Models\Advisor;
 use App\Models\Client;
 use App\Models\Engagement;
@@ -10,15 +11,25 @@ use App\Models\JobAssignment;
 use App\Models\Service;
 use App\Models\ServiceOrder;
 use App\Models\Vendor;
+use App\Support\CaseActivityFeed;
+use App\Support\IntakeAnswers;
+use App\Support\OrderComments;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ServiceOrderController extends Controller
 {
+    use GuardsVendorMutations;
+
     public function index(Request $request): Response
     {
+        // Whole-book listing across every client — see
+        // VendorJobController for the vendor's own scoped equivalent.
+        $this->denyVendor();
+
         $orders = ServiceOrder::query()
             ->with(['client:id,name', 'advisor.user:id,name', 'service:id,name,price'])
             ->when($request->string('status')->toString(), fn ($q, $status) =>
@@ -59,6 +70,8 @@ class ServiceOrderController extends Controller
      */
     public function show(Request $request, ServiceOrder $serviceOrder): Response
     {
+        $this->assertVendorOwnsRecord($serviceOrder);
+
         $serviceOrder->load([
             'client:id,name',
             'advisor.user:id,name',
@@ -69,8 +82,10 @@ class ServiceOrderController extends Controller
             // client-added extras) or afterward via the order's own
             // upload flow — 'documents' is the polymorphic morphMany
             // added to ServiceOrder this session (see the service-order
-            // unification design doc).
-            'documents',
+            // unification design doc). uploader is loaded so the page can
+            // tell staff-provided documents apart from the client's own —
+            // Document::source(), same distinction the client portal uses.
+            'documents.uploader.user:id,name',
         ]);
 
         $serviceOrder->vendor_assignment = JobAssignment::where('assignable_type', ServiceOrder::class)
@@ -79,8 +94,28 @@ class ServiceOrderController extends Controller
             ->latest()
             ->first();
 
+        // What the client actually answered when ordering, labelled with
+        // the question text — was previously invisible to admin, who
+        // could only see the order's status/notes, never why the client
+        // needed it. Same pairing helper the client portal's own view
+        // page uses, so the two stay in sync if the service's intake
+        // schema changes.
+        $intake = IntakeAnswers::resolve(
+            $serviceOrder->service?->intake_questions ?? [],
+            $serviceOrder->details['answers'] ?? null,
+        );
+
         return Inertia::render('admin/service-orders/Show', [
             'order' => $serviceOrder,
+            'intake' => $intake,
+            // Threads the client started on this order's documents and
+            // answers, for staff to read and reply to.
+            'comment_threads' => OrderComments::threadsForAdmin($serviceOrder, $request->user()->id),
+            // Internal audit trail: admin/staff only — vendors reach this
+            // page too and must not see who did what inside the team.
+            'activity' => in_array($request->user()->role, ['admin', 'staff'], true)
+                ? CaseActivityFeed::forOrder($serviceOrder)
+                : [],
             'vendors' => Vendor::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'advisors' => $this->advisorOptions(),
         ]);
@@ -88,6 +123,8 @@ class ServiceOrderController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->denyVendor();
+
         $validated = $request->validate([
             'client_id' => ['required', 'exists:clients,id'],
             'engagement_id' => ['nullable', 'exists:engagements,id'],
@@ -95,6 +132,11 @@ class ServiceOrderController extends Controller
             'service_id' => ['required', 'exists:services,id'],
             'notes' => ['nullable', 'string'],
         ]);
+
+        // Handing an order to an advisor on creation: same rule as update().
+        // An order inside a case doesn't add a case to their load; a
+        // standalone one does.
+        $this->guardAdvisorAssignment($validated['advisor_id'] ?? null, empty($validated['engagement_id']));
 
         $service = Service::findOrFail($validated['service_id']);
 
@@ -110,6 +152,8 @@ class ServiceOrderController extends Controller
 
     public function update(Request $request, ServiceOrder $serviceOrder): RedirectResponse
     {
+        $this->assertVendorOwnsRecord($serviceOrder);
+
         $validated = $request->validate([
             'status' => ['sometimes', 'in:pending_payment,in_progress,completed,cancelled'],
             'advisor_id' => ['sometimes', 'nullable', 'exists:advisors,id'],
@@ -121,6 +165,20 @@ class ServiceOrderController extends Controller
             'amount' => ['sometimes', 'numeric', 'min:0'],
         ]);
 
+        $validated = $this->stripVendorRestrictedFields($validated, ['amount', 'advisor_id']);
+
+        // Only a real hand-over is checked: re-saving the same advisor, or
+        // clearing the field, never is. Capacity only matters for an open
+        // standalone order — a closed one, or one inside a case, adds
+        // nothing to the advisor's caseload.
+        if (! empty($validated['advisor_id']) && (int) $validated['advisor_id'] !== (int) $serviceOrder->advisor_id) {
+            $this->guardAdvisorAssignment(
+                $validated['advisor_id'],
+                $serviceOrder->engagement_id === null
+                    && ! in_array($validated['status'] ?? $serviceOrder->status, ['completed', 'cancelled'], true)
+            );
+        }
+
         $serviceOrder->update($validated);
 
         return back()->with('status', 'Service order updated.');
@@ -128,9 +186,29 @@ class ServiceOrderController extends Controller
 
     public function destroy(ServiceOrder $serviceOrder): RedirectResponse
     {
+        $this->denyVendor();
+
         $serviceOrder->delete();
 
         return back()->with('status', 'Service order removed.');
+    }
+
+    /**
+     * Verified-advisor + capacity check for an order assignment (see
+     * Advisor::assignmentBlocker()). Throws a validation error on
+     * advisor_id so the form shows it next to the select.
+     */
+    private function guardAdvisorAssignment(?int $advisorId, bool $addsToCaseload): void
+    {
+        if (! $advisorId) {
+            return;
+        }
+
+        $blocker = Advisor::findOrFail($advisorId)->assignmentBlocker($addsToCaseload);
+
+        if ($blocker) {
+            throw ValidationException::withMessages(['advisor_id' => $blocker]);
+        }
     }
 
     /**

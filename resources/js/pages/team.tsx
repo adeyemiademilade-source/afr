@@ -4,7 +4,7 @@ import {
   ArrowRight, Menu, Users, Award, Globe2, ChevronRight,
 } from "lucide-react";
 import ScrollMeter from "@/components/ui/scroll-meter";
-import { Head } from "@inertiajs/react";
+import { Head, usePage } from "@inertiajs/react";
 import Header3 from "@/components/ui/header-3";
 import CTAFooter from "@/components/ui/cta-footer";
 
@@ -42,11 +42,13 @@ function useScrollReveal() {
 }
 
 /* ══════════════════════════════════════════════════════════
-   TEAM DATA
+   TEAM DATA — fallback content, used only if this page hasn't
+   been seeded/edited in the pages module yet (see
+   PageContentSeeder / Admin > Website Pages > Team).
 ══════════════════════════════════════════════════════════ */
-const DEPARTMENTS = ["All", "Leadership", "Corporate Services", "Technology", "Creative", "Operations", "Advisory"];
+const DEFAULT_DEPARTMENTS = ["All", "Leadership", "Corporate Services", "Technology", "Creative", "Operations", "Advisory"];
 
-const TEAM = [
+const DEFAULT_TEAM = [
   {
     id: 1,
     name: "Dr. Oyesola Oworu",
@@ -211,7 +213,7 @@ function BioModal({ member, onClose }) {
     <div
       ref={overlayRef}
       onClick={handleOverlayClick}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 animate-fadeIn"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4 sm:p-6 animate-fadeIn"
       style={{ background: "rgba(10,31,28,0.75)", backdropFilter: "blur(6px)" }}
     >
       <div
@@ -256,7 +258,7 @@ function BioModal({ member, onClose }) {
               <p className="text-[11px] font-bold uppercase tracking-widest text-white/60 mb-1">
                 {member.department}
               </p>
-              <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-white leading-tight">
+              <h2 className="font-serif text-2xl sm:text-3xl text-white leading-tight font-bold sm:font-semibold">
                 {member.name}
               </h2>
               <p className="mt-1 text-sm sm:text-base text-white/80">{member.role}</p>
@@ -383,6 +385,19 @@ function TeamCard({ member, onClick, index }) {
    MAIN PAGE
 ══════════════════════════════════════════════════════════ */
 export default function MeetTheTeamPage() {
+  const { sections } = usePage().props as any;
+
+  const DEFAULT_HERO = {
+    eyebrow: 'Meet the team',
+    title: 'The people behind',
+    title_emphasis: "Nigeria's leading formation platform.",
+    intro: "DAS Formation's team of 30+ lawyers, corporate secretaries, technologists, designers, and operations specialists are the reason your business documents arrive on time, every time.",
+  };
+  const HERO = sections?.hero?.title ? { ...DEFAULT_HERO, ...sections.hero } : DEFAULT_HERO;
+
+  const DEPARTMENTS = sections?.departments?.length ? sections.departments : DEFAULT_DEPARTMENTS;
+  const TEAM = sections?.team_members?.length ? sections.team_members : DEFAULT_TEAM;
+
   const [activeDept, setActiveDept] = useState("All");
   const [selectedMember, setSelectedMember] = useState(null);
   const scrollRef = useScrollReveal();
@@ -407,35 +422,7 @@ export default function MeetTheTeamPage() {
       </Head>
       
       {/* Scroll Reveal & Custom Styles */}
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
-    
-        * {
-          font-family: 'Poppins', sans-serif;
-        }
-
-        .reveal-on-scroll {
-          opacity: 0;
-          transform: translateY(24px);
-          transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-
-        .reveal-active {
-          opacity: 1;
-          transform: translateY(0);
-        }
-
-        @keyframes fadeIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-
-        .animate-fadeIn {
-          animation: fadeIn 0.25s ease-out forwards;
-        }
-      `}</style>
-
-      <div ref={scrollRef} className="font-sans antialiased bg-white min-h-screen">
+      <div ref={scrollRef} className="font-sans antialiased bg-white min-h-screen overflow-x-hidden">
         <ScrollMeter containerRef={null} />
         <Header3 />
 
@@ -446,16 +433,16 @@ export default function MeetTheTeamPage() {
           <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="reveal-on-scroll flex items-center gap-2 mb-4 sm:mb-6">
               <span className="h-px w-8 bg-white/60" />
-              <span className="text-xs font-semibold uppercase tracking-widest text-white/70">Meet the team</span>
+              <span className="text-xs font-semibold uppercase tracking-widest text-white/70">{HERO.eyebrow}</span>
             </div>
             
-            <h1 className="reveal-on-scroll font-serif text-3xl sm:text-5xl lg:text-6xl font-normal leading-tight tracking-tight text-white max-w-4xl">
-              The people behind{" "}
-              <span className="italic font-normal">Nigeria's leading formation platform.</span>
+            <h1 className="reveal-on-scroll font-serif text-[1.75rem] sm:text-5xl lg:text-6xl leading-tight tracking-tight text-white max-w-4xl font-bold sm:font-normal">
+              {HERO.title}{" "}
+              <span className="italic font-normal">{HERO.title_emphasis}</span>
             </h1>
             
             <p className="reveal-on-scroll mt-4 sm:mt-6 max-w-3xl text-sm sm:text-base lg:text-lg leading-relaxed text-white/70">
-              DAS Formation's team of 30+ lawyers, corporate secretaries, technologists, designers, and operations specialists are the reason your business documents arrive on time, every time.
+              {HERO.intro}
             </p>
           </div>
         </section>

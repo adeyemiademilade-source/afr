@@ -9,6 +9,15 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Service extends Model
 {
+    /**
+     * The standalone "domain only" service (no hosting bundle). Its price
+     * depends on the extension, so services.price is null; the price
+     * comes from the visitor's domain availability check instead (see
+     * SessionCart / Client\CartController::checkout()). Also referenced
+     * by slug in service-detail.tsx and domain-search-block.jsx.
+     */
+    public const DOMAIN_ONLY_SLUG = 'domain-name-registration';
+
     use SoftDeletes;
 
     protected $fillable = [
@@ -18,6 +27,8 @@ class Service extends Model
         'slug',
         'icon',
         'description',
+        'detailed_description',
+        'page_extras',
         'price',
         'intake_schema',
         'search_override',
@@ -29,6 +40,7 @@ class Service extends Model
         'price' => 'decimal:2',
         'intake_schema' => 'array',
         'search_override' => 'array',
+        'page_extras' => 'array',
         'is_active' => 'boolean',
         'sort_order' => 'integer',
     ];
@@ -60,6 +72,29 @@ class Service extends Model
     public function hasFixedPrice(): bool
     {
         return ! is_null($this->price);
+    }
+
+    /**
+     * What this service costs as a line of a package (call on a service
+     * loaded through Package::services(), so ->pivot is present):
+     * (price_override ?? price) x quantity.
+     *
+     * Null — "awaiting quote" — when neither the pivot override nor the
+     * service's own price is set. It must NOT collapse to 0: a null price
+     * times a quantity evaluates to 0 in PHP, and OrderPaymentState only
+     * treats a null amount as awaiting a quote, so a 0 would be charged
+     * as free and marked paid. An explicit price_override of 0 is a
+     * genuinely free line and stays 0.
+     */
+    public function packageLineAmount(): int|float|string|null
+    {
+        $unitPrice = $this->pivot->price_override ?? $this->price;
+
+        if ($unitPrice === null) {
+            return null;
+        }
+
+        return $unitPrice * $this->pivot->quantity;
     }
 
     /**

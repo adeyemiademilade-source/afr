@@ -19,7 +19,7 @@ export function NavFooter({
     return (
         <SidebarGroup
             {...props}
-            className={`group-data-[collapsible=icon]:p-0 ${className || ''}`}
+            className={`p-0 ${className || ''}`}
         >
             <SidebarGroupContent>
                 <SidebarMenu>
@@ -35,7 +35,7 @@ export function NavFooter({
                                     rel="noopener noreferrer"
                                 >
                                     {item.icon && (
-                                        <item.icon className="h-5 w-5" />
+                                        <item.icon className="size-3.5 shrink-0 md:size-4" />
                                     )}
                                     <span>{item.title}</span>
                                 </a>

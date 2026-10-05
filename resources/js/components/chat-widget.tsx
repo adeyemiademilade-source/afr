@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { route } from "ziggy-js";
 import { useEcho } from "@laravel/echo-react";
 
+// Mirrors the server rule in Client\MessageController::store() ('max:2000').
+const MAX_MESSAGE_LENGTH = 2000;
+// Show the character counter only once the client is getting close.
+const COUNTER_FROM = 1800;
+
 function csrfToken() {
   return (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content ?? "";
 }
@@ -60,7 +65,9 @@ export default function ChatWidget({
   const [firstUnreadId, setFirstUnreadId] = useState<string | number | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
   const [advisorTyping, setAdvisorTyping] = useState(false);
+  const [closed, setClosed] = useState(Boolean(client?.chat_closed_at));
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const dividerRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -132,13 +139,21 @@ export default function ChatWidget({
 
   async function send(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!draft.trim() || sending) return;
+    const body = draft.trim();
+    if (!body || sending || closed) return;
+
+    if (body.length > MAX_MESSAGE_LENGTH) {
+      setSendError(`Messages can be at most ${MAX_MESSAGE_LENGTH} characters.`);
+      return;
+    }
+
     setSending(true);
+    setSendError(null);
 
     const tempId = `temp-${Date.now()}`;
     const optimisticMessage = {
       id: tempId,
-      body: draft,
+      body,
       sender_id: selfId,
       sender: { id: selfId, name: "You" },
       created_at: new Date().toISOString(),
@@ -146,33 +161,84 @@ export default function ChatWidget({
     setMessages((prev) => [...prev, optimisticMessage]);
     setDraft("");
 
-    const res = await fetch(route("portal.advisor.messages.store"), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Requested-With": "XMLHttpRequest",
-        "X-CSRF-TOKEN": csrfToken(),
-      },
-      body: JSON.stringify({ body: optimisticMessage.body }),
-    });
+    // Any failure below takes the optimistic bubble back out and puts the
+    // text back in the box (unless they've already started typing again),
+    // so nothing the client wrote is lost and they can simply retry.
+    const fail = (message: string) => {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setDraft((current) => (current ? current : body));
+      setSendError(message);
+    };
 
-    const real = await res.json();
+    try {
+      const res = await fetch(route("portal.advisor.messages.store"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+          "X-CSRF-TOKEN": csrfToken(),
+        },
+        body: JSON.stringify({ body }),
+      });
 
-    setMessages((prev) => {
-      if (prev.some((m) => m.id === real.id)) {
-        return prev.filter((m) => m.id !== tempId);
+      if (res.status === 423) {
+        // The advisor closed the session — drop the optimistic bubble.
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setClosed(true);
+        return;
       }
-      return prev.map((m) => (m.id === tempId ? real : m));
-    });
-    setSending(false);
+
+      if (!res.ok) {
+        // Error responses are JSON error objects, never the saved message.
+        let payload: any = null;
+        try {
+          payload = await res.json();
+        } catch {
+          // non-JSON error body (e.g. an HTML 500 page) — use the generic text
+        }
+
+        if (res.status === 419 || res.status === 401) {
+          fail("Your session has expired. Please refresh the page and sign in again.");
+        } else if (res.status === 422) {
+          fail(payload?.errors?.body?.[0] ?? payload?.message ?? "Your message couldn't be sent.");
+        } else if (res.status === 429) {
+          fail("You're sending messages too quickly. Please wait a moment and try again.");
+        } else {
+          fail("Something went wrong and your message wasn't sent. Please try again.");
+        }
+        return;
+      }
+
+      const real = await res.json();
+
+      if (!real || real.id === undefined || real.id === null) {
+        fail("Something went wrong and your message wasn't sent. Please try again.");
+        return;
+      }
+
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === real.id)) {
+          return prev.filter((m) => m.id !== tempId);
+        }
+        return prev.map((m) => (m.id === tempId ? real : m));
+      });
+    } catch {
+      // Network drop / DNS / timeout — fetch rejected before any response.
+      fail("You appear to be offline. Check your connection and try again.");
+    } finally {
+      // Always release the lock, otherwise one failed send blocks the
+      // widget until a page reload.
+      setSending(false);
+    }
   }
 
   if (!advisor) return null;
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end" style={{ colorScheme: "light" }}>
+    <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-50 flex flex-col items-end sm:bottom-6 sm:right-6" style={{ colorScheme: "light" }}>
       {open && (
-        <div className="mb-3 flex h-[480px] w-[340px] flex-col overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white shadow-xl">
+        <div className="mb-3 flex h-[480px] w-[340px] flex-col overflow-hidden rounded-2xl max-sm:fixed max-sm:inset-x-3 max-sm:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] max-sm:mb-0 max-sm:h-[min(72dvh,520px)] max-sm:w-auto border border-[#0A1F1C]/8 bg-white shadow-xl">
           <div className="flex items-center justify-between border-b border-[#0A1F1C]/8 px-4 py-3">
             <div className="text-[14px] font-semibold text-[#0A1F1C]">{advisor.name}</div>
             <button
@@ -184,7 +250,7 @@ export default function ChatWidget({
             </button>
           </div>
 
-          <div className="flex-1 space-y-2 overflow-y-auto p-4">
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3 sm:p-4">
             {groupMessagesByDate(messages).map((group) => (
               <div key={group.dateKey}>
                 <div className="my-2 flex items-center justify-center">
@@ -208,7 +274,7 @@ export default function ChatWidget({
                         )}
                         <div className={`flex flex-col ${isSelf ? "items-end" : "items-start"}`}>
                           <div
-                            className={`max-w-[75%] rounded-2xl px-3.5 py-2 text-[13px] ${
+                            className={`max-w-[85%] break-words rounded-2xl px-3.5 py-2 text-[13px] sm:max-w-[75%] ${
                               isSelf
                                 ? "rounded-br-sm bg-[#373461] text-white"
                                 : "rounded-bl-sm bg-[#0A1F1C]/[0.05] text-[#0A1F1C]"
@@ -240,27 +306,54 @@ export default function ChatWidget({
             </div>
           )}
 
+          {!closed && (sendError || draft.length >= COUNTER_FROM) && (
+            <div className="flex items-start gap-2 px-4 pb-1 text-[11.5px]">
+              {sendError && (
+                <span role="alert" className="text-[#DC2626]">
+                  {sendError}
+                </span>
+              )}
+              {draft.length >= COUNTER_FROM && (
+                <span
+                  className={`ml-auto shrink-0 tabular-nums ${
+                    draft.length >= MAX_MESSAGE_LENGTH ? "text-[#DC2626]" : "text-[#0A1F1C]/40"
+                  }`}
+                >
+                  {draft.length}/{MAX_MESSAGE_LENGTH}
+                </span>
+              )}
+            </div>
+          )}
+
+          {closed ? (
+            <div className="border-t border-[#0A1F1C]/8 px-4 py-3 text-center text-[12.5px] text-[#0A1F1C]/50">
+              This chat session has been closed by your advisor.
+            </div>
+          ) : (
           <form onSubmit={send} className="flex gap-2 border-t border-[#0A1F1C]/8 p-3">
             <input
               value={draft}
               onChange={(e) => {
                 setDraft(e.target.value);
+                if (sendError) setSendError(null);
                 notifyTyping();
               }}
+              maxLength={MAX_MESSAGE_LENGTH}
               placeholder="Type a message…"
-              className="flex-1 rounded-lg border border-[#0A1F1C]/12 bg-white px-3 py-2 text-[13.5px] text-[#0A1F1C] outline-none focus:border-[#373461]"
+              className="flex-1 rounded-lg border border-[#0A1F1C]/12 bg-white min-w-0 px-3 py-2 text-base text-[#0A1F1C] outline-none focus:border-[#373461] sm:text-[13.5px]"
             />
-            <button disabled={sending} className="rounded-lg bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={sending} className="shrink-0 rounded-lg bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
               Send
             </button>
           </form>
+          )}
         </div>
       )}
 
       <button
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Close chat" : "Open chat"}
-        className="relative flex h-14 w-14 items-center justify-center rounded-full bg-[#373461] text-white shadow-lg transition-transform hover:scale-105"
+        className="relative flex h-12 w-12 items-center justify-center rounded-full sm:h-14 sm:w-14 bg-[#373461] text-white shadow-lg transition-transform hover:scale-105"
       >
         {open ? (
           <span className="text-[20px]">✕</span>

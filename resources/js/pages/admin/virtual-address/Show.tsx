@@ -20,7 +20,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return (
     <div>
       <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">{label}</div>
-      <div className="mt-1 text-[14px] text-[#0A1F1C]">{children ?? "—"}</div>
+      <div className="mt-0.5 text-[13px] text-[#0A1F1C] md:mt-1 md:text-[14px]">{children ?? "—"}</div>
     </div>
   );
 }
@@ -46,6 +46,11 @@ export default function Show({ order }: { order: any }) {
     <>
       <Head title={`Virtual Address Order — ${order.reference}`} />
 
+      <div className="mb-3 md:mb-4">
+        <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">{order.reference}</h1>
+        <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">Virtual address order details.</p>
+      </div>
+
       <div className="mb-4 flex items-center justify-between">
         <Link href={route("admin.virtual-address.index")} className="text-[13px] font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]">
           ← Back to virtual address orders
@@ -62,7 +67,7 @@ export default function Show({ order }: { order: any }) {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-6">
+      <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-4 md:p-6">
         <div className="mb-6 flex items-center justify-between">
           <div>
             <div className="text-[20px] font-semibold text-[#0A1F1C]">{order.reference}</div>
@@ -73,7 +78,7 @@ export default function Show({ order }: { order: any }) {
           <StatusBadge label={displayStatus} tone={STATUS_TONE[displayStatus]} />
         </div>
 
-        <div className="mb-6 grid grid-cols-2 gap-6 border-t border-[#0A1F1C]/8 pt-6 sm:grid-cols-3">
+        <div className="mb-6 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[#0A1F1C]/8 pt-4 md:gap-6 md:pt-6 sm:grid-cols-3">
           <Field label="Client">{order.client?.name}</Field>
           <Field label="Engagement">{order.engagement?.reference ?? "Standalone"}</Field>
           <Field label="Advisor">{order.advisor?.title ?? "Unassigned"}</Field>
@@ -84,7 +89,7 @@ export default function Show({ order }: { order: any }) {
           <Field label="Amount">₦{Number(order.amount).toLocaleString()}</Field>
         </div>
 
-        <div className="mb-6 grid grid-cols-2 gap-6 border-t border-[#0A1F1C]/8 pt-6 sm:grid-cols-3">
+        <div className="mb-6 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[#0A1F1C]/8 pt-4 md:gap-6 md:pt-6 sm:grid-cols-3">
           <Field label="Location">
             {order.location ? (
               <>
@@ -112,3 +117,10 @@ export default function Show({ order }: { order: any }) {
     </>
   );
 }
+
+Show.layout = {
+  breadcrumbs: [
+    { title: "Virtual address", href: "/admin/virtual-address" },
+    { title: "Order details", href: "#" },
+  ],
+};

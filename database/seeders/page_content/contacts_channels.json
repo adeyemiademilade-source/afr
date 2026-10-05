@@ -1,0 +1,56 @@
+[
+  {
+    "icon": "Phone",
+    "color": "#34325d",
+    "label": "Phone",
+    "value": "0800 123 4567",
+    "sub": "Mon – Fri, 8am – 6pm WAT",
+    "href": "tel:+2348001234567",
+    "cta": "Call now"
+  },
+  {
+    "icon": "MessageCircle",
+    "color": "#34325d",
+    "label": "WhatsApp",
+    "value": "+234 800 123 4567",
+    "sub": "Fastest response channel",
+    "href": "https://wa.me/2348001234567",
+    "cta": "Start chat"
+  },
+  {
+    "icon": "Mail",
+    "color": "#34325d",
+    "label": "General enquiries",
+    "value": "hello@formation.ng",
+    "sub": "Response within 1 business hour",
+    "href": "mailto:hello@formation.ng",
+    "cta": "Send email"
+  },
+  {
+    "icon": "Briefcase",
+    "color": "#34325d",
+    "label": "Business partnerships",
+    "value": "partners@formation.ng",
+    "sub": "Referral & reseller enquiries",
+    "href": "mailto:partners@formation.ng",
+    "cta": "Send email"
+  },
+  {
+    "icon": "Users",
+    "color": "#34325d",
+    "label": "Careers",
+    "value": "careers@formation.ng",
+    "sub": "Job applications & speculative CVs",
+    "href": "mailto:careers@formation.ng",
+    "cta": "Send email"
+  },
+  {
+    "icon": "FileText",
+    "color": "#34325d",
+    "label": "Press & media",
+    "value": "press@formation.ng",
+    "sub": "Media requests & brand assets",
+    "href": "mailto:press@formation.ng",
+    "cta": "Send email"
+  }
+]

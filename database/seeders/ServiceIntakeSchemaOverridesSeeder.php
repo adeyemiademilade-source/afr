@@ -62,11 +62,20 @@ class ServiceIntakeSchemaOverridesSeeder extends Seeder
             // and this service belongs to that type) — asking again here
             // would just duplicate the search step, and its type's
             // shared hosting_plan/pages_needed/... questions don't apply
-            // to a plain domain purchase at all. Overriding to empty is
-            // deliberate, same "a plain search needs nothing extra"
-            // precedent as Trademark Search's optional POA doc.
+            // to a plain domain purchase at all. The one question kept
+            // is a hosting upsell, asked only once a domain's been found —
+            // see the entry itself for what it does.
             'domain-name-registration' => [
-                'questions' => [],
+                'questions' => [
+                    // The only question this service asks beyond the
+                    // domain-search step itself — an upsell into one of
+                    // the hosting tiers (see ServiceSeeder's hosting-tiers
+                    // block) once a domain's actually been found/chosen.
+                    // Answering with one of the three tiers auto-creates
+                    // a companion hosting order for the registered
+                    // domain — see Client\ServiceOrderController::store().
+                    ['key' => 'hosting_package', 'label' => 'Add hosting to this domain?', 'type' => 'select', 'options' => ['No, just the domain', 'Basic Hosting', 'Standard Hosting', 'Business Hosting']],
+                ],
                 'required_documents' => [],
             ],
 
@@ -105,6 +114,32 @@ class ServiceIntakeSchemaOverridesSeeder extends Seeder
             'standard-web-hosting' => [
                 'questions' => [
                     ['key' => 'hosting_plan', 'label' => 'Preferred hosting plan', 'type' => 'select', 'options' => ['Basic', 'Standard', 'Business']],
+                    ['key' => 'domain_status', 'label' => 'Domain status', 'type' => 'select', 'options' => ['I already have a domain', "I'm registering one as part of this order"]],
+                    ['key' => 'email_accounts_needed', 'label' => 'How many email mailboxes do you need on this domain?', 'type' => 'text'],
+                ],
+                'required_documents' => [],
+            ],
+
+            // Basic/Standard/Business Hosting — same domain_status/
+            // mailbox questions as 'standard-web-hosting' above, minus
+            // its hosting_plan question: the plan is which of these
+            // three the client bought, not a separate answer to collect.
+            'basic-hosting' => [
+                'questions' => [
+                    ['key' => 'domain_status', 'label' => 'Domain status', 'type' => 'select', 'options' => ['I already have a domain', "I'm registering one as part of this order"]],
+                    ['key' => 'email_accounts_needed', 'label' => 'How many email mailboxes do you need on this domain?', 'type' => 'text'],
+                ],
+                'required_documents' => [],
+            ],
+            'standard-hosting' => [
+                'questions' => [
+                    ['key' => 'domain_status', 'label' => 'Domain status', 'type' => 'select', 'options' => ['I already have a domain', "I'm registering one as part of this order"]],
+                    ['key' => 'email_accounts_needed', 'label' => 'How many email mailboxes do you need on this domain?', 'type' => 'text'],
+                ],
+                'required_documents' => [],
+            ],
+            'business-hosting' => [
+                'questions' => [
                     ['key' => 'domain_status', 'label' => 'Domain status', 'type' => 'select', 'options' => ['I already have a domain', "I'm registering one as part of this order"]],
                     ['key' => 'email_accounts_needed', 'label' => 'How many email mailboxes do you need on this domain?', 'type' => 'text'],
                 ],
@@ -171,6 +206,15 @@ class ServiceIntakeSchemaOverridesSeeder extends Seeder
             // availability check, and a bespoke web build plausibly
             // still needs one too if the client has no domain yet.
             'standard-web-hosting' => [
+                'needs_domain_search' => false,
+            ],
+            'basic-hosting' => [
+                'needs_domain_search' => false,
+            ],
+            'standard-hosting' => [
+                'needs_domain_search' => false,
+            ],
+            'business-hosting' => [
                 'needs_domain_search' => false,
             ],
         ];

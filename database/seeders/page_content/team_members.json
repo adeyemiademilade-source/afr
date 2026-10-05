@@ -1,0 +1,168 @@
+[
+  {
+    "id": 1,
+    "name": "Dr. Oyesola Oworu",
+    "role": "Group Managing Director (GMD), DAS Group",
+    "department": "Leadership",
+    "initials": "SO",
+    "color": "#373461",
+    "photo": "/images/team/sola-oworu.jpeg",
+    "location": "Abuja, Nigeria",
+    "email": "sola.oworu@dasformation.com",
+    "linkedin": "#",
+    "twitter": "#",
+    "shortBio": "Co-founder and CEO. 15+ years in Nigerian corporate law and CAC regulatory affairs.",
+    "fullBio": "Dr. Oyesola Oworu is an analytical corporate leader and management consultant with over two decades of experience driving organizational transformation and digital economy initiatives across the public and private sectors. He holds a Doctorate degree in Business Administration specializing in Strategic Management, alongside a Master of Business Administration (MBA) and a Master of Science in Environmental Resource Planning. As the Group Managing Director, he is responsible for leading long-term corporate strategy, managing overall business development pipelines, and overseeing the operational governance of the group.\n\nDr. Oworu possesses a distinguished track record of advising executive boards in Nigeria and the United Kingdom on high-impact business decisions and process optimization. His leadership spans roles as Lead Consultant for ECAM Global Services, President of AFRITEX, and Lead Consultant for DAS Consultants UK, where he has successfully guided numerous entities through operational scaling and large-scale project execution. A member of the Chartered Management Institute (UK), he combines deep strategic insights with practical regulatory expertise to drive sustained organizational growth.",
+    "credentials": [
+      "LLB (First Class), UNILAG",
+      "LLM, London School of Economics",
+      "Nigerian Bar Association — Member",
+      "CAC Stakeholders Advisory Panel"
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Olubukola Olorunfemi",
+    "role": "General Manager, DAS Group",
+    "department": "Leadership",
+    "initials": "OO",
+    "color": "#373461",
+    "photo": "/images/team/bukola-o.jpeg",
+    "location": "Abuja, Nigeria",
+    "email": "olubukola@dasformation.com",
+    "linkedin": "#",
+    "twitter": "#",
+    "shortBio": "Olubukola Olorunfemi is a proactive and goal-oriented executive with extensive experience in strategic planning, business optimization, and corporate operations management.",
+    "fullBio": "Olubukola Olorunfemi is a proactive and goal-oriented executive with extensive experience in strategic planning, business optimization, and corporate operations management. She holds a Master's degree in Environmental Sustainability Management and is currently pursuing a Ph.D. in Environmental Resource Management. Since joining DAS Group, she has risen from Administrative Manager and Executive Assistant to General Manager, where she currently oversees daily operations, implements corporate strategic plans, manages multi-million naira budgets, and builds high-leverage institutional partnerships.\n\nOlubukola brings deep technical expertise in project management, contract negotiation, and compliance auditing, supported by certifications in Operations Management and Health, Safety, and Environment (HSE) principles. She has a proven track record of coordinating complex, large-scale federal projects and national summits in collaboration with various ministries and international research centers. Working closely with the GMD, she ensures the flawless delivery of cross-sector projects while maintaining strict adherence to corporate policies and industry regulations.",
+    "credentials": [
+      "FCIS — Fellow, Institute of Chartered Secretaries",
+      "MSc Corporate Governance, UNILAG",
+      "CIPM Member",
+      "7 years, KPMG Nigeria"
+    ]
+  },
+  {
+    "id": 3,
+    "name": "Adaeze Precious Onu",
+    "role": "Chief Operating Officer (COO), DAS Group",
+    "department": "Technology",
+    "initials": "AO",
+    "color": "#373461",
+    "photo": "/images/team/adaeza-onu.jpeg",
+    "location": "Lagos, Nigeria",
+    "email": "adaeze.onu@dasformation.com",
+    "linkedin": "#",
+    "twitter": "#",
+    "shortBio": "Adaeze Precious Onu is a qualified Solicitor and corporate compliance professional with experience in corporate, commercial, human rights, and data protection law.",
+    "fullBio": "Adaeze Precious Onu is a qualified Solicitor and corporate compliance professional with experience in corporate, commercial, human rights, and data protection law. She has developed strong expertise in legal drafting, contract negotiation, regulatory compliance, and corporate governance, supporting organisations in managing legal risk and ensuring adherence to applicable laws.\n\nShe currently serves as Solicitor and Data Protection Officer at DAS Group Ltd, where she provides legal advisory services, oversees compliance frameworks, and manages data protection obligations in line with relevant legislation. She has also worked across legal and programmatic roles, including corporate advisory, human rights advocacy, and organisational compliance, where she has led audits, developed policies, and supported capacity-building initiatives. Her practice is driven by a commitment to integrity, accountability, and effective legal solutions.",
+    "credentials": [
+      "LLB (First Class), UNILAG",
+      "LLM, London School of Economics",
+      "Nigerian Bar Association — Member",
+      "CAC Stakeholders Advisory Panel"
+    ]
+  },
+  {
+    "id": 4,
+    "name": "Oghenemine Ruth Okotie",
+    "role": "Director of Client Advisory",
+    "department": "Advisory",
+    "initials": "OR",
+    "color": "#373461",
+    "photo": "/images/team/mene-ruth.jpeg",
+    "location": "Abuja, Nigeria",
+    "email": "oghene.ruth@dasformation.com",
+    "linkedin": "#",
+    "twitter": "#",
+    "shortBio": "Oghenemine Ruth Okotie is a results-driven legal practitioner and corporate administrator specializing in contract management, regulatory asset protection, and corporate procurement strategy.",
+    "fullBio": "Oghenemine Ruth Okotie is a results-driven legal practitioner and corporate administrator specializing in contract management, regulatory asset protection, and corporate procurement strategy. \n\nShe holds a Bachelor of Laws (L.L.B), was formally called to the Nigerian Bar, and is a certified member of the Institute of Chartered Mediators and Conciliators (AICMC). Ruth brings a wealth of expertise in handling complex corporate workflows, conducting deep legal research, and ensuring absolute alignment with regulatory frameworks.",
+    "credentials": [
+      "CAMS — Certified Anti-Money Laundering Specialist",
+      "LLB, Ahmadu Bello University",
+      "MSc Financial Crime Compliance, Manchester",
+      "Former SEC Nigeria"
+    ]
+  },
+  {
+    "id": 5,
+    "name": "Emeka Igwe",
+    "role": "Director of Brand & Creative",
+    "department": "Creative",
+    "initials": "EI",
+    "color": "#373461",
+    "photo": "/images/team/img-placeholder.jpg",
+    "location": "Lagos, Nigeria",
+    "email": "emeka@formation.ng",
+    "linkedin": "#",
+    "twitter": "#",
+    "shortBio": "12 years in brand identity across Lagos and London. Leads Formation's creative studio.",
+    "fullBio": "Emeka Igwe is a brand identity designer and creative director with over 12 years of experience building visual identity systems for businesses across Nigeria, the UK, and continental Africa. Before joining Formation, he led the brand and design team at a boutique creative agency in London for five years, working with clients including a Pan-African development finance institution, a Nigerian fintech unicorn, and several luxury consumer brands.\n\nHe joined Formation in 2023 to build the company's creative studio from the ground up — and within 18 months had assembled a team of six designers, two web developers, and a copywriter, collectively delivering over 200 brand identity projects and 80 business websites for Formation clients.",
+    "credentials": [
+      "BA Graphic Design, Coventry University",
+      "Chartered Society of Designers — Member",
+      "African Design Awards — Finalist 2024",
+      "5 years, London brand agency"
+    ]
+  },
+  {
+    "id": 6,
+    "name": "Ngozi Kalu",
+    "role": "Head of Operations",
+    "department": "Operations",
+    "initials": "NK",
+    "color": "#373461",
+    "photo": "/images/team/img-placeholder.jpg",
+    "location": "Lagos, Nigeria",
+    "email": "ngozi@formation.ng",
+    "linkedin": "#",
+    "twitter": "#",
+    "shortBio": "Manages Formation's pan-Nigeria operational infrastructure across all five offices.",
+    "fullBio": "Ngozi Kalu joined Formation in 2017 as an Operations Coordinator and has grown with the company to become its Head of Operations — a role that encompasses oversight of Formation's registered address network, mail handling centres, coworking facilities, courier partnerships, and the company's five-city office infrastructure.",
+    "credentials": [
+      "BSc Business Management, University of Benin",
+      "PGD Operations Management, Lagos Business School",
+      "CILT Nigeria — Member",
+      "7 years at Formation"
+    ]
+  },
+  {
+    "id": 7,
+    "name": "Tochukwu Eze",
+    "role": "Senior Corporate Secretary",
+    "department": "Corporate Services",
+    "initials": "TE",
+    "color": "#373461",
+    "photo": "/images/team/img-placeholder.jpg",
+    "location": "Lagos, Nigeria",
+    "email": "tochukwu@formation.ng",
+    "linkedin": "#",
+    "twitter": "#",
+    "shortBio": "Corporate secretary specialising in complex company incorporations and post-incorporation filings.",
+    "fullBio": "Tochukwu Eze is one of Formation's most experienced corporate secretaries, having joined the company in 2019 after four years at a mid-tier Lagos law firm where he specialised in corporate and commercial transactions. He holds an LLB from the University of Ibadan and is an Associate of the Institute of Chartered Secretaries and Administrators (ACIS).",
+    "credentials": [
+      "LLB, University of Ibadan",
+      "ACIS — Associate, ICSA",
+      "4 years, Lagos commercial law firm"
+    ]
+  },
+  {
+    "id": 8,
+    "name": "Aisha Musa",
+    "role": "Compliance Officer",
+    "department": "Corporate Services",
+    "initials": "AM",
+    "color": "#373461",
+    "photo": "/images/team/img-placeholder.jpg",
+    "location": "Abuja, Nigeria",
+    "email": "aisha@formation.ng",
+    "linkedin": "#",
+    "twitter": "#",
+    "shortBio": "Compliance officer managing annual returns, CAMA audits, and regulatory change monitoring.",
+    "fullBio": "Aisha Musa joined Formation's Abuja office in 2021, bringing five years of compliance experience from the regulatory affairs team of a Pan-African commercial bank. She holds a BSc in Accounting from the University of Abuja and is a Certified Compliance and Ethics Professional (CCEP).",
+    "credentials": [
+      "BSc Accounting, University of Abuja",
+      "CCEP — Certified Compliance & Ethics Professional",
+      "5 years, Pan-African commercial bank"
+    ]
+  }
+]

@@ -1,4 +1,5 @@
 import { Head, router, useForm } from "@inertiajs/react";
+import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 import { FormEvent, useMemo, useState } from "react";
 import { Pencil, Archive } from "lucide-react";
 import Modal from "@/components/admin/modal";
@@ -166,13 +167,20 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
     <>
       <Head title="Service Types" />
 
+      <div className="mb-3 md:mb-5">
+        <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">Service Types</h1>
+        <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">
+          Categories of service used to organize the services catalog.
+        </p>
+      </div>
+
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && applySearch()}
           placeholder="Search service types…"
-          className="rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13px]"
+          className="rounded-lg border border-[#0A1F1C]/12 px-2.5 py-1.5 text-[12.5px] md:px-3 md:py-2 md:text-[13px]"
         />
 
         <div className="flex items-center gap-2">
@@ -184,7 +192,7 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
           />
           <button
             onClick={() => setCreating(true)}
-            className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white"
+            className="rounded-xl bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px]"
           >
             Add service type
           </button>
@@ -192,7 +200,7 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white">
-        <table className="w-full text-left text-[13.5px]">
+        <ResponsiveTable>
           <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
             <tr>
               <th className="px-4 py-3">Name &amp; Slug</th>
@@ -205,12 +213,12 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
           <tbody>
             {serviceTypes.data.map((t) => (
               <tr key={t.id} className="border-b border-[#0A1F1C]/6 last:border-0">
-                <td className="px-4 py-3">
+                <td data-cell="title" className="px-4 py-3">
                   <p className="font-medium">{t.name}</p>
-                  <p className="text-[#0A1F1C]/50">{t.slug}</p>
+                  <p data-rt-sub className="text-[#0A1F1C]/50">{t.slug}</p>
                 </td>
-                <td className="px-4 py-3 text-[#0A1F1C]/50">{t.services_count}</td>
-                <td className="px-4 py-3">
+                <td data-cell="meta" data-label="Services" className="px-4 py-3 text-[#0A1F1C]/50">{t.services_count}</td>
+                <td data-cell="meta" data-label="Intake form" className="px-4 py-3">
                   {t.intake_schema?.questions?.length ? (
                     <span className="rounded-full bg-[#EAE9F4] px-2.5 py-1 text-[11px] font-semibold text-[#373461]">
                       {t.intake_schema.questions.length} question{t.intake_schema.questions.length === 1 ? "" : "s"}
@@ -219,7 +227,7 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
                     <span className="text-[#0A1F1C]/30">Not set</span>
                   )}
                 </td>
-                <td className="px-4 py-3">
+                <td data-cell="status" className="px-4 py-3">
                   <span
                     className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                       t.is_active ? "bg-[#EAE9F4] text-[#373461]" : "bg-[#F1F1EF] text-[#0A1F1C]/40"
@@ -228,30 +236,19 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
                     {t.is_active ? "Active" : "Inactive"}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-right">
-                  <div className="flex justify-end gap-3">
-                    <button
-                      onClick={() => openEdit(t)}
-                      title="Edit service type"
-                      aria-label="Edit service type"
-                      className="text-[#0A1F1C]/60 hover:text-[#0A1F1C]"
-                    >
-                      <Pencil size={16} />
-                    </button>
-                    <button
-                      onClick={() => destroy(t)}
-                      title="Archive service type"
-                      aria-label="Archive service type"
-                      className="text-[#B3401F] hover:text-[#8f3118]"
-                    >
-                      <Archive size={16} />
-                    </button>
-                  </div>
+                <td data-cell="actions" className="px-4 py-3 text-right">
+                  <RowActions
+                    label={`Actions for ${t.name}`}
+                    actions={[
+                      { label: "Edit service type", icon: <Pencil size={16} />, onClick: () => openEdit(t) },
+                      { label: "Archive service type", icon: <Archive size={16} />, tone: "danger", onClick: () => destroy(t) },
+                    ]}
+                  />
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </ResponsiveTable>
       </div>
 
       <Pagination paginator={serviceTypes} />
@@ -282,7 +279,7 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
             />
             <button
               disabled={createForm.processing}
-              className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50"
+              className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50"
             >
               {createForm.processing ? "Saving…" : "Save service type"}
             </button>
@@ -324,7 +321,7 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
             </label>
             <button
               disabled={editForm.processing}
-              className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50"
+              className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50"
             >
               {editForm.processing ? "Saving…" : "Save changes"}
             </button>
@@ -334,3 +331,9 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
     </>
   );
 }
+
+Index.layout = {
+  breadcrumbs: [
+    { title: "Service types", href: "/admin/service-types" },
+  ],
+};

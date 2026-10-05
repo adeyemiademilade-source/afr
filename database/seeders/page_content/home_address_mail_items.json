@@ -1,0 +1,27 @@
+[
+  {
+    "sender": "Federal Inland Revenue Service",
+    "label": "Tax notice",
+    "icon": "🏛️"
+  },
+  {
+    "sender": "First Bank of Nigeria",
+    "label": "Bank correspondence",
+    "icon": "🏦"
+  },
+  {
+    "sender": "Corporate Affairs Commission",
+    "label": "CAC renewal notice",
+    "icon": "📋"
+  },
+  {
+    "sender": "Zenith Bank Plc",
+    "label": "Account statement",
+    "icon": "💳"
+  },
+  {
+    "sender": "Nigeria Customs Service",
+    "label": "Import clearance",
+    "icon": "📦"
+  }
+]

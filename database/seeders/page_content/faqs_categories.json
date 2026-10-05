@@ -1,0 +1,50 @@
+[
+  {
+    "id": "all",
+    "label": "All Questions",
+    "icon": "HelpCircle",
+    "color": "#34325d"
+  },
+  {
+    "id": "formation",
+    "label": "Business Formation",
+    "icon": "Building2",
+    "color": "#34325d"
+  },
+  {
+    "id": "packages",
+    "label": "Packages & Pricing",
+    "icon": "FileText",
+    "color": "#34325d"
+  },
+  {
+    "id": "address",
+    "label": "Virtual Address",
+    "icon": "MapPin",
+    "color": "#34325d"
+  },
+  {
+    "id": "compliance",
+    "label": "Compliance",
+    "icon": "Shield",
+    "color": "#34325d"
+  },
+  {
+    "id": "tax",
+    "label": "Tax & Finance",
+    "icon": "Receipt",
+    "color": "#34325d"
+  },
+  {
+    "id": "branding",
+    "label": "Branding & Digital",
+    "icon": "Palette",
+    "color": "#34325d"
+  },
+  {
+    "id": "support",
+    "label": "Support & Process",
+    "icon": "Users",
+    "color": "#34325d"
+  }
+]

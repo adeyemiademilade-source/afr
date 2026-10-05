@@ -52,12 +52,41 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Interswitch (CAC API, via the API Marketplace)
+    |--------------------------------------------------------------------------
+    |
+    | Interswitch's CAC API sits behind their API Marketplace and is
+    | secured the same way as the rest of their platform: OAuth2
+    | client_credentials against Passport, then a Bearer-authenticated
+    | call to the marketplace API host. `passport_base_url` and `base_url`
+    | are split (rather than derived from one another) because Passport
+    | and the API host are separate domains even within the same
+    | environment — see InterswitchService for how they're used.
+    |
+    | `cac_search_path` is broken out into its own env var rather than
+    | hardcoded because the exact path shown on the Marketplace dashboard
+    | for a given subscription/plan can differ from account to account —
+    | confirm it against your own Marketplace subscription and override
+    | here if it doesn't match the default.
+    |
+    */
+    'interswitch' => [
+        'passport_base_url' => env('INTERSWITCH_PASSPORT_BASE_URL', 'https://passport.interswitchng.com'),
+        'base_url' => env('INTERSWITCH_BASE_URL', 'https://api.interswitchng.com'),
+        'client_id' => env('INTERSWITCH_CLIENT_ID'),
+        'client_secret' => env('INTERSWITCH_CLIENT_SECRET'),
+        'cac_search_path' => env('INTERSWITCH_CAC_SEARCH_PATH', '/api/v1/cacs/companysearch'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | CAC Name Search Provider
     |--------------------------------------------------------------------------
     |
-    | Which API powers the business-name availability check: 'prembly' or
-    | 'mono'. Bound in CacNameSearchServiceProvider — see that file for how
-    | this value resolves to a concrete App\Contracts\CacNameSearchProvider.
+    | Which API powers the business-name availability check: 'prembly',
+    | 'mono', or 'interswitch'. Bound in CacNameSearchServiceProvider — see
+    | that file for how this value resolves to a concrete
+    | App\Contracts\CacNameSearchProvider.
     |
     */
     'cac_name_search' => [
@@ -91,11 +120,11 @@ return [
         'whois_host' => env('SMARTWEB_WHOIS_HOST', 'whois.nic.net.ng'),
         'whois_port' => env('SMARTWEB_WHOIS_PORT', 43),
         'timeout' => env('SMARTWEB_WHOIS_TIMEOUT', 10),
-        // The exact substring NiRA's WHOIS server returns for a free
-        // domain — confirm against a live lookup if SmartWeb/NiRA ever
-        // change their WHOIS output.
         'not_found_needle' => env('SMARTWEB_WHOIS_NOT_FOUND_NEEDLE', 'No Object Found'),
-    ],
+        'whois_api_url' => env('SMARTWEB_WHOIS_API_URL', 'https://www.whoisxmlapi.com/whoisserver/WhoisService'),
+        'whois_api_key' => env('SMARTWEB_WHOIS_API_KEY'),
+        'whois_api_timeout' => env('SMARTWEB_WHOIS_API_TIMEOUT', 8),
+    ],    
 
     /*
     |--------------------------------------------------------------------------
@@ -111,6 +140,18 @@ return [
     */
     'domain_name_search' => [
         'driver' => env('DOMAIN_NAME_SEARCH_DRIVER', 'both'),
+        // Fallback only for the very first firstOrCreate() (see
+        // DomainNameSearchSetting::current()) — after that, the row in
+        // the database is the source of truth and this is never read
+        // again. Update the rate from the admin domain-name-searches
+        // page, not this env value.
+        'usd_to_ngn_rate' => env('DOMAIN_NAME_SEARCH_USD_TO_NGN_RATE', 1500),
+        // How long a successful availability result is cached, per
+        // domain, before the next check hits the provider again. Only
+        // successful results are cached — a failed/timed-out lookup is
+        // never cached, so it's always retried on the next request. Set
+        // to 0 to disable caching entirely.
+        'cache_ttl' => env('DOMAIN_NAME_SEARCH_CACHE_TTL', 60),
     ],
 
     'paystack' => [

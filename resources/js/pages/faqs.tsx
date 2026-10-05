@@ -6,9 +6,17 @@ import {
   MessageCircle, HelpCircle, CheckCircle2,
 } from "lucide-react";
 import CTAFooter from "@/components/ui/cta-footer";
-import { Head } from "@inertiajs/react";
+import { Head, usePage } from "@inertiajs/react";
 import ScrollMeter from "@/components/ui/scroll-meter";
 import Header3 from "@/components/ui/header-3";
+
+// Section content comes from the pages module (see Admin > Website
+// Pages > FAQs) rather than being hardcoded here. Icons are stored as
+// plain strings (e.g. "HelpCircle") since JSON can't hold a component
+// reference — this maps that string back to the actual icon component.
+const ICON_MAP = {
+  HelpCircle, Building2, FileText, MapPin, Shield, Receipt, Palette, Users,
+};
 
 /**
  * Formation — FAQs Page
@@ -59,7 +67,9 @@ function FadeInSection({ children, className = "", delay = 0 }) {
 /* ══════════════════════════════════════════════════════════
    FAQ CATEGORIES & DATA
 ══════════════════════════════════════════════════════════ */
-const FAQ_CATEGORIES = [
+// Fallback content, used only if this page hasn't been seeded/edited in
+// the pages module yet (see PageContentSeeder / Admin > Website Pages).
+const DEFAULT_FAQ_CATEGORIES = [
   { id: "all",         label: "All Questions",       icon: HelpCircle,  color: "#34325d" },
   { id: "formation",   label: "Business Formation",  icon: Building2,   color: "#34325d" },
   { id: "packages",    label: "Packages & Pricing",  icon: FileText,    color: "#34325d" },
@@ -70,7 +80,7 @@ const FAQ_CATEGORIES = [
   { id: "support",     label: "Support & Process",   icon: Users,       color: "#34325d" },
 ];
 
-const FAQS = [
+const DEFAULT_FAQS = [
   /* ── BUSINESS FORMATION ── */
   {
     id: 1,
@@ -410,6 +420,22 @@ function AccordionItem({ faq, index, isOpen, onToggle, color }) {
    MAIN PAGE
 ══════════════════════════════════════════════════════════ */
 export default function FAQsPage() {
+  const { sections } = usePage().props as any;
+
+  const DEFAULT_HERO = {
+    eyebrow: 'Help Centre',
+    title: 'Frequently asked',
+    title_emphasis: 'questions.',
+    intro: "Answers to the most common questions about business registration, packages, compliance, tax, virtual addresses, and Formation's services.",
+    updated_label: 'Updated June 2025',
+  };
+  const HERO = sections?.hero?.title ? { ...DEFAULT_HERO, ...sections.hero } : DEFAULT_HERO;
+
+  const FAQ_CATEGORIES = sections?.categories?.length
+    ? sections.categories.map((cat) => ({ ...cat, icon: ICON_MAP[cat.icon] || HelpCircle }))
+    : DEFAULT_FAQ_CATEGORIES;
+  const FAQS = sections?.faq_items?.length ? sections.faq_items : DEFAULT_FAQS;
+
   const [activeCategory, setActiveCat] = useState("all");
   const [searchQuery, setSearch]       = useState("");
   const [openIds, setOpenIds]          = useState({});
@@ -450,15 +476,7 @@ export default function FAQsPage() {
           rel="stylesheet"
         />
       </Head>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
-    
-        * {
-          font-family: 'Poppins', sans-serif;
-        }
-      `}</style>
-
-      <div className="font-sans antialiased bg-white">
+      <div className="font-sans antialiased bg-white overflow-x-hidden">
         <ScrollMeter containerRef={null} />
         <Header3 />
 
@@ -470,16 +488,16 @@ export default function FAQsPage() {
                 <div>
                   <div className="flex items-center gap-2 mb-4">
                     <span className="h-px w-8 bg-gray-400" />
-                    <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">Help Centre</span>
+                    <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">{HERO.eyebrow}</span>
                   </div>
-                  <h1 className="font-serif text-3xl leading-tight sm:text-5xl lg:text-[3.5rem] tracking-tight text-white">
-                    Frequently asked <span className="italic">questions.</span>
+                  <h1 className="font-serif text-[1.75rem] leading-tight sm:text-5xl lg:text-[3.5rem] tracking-tight text-white font-bold sm:font-normal">
+                    {HERO.title} <span className="italic">{HERO.title_emphasis}</span>
                   </h1>
                   <p className="mt-4 sm:mt-5 text-sm sm:text-base lg:text-[17px] leading-relaxed text-white/60 max-w-3xl">
-                    Answers to the most common questions about business registration, packages, compliance, tax, virtual addresses, and Formation's services.
+                    {HERO.intro}
                   </p>
                   <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2">
-                    {[`${FAQS.length} questions answered`, "8 categories", "Updated June 2025"].map(t => (
+                    {[`${FAQS.length} questions answered`, `${FAQ_CATEGORIES.length - 1} categories`, HERO.updated_label].map(t => (
                       <span key={t} className="flex items-center gap-1.5 text-xs sm:text-[13px] text-white/45">
                         <span className="h-1.5 w-1.5 rounded-full bg-[#D4A954]" />{t}
                       </span>
@@ -561,7 +579,7 @@ export default function FAQsPage() {
                 {/* Section header */}
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#0A1F1C]">
+                    <h2 className="font-serif text-xl sm:text-2xl text-[#0A1F1C] font-bold sm:font-semibold">
                       {searchQuery
                         ? `Results for "${searchQuery}"`
                         : FAQ_CATEGORIES.find(c => c.id === activeCategory)?.label ?? "All Questions"}

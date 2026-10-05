@@ -1,0 +1,23 @@
+[
+  {
+    "id": "lagos",
+    "city": "Lagos",
+    "address": "14 Bourdillon Road, Ikoyi",
+    "state": "Lagos State",
+    "flag": "🏙️"
+  },
+  {
+    "id": "abuja",
+    "city": "Abuja",
+    "address": "Plot 1234, Aguiyi Ironsi Street, Maitama",
+    "state": "FCT, Abuja",
+    "flag": "🏛️"
+  },
+  {
+    "id": "ph",
+    "city": "Port Harcourt",
+    "address": "3 Stadium Road, GRA Phase 2",
+    "state": "Rivers State",
+    "flag": "⚓"
+  }
+]

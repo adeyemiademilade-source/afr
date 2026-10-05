@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePage, useForm, router } from "@inertiajs/react";
 import axios from "axios";
 import { X, Lock, Loader2, Eye, EyeOff, ClipboardList, MailCheck } from "lucide-react";
-import { OrderWizard } from "@/components/order-wizard";
+import { OrderWizard, OrderWizardSnapshot } from "@/components/order-wizard";
 import GoogleLoginButton from "@/components/google-login-button";
 import { logout } from "@/routes";
 import { send } from "@/routes/verification";
@@ -16,42 +16,70 @@ import { send } from "@/routes/verification";
  * HandleInertiaRequests::share()) so this works from any page, not just
  * the client portal.
  *
- * AUTH GATING — why it's "sign in first", not "browse first" like
- * VirtualAddressModal:
- * OrderWizard's service track can involve attaching real files
- * (documents state, <input type="file">) before ever reaching a submit
- * step. Header3 renders on every page as a plain per-page import (not an
- * Inertia persistent layout — confirmed against how pages/business-
- * registration.tsx and pages/packages.tsx include it), so it fully
- * unmounts on every Inertia navigation, including the same-page redirect
- * an inline login/signup triggers. Any File objects held in memory at
- * that point would be lost — File instances can't be serialized into a
- * URL resume param the way VirtualAddressModal's simple package/service
- * id selection can. Gating sign-in/sign-up BEFORE OrderWizard ever
- * mounts (rather than threading a gate into the middle of its step
- * machine) sidesteps that risk entirely and keeps OrderWizard itself
- * untouched. Trade-off: a guest can't preview the catalog before signing
- * up here, unlike the virtual-address CTA. Resume-after-auth only needs
- * a plain boolean (see consumeOrderModalResume below) — no ids, no
- * selection state — since nothing is chosen yet at this point.
+ * BROWSE FIRST, GATE AT SUBMIT — same philosophy as VirtualAddressModal
+ * now, not the "sign in before you see anything" design this used to be.
+ * The wizard renders immediately for guests too; OrderWizard's
+ * `guardSubmit` prop (see its doc comment) is only called right as the
+ * review step's final submit fires, and only THEN does this modal swap
+ * to an inline sign-in/sign-up (or, for an authenticated-but-unverified
+ * user, an inline verify) screen — see `gate` below.
  *
- * VERIFICATION GATING — the same reasoning extends one step further:
- * routes/client.php gates every portal route (including order
- * submission) behind 'verified', not just 'auth'. An authenticated-but-
- * unverified user reaching OrderWizard would sail through the whole
- * wizard only to have the final submit redirected away to Fortify's
- * standalone verify-email page — exactly the full-page-navigation loss
- * the auth gate above exists to avoid, just deferred to a worse moment
- * (after they've filled in the form). So this modal has its own inline
- * "verify" stage, mirroring pages/auth/register.tsx +
- * VerifyEmailModal's polling pattern but rendered as a step within this
- * same modal shell instead of a separate nested dialog. Derived straight
- * off `auth.user.email_verified_at` on every render — that prop is
- * always fresh because getting here (via the auth step below, or by
- * opening this modal while already signed in) always involves at least
- * one real page load, so no separate "just resumed, might be stale"
- * signal is needed the way initialAuthed exists for the auth step.
+ * SURVIVING THE ROUND TRIP — sign-in/sign-up still has to be a real page
+ * navigation, same as VirtualAddressModal's: Header3 renders on every
+ * page as a plain per-page import (not an Inertia persistent layout —
+ * confirmed against how pages/business-registration.tsx and
+ * pages/packages.tsx include it), so it fully unmounts on the same-page
+ * redirect an inline login/signup triggers, and this modal along with
+ * it. VirtualAddressModal's selection survives that via a couple of URL
+ * params because it's just an id; OrderWizard's state is far bigger
+ * (answers, notes, name/domain-search choices, attached-document
+ * metadata) so it's captured as one OrderWizardSnapshot and stashed in
+ * sessionStorage instead (see ORDER_SNAPSHOT_STORAGE_KEY /
+ * consumeOrderModalSnapshot below) — same idea as
+ * consumeOrderModalResume's URL marker, just sized for a bigger payload.
+ * One thing genuinely can't make the round trip: any File objects
+ * already attached to a document slot. Browsers give JS no way to
+ * serialize a File's actual bytes out to sessionStorage/JSON, so
+ * guardSubmit's snapshot keeps each slot's metadata plus whether it HAD
+ * a file, and resumeSnapshot uses that to route the client back to the
+ * relevant questions step instead of straight to "review", with an
+ * inline note asking them to re-attach.
+ *
+ * VERIFICATION GATING — routes/client.php gates every portal route
+ * (including order submission) behind 'verified', not just 'auth'. A
+ * verify check used to happen up front alongside the old auth gate, but
+ * now — matching "gate at submit" above — it's just the OTHER thing
+ * guardSubmit can block on: an authenticated-but-unverified user hits
+ * "Submit & continue" the same as anyone else, and only then sees the
+ * inline "verify your email" stage. No page navigation is involved for
+ * this one, so no snapshot round trip is needed either — the wizard
+ * simply unmounts (verify stage renders instead) and remounts once
+ * `isVerified` flips true, straight from the same `pendingSnapshot`
+ * already sitting in this component's own state (see the effect below).
  */
+
+const ORDER_SNAPSHOT_STORAGE_KEY = "order_modal_pending_snapshot";
+
+/**
+ * Reads back the wizard snapshot guardSubmit stashed in sessionStorage
+ * right before sending a guest off to sign in/up, consuming it so a
+ * later, unrelated open of this modal doesn't accidentally reuse a
+ * stale one. sessionStorage rather than the URL (unlike
+ * consumeOrderModalResume() below) because a snapshot can carry a few KB
+ * of answers/document metadata — more than comfortably belongs in a
+ * query string — and it never needs to survive a fresh tab anyway.
+ */
+function consumeOrderModalSnapshot(): OrderWizardSnapshot | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(ORDER_SNAPSHOT_STORAGE_KEY);
+    if (!raw) return null;
+    window.sessionStorage.removeItem(ORDER_SNAPSHOT_STORAGE_KEY);
+    return JSON.parse(raw) as OrderWizardSnapshot;
+  } catch {
+    return null;
+  }
+}
 
 const BRAND = "#373461";
 const POLL_INTERVAL_MS = 5000;
@@ -124,11 +152,25 @@ function FieldInput({ id, label, type = "text", value, onChange, error, rightSlo
 
 interface OrderModalProps {
   onClose: () => void;
-  /** Skips straight past the auth gate — used when consumeOrderModalResume() confirms the user just signed in/up to get here. */
-  initialAuthed?: boolean;
+  /**
+   * Seeds `pendingSnapshot` the same way a gated guardSubmit capture
+   * does, but supplied by the CALLER up front instead of captured
+   * mid-wizard — e.g. DomainSearchBlock hands one over after a
+   * successful homepage domain check (see order-wizard.tsx's
+   * buildDomainSearchSnapshot) so this modal opens straight onto the
+   * step after that check instead of the wizard's usual intro.
+   * consumeOrderModalSnapshot()'s sessionStorage read still wins if
+   * present — an order already gated mid-flow takes priority over a
+   * fresh seed from wherever this modal happened to be opened this
+   * time. Since `gate` stays "none" by default, the wizard mounts
+   * immediately with this as its resumeSnapshot; no auth/verify gate is
+   * involved unless/until the client actually tries to submit, same as
+   * any other guest browsing this modal.
+   */
+  initialSnapshot?: OrderWizardSnapshot | null;
 }
 
-export default function OrderModal({ onClose, initialAuthed = false }: OrderModalProps) {
+export default function OrderModal({ onClose, initialSnapshot = null }: OrderModalProps) {
   const { props: pageProps } = usePage<any>();
   const authedUser = pageProps?.auth?.user;
   const packages = pageProps?.packages || [];
@@ -139,16 +181,77 @@ export default function OrderModal({ onClose, initialAuthed = false }: OrderModa
   const [showSignupPassword, setShowSignupPassword] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const isAuthed = !!authedUser || initialAuthed;
-
-  // Only meaningful once isAuthed — a poll/manual check confirming
+  // Only meaningful once authed — a poll/manual check confirming
   // verification completed in THIS sitting, so the modal can advance to
   // the wizard without waiting for another full page load to refresh
   // auth.user.email_verified_at itself.
   const [locallyVerified, setLocallyVerified] = useState(false);
   const isVerified = authedUser ? !!authedUser.email_verified_at || locallyVerified : true;
 
-  const stage: "auth" | "verify" | "wizard" = !isAuthed ? "auth" : isVerified ? "wizard" : "verify";
+  // "none" = the wizard renders (guests browse it exactly like a signed-
+  // in client would); it only moves away from "none" when guardSubmit
+  // (passed to OrderWizard below) blocks an actual submit attempt. See
+  // this file's doc comment for the full flow.
+  const [gate, setGate] = useState<"none" | "login-required" | "verify-required">("none");
+  // Captured by guardSubmit right as it blocks a submit; consumed as
+  // OrderWizard's resumeSnapshot once gate returns to "none" (either
+  // because sign-in/sign-up sent us back through consumeOrderModalSnapshot
+  // below, or because the verify-required poll below flipped isVerified).
+  const [pendingSnapshot, setPendingSnapshot] = useState<OrderWizardSnapshot | null>(
+    () => consumeOrderModalSnapshot() ?? initialSnapshot
+  );
+
+  const stage: "auth" | "verify" | "wizard" = gate === "login-required" ? "auth" : gate === "verify-required" ? "verify" : "wizard";
+
+  // A verify-required gate needs no page navigation (see the doc
+  // comment's VERIFICATION GATING section) — as soon as the existing
+  // poll/manual-check below confirms verification, just drop back to
+  // "none" so the wizard remounts with pendingSnapshot straight away.
+  useEffect(() => {
+    if (gate === "verify-required" && isVerified) {
+      setGate("none");
+    }
+  }, [gate, isVerified]);
+
+  // guardSubmit — see OrderWizard's doc comment on the prop it fills.
+  // Captures the snapshot regardless of which gate fires: the verify
+  // path reads it straight back out of this component's own state (no
+  // navigation happens), while the login path also persists it to
+  // sessionStorage since the page is about to fully reload.
+  function guardSubmit(snapshot: OrderWizardSnapshot): boolean {
+    setPendingSnapshot(snapshot);
+
+    if (!authedUser) {
+      try {
+        window.sessionStorage.setItem(ORDER_SNAPSHOT_STORAGE_KEY, JSON.stringify(snapshot));
+      } catch {
+        // Storage can fail (private browsing, quota) — the guest still
+        // gets the sign-in gate; they'll just need to re-enter their
+        // answers afterward instead of resuming, same as if this
+        // snapshot mechanism didn't exist at all.
+      }
+      setAuthStep("login");
+      setGate("login-required");
+      return true;
+    }
+
+    if (!isVerified) {
+      setGate("verify-required");
+      return true;
+    }
+
+    return false;
+  }
+
+  // What the guest/unverified client is actually ordering, for a small
+  // reassurance summary on the auth/verify screens — resolved from the
+  // same packages/services props OrderWizard itself reads, keyed off
+  // whichever snapshot triggered the current gate.
+  const pendingItem = useMemo(() => {
+    if (!pendingSnapshot) return null;
+    const list = pendingSnapshot.track === "package" ? packages : services;
+    return list.find((item: any) => item.id === pendingSnapshot.selectedId) ?? null;
+  }, [pendingSnapshot, packages, services]);
 
   const [resending, setResending] = useState(false);
   const [resent, setResent] = useState(false);
@@ -261,7 +364,7 @@ export default function OrderModal({ onClose, initialAuthed = false }: OrderModa
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" onMouseDown={onClose}>
       <div className="absolute inset-0 bg-[#0A1F1C]/60 backdrop-blur-sm" />
 
       <div
@@ -287,6 +390,19 @@ export default function OrderModal({ onClose, initialAuthed = false }: OrderModa
                 services={services}
                 engagements={[]}
                 preselect={{ track: null, package_id: null, service_id: null }}
+                resumeSnapshot={pendingSnapshot}
+                guardSubmit={guardSubmit}
+                submitNotice={
+                  !authedUser ? (
+                    <p className="flex items-center gap-1.5 text-[12.5px] text-[#0A1F1C]/45">
+                      <Lock size={12} /> You'll sign in or create an account on the next step — nothing here is lost.
+                    </p>
+                  ) : !isVerified ? (
+                    <p className="flex items-center gap-1.5 text-[12.5px] text-[#0A1F1C]/45">
+                      <MailCheck size={12} /> Your email isn't verified yet — you'll be asked to confirm it on the next step.
+                    </p>
+                  ) : undefined
+                }
               />
             </div>
           ) : stage === "verify" ? (
@@ -304,11 +420,20 @@ export default function OrderModal({ onClose, initialAuthed = false }: OrderModa
                   </h3>
                   <p className="mt-1.5 text-[13px] text-[#0A1F1C]/50">
                     We've sent a verification link to {authedUser?.email ?? "your email address"}. Click it to
-                    activate your account — this updates automatically once you do, and you'll drop straight into
-                    your order.
+                    activate your account — this updates automatically once you do, and you'll drop straight back
+                    into your order exactly where you left off.
                   </p>
                 </div>
               </div>
+
+              {pendingItem && (
+                <div className="mt-4 flex items-center justify-between rounded-xl border border-[#0A1F1C]/8 bg-[#FAFAF8] px-3.5 py-2.5 text-[13px]">
+                  <span className="font-medium text-[#0A1F1C]/70">{pendingItem.name}</span>
+                  <span className="font-semibold text-[#0A1F1C]">
+                    {pendingItem.price == null ? "Quote after assessment" : `₦${Number(pendingItem.price).toLocaleString()}`}
+                  </span>
+                </div>
+              )}
 
               {resent && (
                 <p className="mt-4 text-[13px] font-medium text-emerald-600">A new verification link has been sent.</p>
@@ -353,14 +478,24 @@ export default function OrderModal({ onClose, initialAuthed = false }: OrderModa
                     Order a service
                   </p>
                   <h3 className="mt-1 font-serif text-xl font-semibold text-[#0A1F1C] leading-snug">
-                    {authStep === "login" ? "Sign in to start your order" : "Create an account to start your order"}
+                    {authStep === "login" ? "Sign in to submit your order" : "Create an account to submit your order"}
                   </h3>
                   <p className="mt-1.5 text-[13px] text-[#0A1F1C]/50">
-                    Once you're signed in you'll pick what you need — a business registration package or a
-                    standalone service — and walk through it step by step.
+                    {pendingItem
+                      ? "You're almost done — sign in (or create an account) and you'll come straight back to finish submitting it."
+                      : "Once you're signed in you'll pick what you need — a business registration package or a standalone service — and walk through it step by step."}
                   </p>
                 </div>
               </div>
+
+              {pendingItem && (
+                <div className="mt-4 flex items-center justify-between rounded-xl border border-[#0A1F1C]/8 bg-[#FAFAF8] px-3.5 py-2.5 text-[13px]">
+                  <span className="font-medium text-[#0A1F1C]/70">{pendingItem.name}</span>
+                  <span className="font-semibold text-[#0A1F1C]">
+                    {pendingItem.price == null ? "Quote after assessment" : `₦${Number(pendingItem.price).toLocaleString()}`}
+                  </span>
+                </div>
+              )}
 
               <div className="mt-6">
                 <GoogleLoginButton redirectTo={buildResumeUrl()} />
@@ -487,7 +622,12 @@ export default function OrderModal({ onClose, initialAuthed = false }: OrderModa
                         onChange={(e) => signupForm.setData("terms", e.target.checked)}
                         className="mt-0.5 h-4 w-4 rounded border-[#0A1F1C]/25"
                       />
-                      <span>I agree to the Terms of Service and Privacy Policy.</span>
+                      <span>
+                        I agree to the{' '}
+                        <a href="/terms-of-service" onClick={(e) => e.stopPropagation()} className="font-medium underline hover:text-[#0A1F1C]">Terms of Service</a>{' '}
+                        and{' '}
+                        <a href="/privacy-policy" onClick={(e) => e.stopPropagation()} className="font-medium underline hover:text-[#0A1F1C]">Privacy Policy</a>.
+                      </span>
                     </label>
                     {signupForm.errors.terms && (
                       <p className="text-[12.5px] font-medium text-[#B3401F]">{signupForm.errors.terms}</p>

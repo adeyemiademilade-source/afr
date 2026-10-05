@@ -24,14 +24,26 @@ class ServiceTypeIntakeSchemaSeeder extends Seeder
      * re-running this seeder will discard that edit. Safe for initial
      * rollout / a fresh environment; not meant to be re-run casually
      * against a live admin-edited catalogue.
+     *
+     * NOTE: business-name / private-limited-company / public-limited-
+     * company / limited-liability-partnership / incorporated-trustees-ngo
+     * / name-reservation used to each also ask "Proposed name (first
+     * choice)" / "(second choice, optional)" as plain intake questions —
+     * removed as pure duplication. These are exactly the ServiceType
+     * slugs in ServiceType::NAME_SEARCH_ENTITY_TYPES, so the wizard's
+     * dedicated name-search step (which validates against CAC and feeds
+     * proposed_name/cac_name_search_id — see EngagementController::
+     * normalizeNameFields()) already collects the real proposed name
+     * before the client ever reaches these questions. The two removed
+     * keys (proposed_name_1/proposed_name_2) were never read anywhere
+     * downstream — just orphaned free-text answers sitting unused in the
+     * answers JSON blob — so nothing else needed to change alongside this.
      */
     public function run(): void
     {
         $schemas = [
             'business-name' => [
                 'questions' => [
-                    ['key' => 'proposed_name_1', 'label' => 'Proposed business name (first choice)', 'type' => 'text'],
-                    ['key' => 'proposed_name_2', 'label' => 'Proposed business name (second choice, optional)', 'type' => 'text'],
                     ['key' => 'nature_of_business', 'label' => 'Nature of business', 'type' => 'text'],
                     ['key' => 'business_address', 'label' => 'Proposed business address', 'type' => 'text'],
                     ['key' => 'proprietor_bvn', 'label' => "Proprietor's Bank Verification Number (BVN)", 'type' => 'text'],
@@ -45,8 +57,6 @@ class ServiceTypeIntakeSchemaSeeder extends Seeder
 
             'private-limited-company' => [
                 'questions' => [
-                    ['key' => 'proposed_name_1', 'label' => 'Proposed company name (first choice)', 'type' => 'text'],
-                    ['key' => 'proposed_name_2', 'label' => 'Proposed company name (second choice, optional)', 'type' => 'text'],
                     ['key' => 'nature_of_business', 'label' => 'Nature of business', 'type' => 'text'],
                     ['key' => 'share_capital', 'label' => 'Proposed share capital (₦, minimum ₦100,000)', 'type' => 'text'],
                     ['key' => 'director_count', 'label' => 'Number of directors', 'type' => 'text'],
@@ -65,8 +75,6 @@ class ServiceTypeIntakeSchemaSeeder extends Seeder
 
             'public-limited-company' => [
                 'questions' => [
-                    ['key' => 'proposed_name_1', 'label' => 'Proposed company name (first choice)', 'type' => 'text'],
-                    ['key' => 'proposed_name_2', 'label' => 'Proposed company name (second choice, optional)', 'type' => 'text'],
                     ['key' => 'share_capital', 'label' => 'Proposed share capital (₦, minimum ₦2,000,000)', 'type' => 'text'],
                     ['key' => 'director_count', 'label' => 'Number of directors (minimum 2)', 'type' => 'text'],
                     ['key' => 'memorandum_objectives', 'label' => 'Principal objectives for the memorandum', 'type' => 'textarea'],
@@ -87,8 +95,6 @@ class ServiceTypeIntakeSchemaSeeder extends Seeder
 
             'limited-liability-partnership' => [
                 'questions' => [
-                    ['key' => 'proposed_name_1', 'label' => 'Proposed LLP name (first choice)', 'type' => 'text'],
-                    ['key' => 'proposed_name_2', 'label' => 'Proposed LLP name (second choice, optional)', 'type' => 'text'],
                     ['key' => 'nature_of_business', 'label' => 'Nature of business', 'type' => 'text'],
                     // CAMA 2020 s.747/748 — minimum 2 partners, minimum 2
                     // designated partners (at least 1 Nigeria-resident).
@@ -106,8 +112,6 @@ class ServiceTypeIntakeSchemaSeeder extends Seeder
 
             'incorporated-trustees-ngo' => [
                 'questions' => [
-                    ['key' => 'proposed_name_1', 'label' => 'Proposed name (first choice)', 'type' => 'text'],
-                    ['key' => 'proposed_name_2', 'label' => 'Proposed name (second choice, optional)', 'type' => 'text'],
                     ['key' => 'objectives', 'label' => "Organization's objectives", 'type' => 'textarea'],
                     ['key' => 'trustee_count', 'label' => 'Number of trustees (minimum 2)', 'type' => 'text'],
                 ],
@@ -145,8 +149,6 @@ class ServiceTypeIntakeSchemaSeeder extends Seeder
 
             'name-reservation' => [
                 'questions' => [
-                    ['key' => 'proposed_name_1', 'label' => 'Proposed name (first choice)', 'type' => 'text'],
-                    ['key' => 'proposed_name_2', 'label' => 'Proposed name (second choice, optional)', 'type' => 'text'],
                     ['key' => 'nature_of_business', 'label' => 'Nature of business', 'type' => 'text'],
                 ],
                 'required_documents' => [],

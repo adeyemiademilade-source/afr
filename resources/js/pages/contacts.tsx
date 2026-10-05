@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Head } from "@inertiajs/react";
+import { Head, router, usePage } from "@inertiajs/react";
 import { motion } from "framer-motion";
 import {
   Phone, Mail, MapPin, Clock, Send, ArrowRight,
@@ -11,11 +11,32 @@ import {
 import ScrollMeter from "@/components/ui/scroll-meter";
 import CTAFooter from "@/components/ui/cta-footer";
 import Header3 from "@/components/ui/header-3";
+import BookCallModal from "@/components/ui/book-call-modal";
+
+// Section content comes from the pages module (see Admin > Website
+// Pages > Contact) rather than being hardcoded here. Icons are stored
+// as plain strings since JSON can't hold a component reference — this
+// maps that string back to the actual icon component.
+const ICON_MAP = {
+  Phone, MessageCircle, Mail, Briefcase, Users, FileText,
+  Twitter, Linkedin, Facebook, Instagram,
+};
 
 /* ══════════════════════════════════════════════════════════
-   OFFICES
+   OFFICES — fallback content, used only if this page hasn't
+   been seeded/edited in the pages module yet (see
+   PageContentSeeder / Admin > Website Pages > Contact).
 ══════════════════════════════════════════════════════════ */
-const OFFICES = [
+/* Fallback hero content, used only if this page hasn't been
+   seeded/edited in the pages module yet (see PageContentSeeder /
+   Admin > Website Pages > Contact). */
+const DEFAULT_HERO = {
+  eyebrow: "Contact us",
+  title: "We are here to help you build.",
+  subtitle: "Whether you are ready to register, have a question about our services, or simply want to talk through the right structure for your business — our team is available and ready to assist.",
+};
+
+const DEFAULT_OFFICES = [
   {
     city: "Abuja",
     flag: "🏛️",
@@ -41,7 +62,7 @@ const OFFICES = [
 /* ══════════════════════════════════════════════════════════
    CONTACT CHANNELS
 ══════════════════════════════════════════════════════════ */
-const CHANNELS = [
+const DEFAULT_CHANNELS = [
   {
     icon: Phone,
     color: "#34325d",
@@ -101,7 +122,7 @@ const CHANNELS = [
 /* ══════════════════════════════════════════════════════════
    ENQUIRY TYPES & SOCIALS
 ══════════════════════════════════════════════════════════ */
-const ENQUIRY_TYPES = [
+const DEFAULT_ENQUIRY_TYPES = [
   "Business name registration",
   "Private limited company incorporation",
   "NGO / Incorporated Trustee registration",
@@ -116,7 +137,7 @@ const ENQUIRY_TYPES = [
   "General enquiry",
 ];
 
-const SOCIALS = [
+const DEFAULT_SOCIALS = [
   { icon: Twitter,   label: "X (Twitter)", href: "#", color: "#34325d" },
   { icon: Linkedin,  label: "LinkedIn",    href: "#", color: "#34325d" },
   { icon: Facebook,  label: "Facebook",    href: "#", color: "#34325d" },
@@ -201,6 +222,32 @@ function Select({ className = "", children, ...props }) {
    MAIN PAGE
 ══════════════════════════════════════════════════════════ */
 export default function ContactPage() {
+  const { sections } = usePage().props as any;
+  const [bookCallOpen, setBookCallOpen] = useState(false);
+
+  const HERO = sections?.hero?.title ? sections.hero : DEFAULT_HERO;
+  const OFFICES = sections?.offices?.length ? sections.offices : DEFAULT_OFFICES;
+  const CHANNELS = sections?.channels?.length
+    ? sections.channels.map((c) => ({ ...c, icon: ICON_MAP[c.icon] || Mail }))
+    : DEFAULT_CHANNELS;
+  const ENQUIRY_TYPES = sections?.enquiry_types?.length ? sections.enquiry_types : DEFAULT_ENQUIRY_TYPES;
+  const SOCIALS = sections?.socials?.length
+    ? sections.socials.map((s) => ({ ...s, icon: ICON_MAP[s.icon] || Globe2 }))
+    : DEFAULT_SOCIALS;
+
+  const DEFAULT_FORM_HEADING = { eyebrow: 'Send us a message', title: 'Tell us about your business.' };
+  const FORM_HEADING = sections?.form_heading?.title ? sections.form_heading : DEFAULT_FORM_HEADING;
+
+  const DEFAULT_OFFICES_HEADING = {
+    eyebrow: 'Our offices',
+    title: 'Find us across Nigeria and Abroad.',
+    subtitle: 'All offices are open for client meetings — by appointment. Walk-ins are welcome subject to advisor availability.',
+  };
+  const OFFICES_HEADING = sections?.offices_heading?.title ? sections.offices_heading : DEFAULT_OFFICES_HEADING;
+
+  const DEFAULT_FAQ_TEASER = { eyebrow: 'Common questions', title: 'Before you get in touch' };
+  const FAQ_TEASER = sections?.faq_teaser?.title ? sections.faq_teaser : DEFAULT_FAQ_TEASER;
+
   const [form, setForm] = useState({
     firstName: "", lastName: "", email: "", phone: "",
     company: "", enquiryType: "", message: "", consent: false,
@@ -231,7 +278,26 @@ export default function ContactPage() {
     const e2 = validate();
     if (Object.keys(e2).length > 0) { setErrors(e2); return; }
     setSubmitting(true);
-    setTimeout(() => { setSubmitting(false); setSubmitted(true); }, 1400);
+
+    router.post(
+      "/business-enquiries",
+      {
+        first_name: form.firstName,
+        last_name: form.lastName,
+        email: form.email,
+        phone: form.phone || undefined,
+        company: form.company || undefined,
+        enquiry_type: form.enquiryType,
+        message: form.message,
+        consent: form.consent,
+      },
+      {
+        preserveScroll: true,
+        onSuccess: () => setSubmitted(true),
+        onError: (errs) => setErrors(errs as Record<string, string>),
+        onFinish: () => setSubmitting(false),
+      }
+    );
   }
 
   return (
@@ -243,11 +309,6 @@ export default function ContactPage() {
           rel="stylesheet"
         />
       </Head>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
-        * { font-family: 'Poppins', sans-serif; }
-      `}</style>
-
       <div className="font-sans antialiased bg-white overflow-x-hidden">
         <ScrollMeter containerRef={null} />
         <Header3 />
@@ -266,14 +327,13 @@ export default function ContactPage() {
             >
               <div className="flex items-center gap-2 mb-4">
                 <span className="h-px w-6 sm:w-8 bg-gray-400" />
-                <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-gray-400">Contact us</span>
+                <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-gray-400">{HERO.eyebrow}</span>
               </div>
-              <h1 className="font-serif text-3xl sm:text-5xl lg:text-[3.5rem] leading-[1.1] tracking-tight text-white">
-                We are here to{" "}
-                <span className="italic">help you build.</span>
+              <h1 className="font-serif text-[1.75rem] sm:text-5xl lg:text-[3.5rem] leading-[1.1] tracking-tight text-white font-bold sm:font-normal">
+                {HERO.title}
               </h1>
               <p className="mt-4 sm:mt-5 text-sm sm:text-base lg:text-[17px] leading-relaxed text-white/60">
-                Whether you are ready to register, have a question about our services, or simply want to talk through the right structure for your business — our team is available and ready to assist.
+                {HERO.subtitle}
               </p>
 
               {/* Quick channels */}
@@ -362,10 +422,10 @@ export default function ContactPage() {
               >
                 <div className="flex items-center gap-2 mb-4">
                   <span className="h-px w-6 sm:w-8 bg-[#34325d]/50" />
-                  <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-[#34325d]/50">Send us a message</span>
+                  <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-[#34325d]/50">{FORM_HEADING.eyebrow}</span>
                 </div>
-                <h2 className="mb-6 sm:mb-8 font-serif text-2xl sm:text-3xl md:text-4xl font-semibold text-[#34325d]">
-                  Tell us about your business.
+                <h2 className="mb-6 sm:mb-8 font-serif text-2xl sm:text-3xl md:text-4xl text-[#34325d] font-bold sm:font-semibold">
+                  {FORM_HEADING.title}
                 </h2>
 
                 {submitted ? (
@@ -489,7 +549,7 @@ export default function ContactPage() {
                         </div>
                         <span className="text-xs sm:text-[13px] leading-relaxed text-[#34325d]/70">
                           I agree to Formation's{" "}
-                          <a href="#" className="text-[#34325d] font-medium underline hover:text-[#C49A3A]">Privacy Policy</a>{" "}
+                          <a href="/privacy-policy" className="text-[#34325d] font-medium underline hover:text-[#C49A3A]">Privacy Policy</a>{" "}
                           and consent to being contacted by a Formation advisor in response to this enquiry.
                         </span>
                       </label>
@@ -569,9 +629,13 @@ export default function ContactPage() {
                   <p className="text-xs sm:text-[13px] text-[#34325d]/70 mb-4 leading-relaxed">
                     Book a free 15-minute advisory call with a Formation specialist. No commitment, no sales pressure — just clear, practical answers.
                   </p>
-                  <a href="#" className="inline-flex items-center gap-2 rounded-full border border-[#34325d]/30 bg-[#34325d]/10 px-5 py-2.5 text-xs sm:text-[13px] font-semibold text-[#34325d] hover:bg-[#34325d]/15 transition-colors">
+                  <button
+                    type="button"
+                    onClick={() => setBookCallOpen(true)}
+                    className="inline-flex items-center gap-2 rounded-full border border-[#34325d]/30 bg-[#34325d]/10 px-5 py-2.5 text-xs sm:text-[13px] font-semibold text-[#34325d] hover:bg-[#34325d]/15 transition-colors"
+                  >
                     Book a free call <ArrowRight size={13} />
-                  </a>
+                  </button>
                 </motion.div>
 
                 {/* Social links */}
@@ -604,14 +668,14 @@ export default function ContactPage() {
           >
             <div className="flex items-center gap-2 mb-4">
               <span className="h-px w-6 sm:w-8 bg-gray-300" />
-              <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-gray-400">Our offices</span>
+              <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-gray-400">{OFFICES_HEADING.eyebrow}</span>
             </div>
             <div className="mb-8 sm:mb-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <h2 className="font-serif text-2xl sm:text-3xl md:text-4xl font-semibold text-[#0A1F1C]">
-                Find us across Nigeria and Abroad.
+              <h2 className="font-serif text-2xl sm:text-3xl md:text-4xl text-[#0A1F1C] font-bold sm:font-semibold">
+                {OFFICES_HEADING.title}
               </h2>
               <p className="max-w-xs text-xs sm:text-[14px] text-[#0A1F1C]/55">
-                All offices are open for client meetings — by appointment. Walk-ins are welcome subject to advisor availability.
+                {OFFICES_HEADING.subtitle}
               </p>
             </div>
           </motion.div>
@@ -698,10 +762,10 @@ export default function ContactPage() {
             >
               <div className="flex items-center gap-2 mb-4">
                 <span className="h-px w-6 sm:w-8 bg-white/40" />
-                <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-white/60">Common questions</span>
+                <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-white/60">{FAQ_TEASER.eyebrow}</span>
               </div>
-              <h2 className="mb-8 font-serif text-2xl sm:text-3xl font-semibold text-white">
-                Before you get in touch
+              <h2 className="mb-8 font-serif text-2xl sm:text-3xl text-white font-bold sm:font-semibold">
+                {FAQ_TEASER.title}
               </h2>
             </motion.div>
 
@@ -760,6 +824,7 @@ export default function ContactPage() {
         </section>
       </div>
       <CTAFooter />
+      {bookCallOpen && <BookCallModal accent="#34325d" onClose={() => setBookCallOpen(false)} />}
     </>
   );
 }

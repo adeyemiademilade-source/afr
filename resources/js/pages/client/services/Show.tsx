@@ -1,155 +1,177 @@
-import { Head, Link, useForm } from "@inertiajs/react";
+import { Head, Link } from "@inertiajs/react";
+import { ArrowLeft } from "lucide-react";
 import { route } from "ziggy-js";
-import StatusBadge from "@/components/admin/status-badge";
+import type { CommentMap, OrderScope } from "@/components/client/order-comments";
+import {
+  ClientDocumentsCard,
+  StaffDocumentsCard,
+  type DocumentRequestItem,
+  type OrderDocument,
+  type RequiredDocument,
+} from "@/components/client/order-documents-card";
+import OrderIntakeCard, { type IntakeRow } from "@/components/client/order-intake-card";
+import { StatusIcon } from "@/components/client/status-icon";
+import OrderPaymentCard, { type PaymentInfo, type PaymentRecord } from "@/components/client/order-payment-card";
+import { formatDate, formatNaira, stageLabel, statusLabel } from "@/lib/order-status";
 
-const STATUS_TONE: Record<string, string> = {
-  pending_payment: "gold", in_progress: "blue", completed: "green", cancelled: "red",
+// Shapes come from Client\ServiceOrderController::show() — explicit
+// arrays, not the raw model.
+type Order = {
+  id: number;
+  reference: string;
+  status: string;
+  sub_status: string | null;
+  amount: number | string | null;
+  paid: boolean;
+  notes: string | null;
+  created_at: string;
+  service: { id: number; name: string } | null;
+  engagement: { id: number; reference: string } | null;
+  advisor: string | null;
 };
 
-function formatDate(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  const dd = String(date.getDate()).padStart(2, "0");
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  const yy = String(date.getFullYear()).slice(-2);
-  return `${dd}/${mm}/${yy}`;
-}
+type Props = {
+  order: Order;
+  intake: IntakeRow[];
+  payment: PaymentInfo;
+  payments: PaymentRecord[];
+  documents: OrderDocument[];
+  // False once the order is completed/cancelled — the page goes read-only
+  // for answers and uploads (comments stay open).
+  can_edit: boolean;
+  // Answers lock on their own: a bundled service's answers belong to the
+  // package order, whose status can differ from this service's.
+  can_edit_answers: boolean;
+  // Whose threads/answers this page shows — the package order for a
+  // service bundled in one, else this order.
+  comment_thread: { scope: OrderScope; order_id: number };
+  // Set when the responses below belong to a package order.
+  answers_order: { id: number; reference: string } | null;
+  required_documents: RequiredDocument[];
+  // Documents the advisor has asked for on this order (open requests).
+  document_requests: DocumentRequestItem[];
+  // "answer:{key}" / "document:{id}" => comment thread.
+  comments: CommentMap;
+};
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">{label}</div>
-      <div className="mt-1 text-[14px] text-[#0A1F1C]">{children ?? "—"}</div>
+      <div className="text-[12px] uppercase tracking-wide text-[#0A1F1C]/65">{label}</div>
+      <div className="mt-0.5 text-[13.5px] text-[#0A1F1C] md:mt-1 md:text-[15px]">{children ?? "—"}</div>
     </div>
   );
 }
 
-export default function Show({ order }: { order: any }) {
-  const payForm = useForm({ transaction_ref: "" });
-
-  function submitPayment(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    payForm.post(route("portal.payments.store", ["service-order", order.id]), {
-      preserveScroll: true,
-      onSuccess: () => payForm.reset(),
-    });
-  }
-
-  const pendingPayment = order.payments?.find((p: any) => p.status === "pending");
-  const successfulPayment = order.payments?.find((p: any) => p.status === "success");
-
+export default function Show({
+  order,
+  intake,
+  payment,
+  payments,
+  documents,
+  can_edit,
+  can_edit_answers,
+  comment_thread,
+  answers_order,
+  required_documents,
+  document_requests = [],
+  comments,
+}: Props) {
   return (
     <>
       <Head title={`Service Order — ${order.reference}`} />
 
       <div className="mb-4">
-        <Link href={route("portal.services.index")} className="text-[13px] font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]">
-          ← Back to my service orders
+        <Link
+          href={route("portal.services.index")}
+          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#0A1F1C]/75 hover:text-[#0A1F1C] md:text-[14px]"
+        >
+          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+          Back to my orders
         </Link>
       </div>
 
-      <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-6">
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <div className="text-[20px] font-semibold text-[#0A1F1C]">{order.reference}</div>
-            <div className="text-[13px] text-[#0A1F1C]/50">Requested {formatDate(order.created_at)}</div>
-          </div>
-          <StatusBadge label={order.status} tone={STATUS_TONE[order.status]} />
-        </div>
-
-        {order.status === "pending_payment" && !order.paid && order.amount == null && (
-          <div className="mb-6 rounded-xl border border-[#0A1F1C]/8 p-4">
-            <div className="mb-2 text-[13px] font-semibold text-[#8A6D1D]">Awaiting quote</div>
-            <p className="text-[12.5px] text-[#0A1F1C]/60">
-              This service is priced after assessment. Our team is reviewing your request and will confirm the exact
-              price here shortly — you'll be able to pay once it's set.
-            </p>
-          </div>
-        )}
-
-        {order.status === "pending_payment" && !order.paid && order.amount != null && (
-          <div className="mb-6 rounded-xl border border-[#0A1F1C]/8 p-4">
-            <div className="mb-3 text-[13px] font-semibold text-[#0A1F1C]/70">
-              This order is awaiting payment. Work begins once it's confirmed.
+      <div className="space-y-4">
+        <section className="rounded-2xl border border-[#0A1F1C]/15 bg-white shadow-sm shadow-[#373461]/10 p-4 md:p-6">
+          <div className="mb-3 md:mb-6 flex items-start justify-between gap-3">
+            <div>
+              <h1 className="font-serif text-base font-bold text-[#0A1F1C] md:text-xl">{order.service?.name ?? order.reference}</h1>
+              <p className="mt-0.5 text-[12.5px] text-[#0A1F1C]/75 md:text-[14px]">
+                {order.reference} · Requested {formatDate(order.created_at)}
+              </p>
             </div>
-
-            {pendingPayment ? (
-              <div>
-                <p className="text-[13.5px] font-semibold text-[#8A6D1D]">Awaiting confirmation</p>
-                <p className="mt-1 text-[12px] text-[#0A1F1C]/50">
-                  Ref submitted: {pendingPayment.meta?.submitted_transaction_ref}
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-[13.5px] font-semibold text-[#B3401F]">
-                  ₦{Number(order.amount).toLocaleString()} due
-                </p>
-
-                <form method="POST" action={route("portal.payments.paystack.initialize", ["service-order", order.id])}>
-                  <input type="hidden" name="_token" value={(document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content} />
-                  <button type="submit" className="w-full rounded-xl bg-[#373461] py-2 text-[13.5px] font-semibold text-white">
-                    Pay with card
-                  </button>
-                </form>
-
-                <div className="text-center text-[11px] uppercase tracking-wide text-[#0A1F1C]/30">or</div>
-
-                <form onSubmit={submitPayment} className="space-y-2">
-                  <p className="text-[12px] text-[#0A1F1C]/50">
-                    Transfer to [bank details] then enter your transaction reference below.
-                  </p>
-                  <input
-                    placeholder="Transaction reference"
-                    value={payForm.data.transaction_ref}
-                    onChange={(e) => payForm.setData("transaction_ref", e.target.value)}
-                    className="w-full rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13.5px] outline-none focus:border-blue-500"
-                  />
-                  {payForm.errors.transaction_ref && (
-                    <p className="text-[12px] text-[#B3401F]">{payForm.errors.transaction_ref}</p>
-                  )}
-                  <button disabled={payForm.processing} className="w-full rounded-xl bg-[#0A1F1C]/8 py-2 text-[13.5px] font-semibold text-[#0A1F1C] disabled:opacity-50">
-                    {payForm.processing ? "Submitting…" : "I've made the transfer"}
-                  </button>
-                </form>
-              </div>
-            )}
+            <StatusIcon status={order.status} />
           </div>
-        )}
 
-        <div className="mb-6 grid grid-cols-2 gap-6 border-t border-[#0A1F1C]/8 pt-6 sm:grid-cols-3">
-          <Field label="Service">{order.service?.name}</Field>
-          <Field label="Amount">{order.amount == null ? "Awaiting quote" : `₦${Number(order.amount).toLocaleString()}`}</Field>
-          <Field label="Engagement">{order.engagement?.reference ?? "Standalone"}</Field>
-        </div>
-
-        <div className="mb-6 grid grid-cols-2 gap-6 border-t border-[#0A1F1C]/8 pt-6 sm:grid-cols-3">
-          <Field label="Paid">
-            {order.paid ? (
-              <div className="flex items-center gap-2">
-                <span>Yes</span>
-                {successfulPayment && (
-                  <a
-                    href={route("portal.payments.invoice.download", successfulPayment.id)}
-                    className="text-[12px] font-semibold text-[#0A1F1C]/50 hover:text-[#0A1F1C] hover:underline"
-                  >
-                    Download invoice
-                  </a>
-                )}
-              </div>
-            ) : "No"}
-          </Field>
-          <Field label="Advisor">{order.advisor?.user?.name || "Not yet assigned"}</Field>
-        </div>
-
-        {order.notes && (
-          <div className="border-t border-[#0A1F1C]/8 pt-6">
-            <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Notes</div>
-            <p className="mt-1 text-[14px] text-[#0A1F1C]/80">{order.notes}</p>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[#0A1F1C]/15 pt-4 md:gap-6 md:pt-6 sm:grid-cols-3">
+            <Field label="Amount">{order.amount == null ? "Awaiting quote" : formatNaira(order.amount)}</Field>
+            <Field label="Advisor">{order.advisor || "Not yet assigned"}</Field>
+            <Field label="Stage">{order.sub_status ? stageLabel(order.sub_status) : statusLabel(order.status)}</Field>
+            <Field label="Engagement">
+              {order.engagement ? (
+                <Link
+                  href={route("portal.business-registration.show", order.engagement.id)}
+                  className="font-semibold text-[#373461] hover:underline"
+                >
+                  {order.engagement.reference}
+                </Link>
+              ) : (
+                "Standalone"
+              )}
+            </Field>
           </div>
+        </section>
+
+        <OrderPaymentCard payableType="service-order" payableId={order.id} payment={payment} payments={payments} />
+
+        {/* Order notes now live in "Your responses" (as "Additional
+            notes") so the client can edit them with their answers. */}
+        {answers_order && (
+          <p className="text-[13.5px] text-[#0A1F1C]/75">
+            These responses were given for the whole order{" "}
+            <Link
+              href={route("portal.business-registration.show", answers_order.id)}
+              className="font-semibold text-[#373461] hover:underline"
+            >
+              {answers_order.reference}
+            </Link>
+            , so they're the same for every service in it.
+          </p>
         )}
+        <OrderIntakeCard
+          intake={intake}
+          orderId={comment_thread.order_id}
+          scope={comment_thread.scope}
+          canEdit={can_edit_answers}
+          comments={comments}
+        />
+
+        <StaffDocumentsCard
+          documents={documents}
+          orderId={order.id}
+          comments={comments}
+          commentOrderId={comment_thread.order_id}
+          commentScope={comment_thread.scope}
+        />
+
+        <ClientDocumentsCard
+          documents={documents}
+          orderId={order.id}
+          requiredDocuments={required_documents}
+          requests={document_requests}
+          canEdit={can_edit}
+          comments={comments}
+          commentOrderId={comment_thread.order_id}
+          commentScope={comment_thread.scope}
+        />
       </div>
     </>
   );
 }
+
+Show.layout = {
+  breadcrumbs: [
+    { title: "My orders", href: "/portal/services/orders" },
+    { title: "Order details", href: "#" },
+  ],
+};

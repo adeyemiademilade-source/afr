@@ -6,6 +6,7 @@ use App\Models\Concerns\HasReference;
 use App\Services\ComplianceObligationGenerator;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Model;
@@ -91,6 +92,30 @@ class ServiceOrder extends Model
     public function documents(): MorphMany
     {
         return $this->morphMany(Document::class, 'documentable');
+    }
+
+    /** "Please send us X" asks an advisor made of the client for this filing. */
+    public function documentRequests(): MorphMany
+    {
+        return $this->morphMany(DocumentRequest::class, 'documentable');
+    }
+
+    /**
+     * Comment threads the client and staff keep on this order's
+     * documents and intake answers — see OrderComment.
+     */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(OrderComment::class);
+    }
+
+    /**
+     * Whether the client can still change their own answers/documents on
+     * this order. Closed once the work is finished or the order cancelled.
+     */
+    public function isClientEditable(): bool
+    {
+        return ! in_array($this->status, ['completed', 'cancelled'], true);
     }
 
     /**

@@ -4,10 +4,19 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
+use App\Models\BrandingOrder;
+use App\Models\DigitalMarketingOrder;
+use App\Models\Engagement;
+use App\Models\JobAssignment;
+use App\Models\ServiceOrder;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Models\VendorCategory;
+use App\Models\VendorPayment;
+use App\Models\VendorType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -18,7 +27,7 @@ class VendorController extends Controller
     public function index(): Response
     {
         return Inertia::render('admin/vendors/Index', [
-            'vendors' => Vendor::with('user:id,name,email')->orderBy('name')->get(),
+            'vendors' => Vendor::with(['user:id,name,email', 'verifiedBy:id,name'])->orderBy('name')->get(),
             // Users eligible to link: role 'vendor' AND not already linked
             // to a different vendor record (a user should only ever map
             // to one vendor profile). Includes the currently-linked user
@@ -28,10 +37,134 @@ class VendorController extends Controller
             // users plus anyone already linked, and let the form show the
             // current value even if it's "in use" by the vendor being edited.
             'linkableUsers' => User::where('role', UserRole::Vendor->value)
-                ->select('id', 'name', 'email')
+                ->select('id', 'name', 'email', 'phone')
                 ->orderBy('name')
                 ->get(),
+            // Picklists for the create/edit forms' category & service
+            // type selects, instead of raw text input — see
+            // VendorCategorySeeder/VendorTypeSeeder.
+            'vendorCategories' => VendorCategory::where('is_active', true)->orderBy('sort_order')->pluck('name'),
+            'vendorTypes' => VendorType::where('is_active', true)->orderBy('sort_order')->pluck('name'),
         ]);
+    }
+
+    /**
+     * Full picture of a single vendor for admin: profile details,
+     * every job they've been assigned (across all assignable modules
+     * — engagements, service orders, branding/digital-marketing
+     * orders), their invoice/quote history drawn from those same
+     * assignments, the payments made against those invoices, and the
+     * headline stats (approved invoice value, how much has actually
+     * been disbursed, what's still outstanding, and how many of their
+     * jobs have been completed). This is also where admin pays a
+     * vendor and uploads the payment certificate/receipt — see
+     * Admin\VendorPaymentController.
+     * Service-order rows link back here directly (see
+     * admin/service-orders/Show.tsx's vendor field).
+     */
+    public function show(Vendor $vendor): Response
+    {
+        $vendor->load(['user:id,name,email', 'verifiedBy:id,name']);
+
+        $assignments = $vendor->jobAssignments()
+            ->with(['payments' => fn ($q) => $q->with('paidBy:id,name')->latest('paid_at')])
+            ->with(['assignable' => function ($morphTo) {
+                $morphTo->constrain([
+                    Engagement::class => fn ($q) => $q->select('id', 'reference', 'client_id')->with('client:id,name'),
+                    ServiceOrder::class => fn ($q) => $q->select('id', 'reference', 'client_id', 'service_id')->with(['client:id,name', 'service:id,name']),
+                    BrandingOrder::class => fn ($q) => $q->select('id', 'reference', 'client_id')->with('client:id,name'),
+                    DigitalMarketingOrder::class => fn ($q) => $q->select('id', 'reference', 'client_id')->with('client:id,name'),
+                ]);
+            }])
+            ->latest()
+            ->get();
+
+        $jobs = $assignments->map(fn (JobAssignment $a) => [
+            'id' => $a->id,
+            'status' => $a->status,
+            'type_label' => $this->assignableTypeLabel($a->assignable_type),
+            'reference' => $a->assignable?->reference,
+            'client_name' => $a->assignable?->client?->name,
+            'service_name' => $a->assignable instanceof ServiceOrder ? $a->assignable->service?->name : null,
+            'quoted_amount' => $a->quoted_amount,
+            'quote_status' => $a->quote_status,
+            'quote_notes' => $a->quote_notes,
+            'quote_lines' => $a->quote_lines ?? [],
+            'quote_review_notes' => $a->quote_review_notes,
+            'quoted_at' => $a->quoted_at,
+            'quote_reviewed_at' => $a->quote_reviewed_at,
+            'created_at' => $a->created_at,
+            'completed_at' => $a->completed_at,
+            // Disbursements recorded against this invoice — see
+            // Admin\VendorPaymentController. amount_paid/outstanding are
+            // computed here rather than in the page so the "Pay vendor"
+            // form and the guard in VendorPaymentController::store agree
+            // on the same number.
+            'payments' => $a->payments->map(fn (VendorPayment $p) => [
+                'id' => $p->id,
+                'reference' => $p->reference,
+                'amount' => $p->amount,
+                'method' => $p->method,
+                'transaction_ref' => $p->transaction_ref,
+                'paid_at' => $p->paid_at,
+                'note' => $p->note,
+                'paid_by_name' => $p->paidBy?->name,
+                'has_receipt' => (bool) $p->receipt_path,
+                'receipt_original_name' => $p->receipt_original_name,
+                'confirmation_status' => $p->confirmation_status,
+                'confirmation_notes' => $p->confirmation_notes,
+                'confirmed_at' => $p->confirmed_at,
+            ])->values(),
+            'amount_paid' => (float) $a->payments->sum('amount'),
+            'outstanding' => $a->quote_status === 'approved'
+                ? max(0, (float) $a->quoted_amount - (float) $a->payments->sum('amount'))
+                : 0,
+        ])->values();
+
+        $stats = [
+            'jobs_assigned' => $jobs->count(),
+            'jobs_completed' => $jobs->where('status', 'completed')->count(),
+            'invoices_pending_review' => $jobs->where('quote_status', 'submitted')->count(),
+            // Only APPROVED invoices ever count as money owed — a
+            // submitted-but-unreviewed or returned invoice isn't owed
+            // yet, just a request.
+            'total_approved' => $jobs->where('quote_status', 'approved')->sum('quoted_amount'),
+            // What's actually gone out the door. Previously this was the
+            // approved-invoice total, which conflated "agreed to pay"
+            // with "paid" — now that payments are recorded explicitly
+            // (VendorPayment), disbursed means disbursed.
+            'total_disbursed' => $jobs->sum('amount_paid'),
+            'outstanding' => $jobs->sum('outstanding'),
+            'payments_awaiting_confirmation' => $jobs
+                ->flatMap(fn ($j) => $j['payments'])
+                ->where('confirmation_status', 'pending')
+                ->count(),
+            'payments_disputed' => $jobs
+                ->flatMap(fn ($j) => $j['payments'])
+                ->where('confirmation_status', 'disputed')
+                ->count(),
+        ];
+
+        return Inertia::render('admin/vendors/Show', [
+            'vendor' => $vendor,
+            'jobs' => $jobs,
+            'stats' => $stats,
+        ]);
+    }
+
+    /**
+     * Mirrors JobAssignmentController::ASSIGNABLE_TYPES the other way
+     * around — a human label for whichever module a job came from.
+     */
+    private function assignableTypeLabel(string $assignableType): string
+    {
+        return match ($assignableType) {
+            Engagement::class => 'Business Registration',
+            ServiceOrder::class => 'Service Order',
+            BrandingOrder::class => 'Branding Order',
+            DigitalMarketingOrder::class => 'Digital Marketing Order',
+            default => class_basename($assignableType),
+        };
     }
 
     public function store(Request $request)
@@ -46,8 +179,25 @@ class VendorController extends Controller
             'category' => ['nullable', 'string', 'max:255'],
             'service_type' => ['nullable', 'string', 'max:255'],
             'payment_term' => ['nullable', 'string', 'max:255'],
+            // Payout details — same rules as the vendor's own profile
+            // form (VendorProfileController::update), since either side
+            // can enter them.
+            'bank_name' => ['nullable', 'string', 'max:255'],
+            'account_name' => ['nullable', 'string', 'max:255'],
+            'account_number' => ['nullable', 'string', 'max:34', 'regex:/^[0-9]+$/'],
             'notes' => ['nullable', 'string'],
+            'document' => ['nullable', 'file', 'max:10240', 'mimes:pdf,doc,docx,jpg,jpeg,png'], // 10 MB — CV/certification
         ]);
+
+        if (collect(Vendor::BANK_FIELDS)->contains(fn ($field) => filled($validated[$field] ?? null))) {
+            $validated['bank_details_updated_at'] = now();
+        }
+
+        if ($request->hasFile('document')) {
+            $validated['document_path'] = $request->file('document')->store('vendor-documents', 'local');
+            $validated['document_original_name'] = $request->file('document')->getClientOriginalName();
+        }
+        unset($validated['document']);
 
         Vendor::create($validated);
 
@@ -69,9 +219,34 @@ class VendorController extends Controller
             'category' => ['nullable', 'string', 'max:255'],
             'service_type' => ['nullable', 'string', 'max:255'],
             'payment_term' => ['nullable', 'string', 'max:255'],
+            // Payout details — same rules as the vendor's own profile
+            // form (VendorProfileController::update), since either side
+            // can enter them.
+            'bank_name' => ['nullable', 'string', 'max:255'],
+            'account_name' => ['nullable', 'string', 'max:255'],
+            'account_number' => ['nullable', 'string', 'max:34', 'regex:/^[0-9]+$/'],
             'notes' => ['nullable', 'string'],
+            'document' => ['nullable', 'file', 'max:10240', 'mimes:pdf,doc,docx,jpg,jpeg,png'], // 10 MB — CV/certification
             'is_active' => ['sometimes', 'boolean'],
         ]);
+
+        // Same stamp the vendor's own form applies — whoever changed the
+        // payout details, the vendor page shows when they last moved.
+        if (collect(Vendor::BANK_FIELDS)->contains(fn ($field) => ($validated[$field] ?? null) !== $vendor->{$field})) {
+            $validated['bank_details_updated_at'] = now();
+        }
+
+        if ($request->hasFile('document')) {
+            // Replace, not accumulate — a vendor only holds one document at
+            // a time, so drop the old file once the new one is safely
+            // stored.
+            if ($vendor->document_path) {
+                Storage::disk('local')->delete($vendor->document_path);
+            }
+            $validated['document_path'] = $request->file('document')->store('vendor-documents', 'local');
+            $validated['document_original_name'] = $request->file('document')->getClientOriginalName();
+        }
+        unset($validated['document']);
 
         $vendor->update($validated);
 
@@ -80,9 +255,41 @@ class VendorController extends Controller
 
     public function destroy(Vendor $vendor)
     {
+        if ($vendor->document_path) {
+            Storage::disk('local')->delete($vendor->document_path);
+        }
+
         $vendor->delete();
 
         return back();
+    }
+
+    /**
+     * Flip is_active — same pattern as UserController::toggleStatus.
+     * Kept as its own endpoint (rather than requiring the full update
+     * payload) so the table's status icon can fire a single lightweight
+     * request, matching the Users page.
+     */
+    public function toggleStatus(Vendor $vendor)
+    {
+        $vendor->update(['is_active' => ! $vendor->is_active]);
+
+        return back();
+    }
+
+    /**
+     * Streams the vendor's uploaded CV/certification back for
+     * viewing/download — same disk + response pattern as
+     * DocumentController::preview.
+     */
+    public function document(Vendor $vendor)
+    {
+        abort_unless($vendor->document_path, 404);
+
+        return Storage::disk('local')->response(
+            $vendor->document_path,
+            $vendor->document_original_name
+        );
     }
 
     /**
@@ -113,5 +320,44 @@ class VendorController extends Controller
         Password::sendResetLink(['email' => $user->email]);
 
         return back()->with('status', "Login created — a password-setup email was sent to {$user->email}.");
+    }
+
+    /**
+     * Approves the vendor's currently-submitted profile — clears any
+     * prior rejection note and records who/when. Once verified, this
+     * vendor can be assigned work (see JobAssignmentController::store's
+     * guard).
+     */
+    public function verify(Vendor $vendor)
+    {
+        $vendor->update([
+            'verification_status' => 'verified',
+            'verification_notes' => null,
+            'verified_at' => now(),
+            'verified_by' => auth()->id(),
+        ]);
+
+        return back()->with('status', "{$vendor->name} verified.");
+    }
+
+    /**
+     * Sends the profile back to the vendor with feedback on what to
+     * fix — shown on their own /admin/my-profile page. Clears any prior
+     * verification; they'll need to resubmit and be reviewed again.
+     */
+    public function reject(Request $request, Vendor $vendor)
+    {
+        $validated = $request->validate([
+            'verification_notes' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $vendor->update([
+            'verification_status' => 'rejected',
+            'verification_notes' => $validated['verification_notes'],
+            'verified_at' => null,
+            'verified_by' => null,
+        ]);
+
+        return back()->with('status', "{$vendor->name}'s profile sent back for changes.");
     }
 }

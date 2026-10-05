@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\GuardsVendorMutations;
 use App\Models\ComplianceObligation;
 use App\Services\ComplianceObligationGenerator;
 use Illuminate\Http\Request;
@@ -11,8 +12,12 @@ use Inertia\Response;
 
 class ComplianceObligationController extends Controller
 {
+    use GuardsVendorMutations;
+
     public function index(Request $request): Response
     {
+        $this->denyVendor();
+
         $obligations = ComplianceObligation::query()
             ->with([
                 'client:id,name',
@@ -39,6 +44,11 @@ class ComplianceObligationController extends Controller
 
     public function store(Request $request): \Illuminate\Http\RedirectResponse
     {
+        // Compliance obligations aren't a JobAssignment-assignable type —
+        // there's no "this is the vendor's own job" case here, so vendor
+        // is denied outright rather than ownership-scoped.
+        $this->denyVendor();
+
         $validated = $request->validate([
             'client_id' => ['required', 'exists:clients,id'],
             'engagement_id' => ['nullable', 'exists:engagements,id'],
@@ -66,6 +76,8 @@ class ComplianceObligationController extends Controller
      */
     public function markDone(ComplianceObligation $obligation): \Illuminate\Http\RedirectResponse
     {
+        $this->denyVendor();
+
         $obligation->update([
             'status' => 'completed',
             'completed_at' => now(),
@@ -81,6 +93,8 @@ class ComplianceObligationController extends Controller
      */
     public function sendReminder(ComplianceObligation $obligation): \Illuminate\Http\RedirectResponse
     {
+        $this->denyVendor();
+
         // TODO: dispatch the actual reminder notification (email/WhatsApp)
         // to the client here.
 
@@ -94,6 +108,8 @@ class ComplianceObligationController extends Controller
 
     public function destroy(ComplianceObligation $obligation): \Illuminate\Http\RedirectResponse
     {
+        $this->denyVendor();
+
         $obligation->delete();
 
         return back()->with('status', 'Obligation removed.');

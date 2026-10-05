@@ -1,24 +1,65 @@
 <?php
 
+use App\Http\Controllers\BusinessEnquiryController;
 use App\Http\Controllers\CacNameSearchController;
+use App\Http\Controllers\CallBookingController;
 use App\Http\Controllers\DomainNameSearchController;
+use App\Http\Controllers\NewsletterSubscriptionController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PackageDetailController;
 use App\Http\Controllers\PackagesPageController;
+use App\Http\Controllers\PageController;
+use App\Http\Controllers\QuoteRequestController;
+use App\Http\Controllers\ServiceDetailController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\GuestChatController;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Fortify\Features;
 use Inertia\Inertia;
 
-Route::inertia('/', 'welcome', [
-    'canRegister' => Features::enabled(Features::registration()),
-])->name('home');
+// Marketing pages — content (hero copy, FAQ lists, team members, blog
+// posts, etc.) is admin-managed through the pages module (see
+// Admin\PageController / Page::sectionsForRender()) instead of being
+// hardcoded in each .tsx file. Adding a brand new marketing page no
+// longer needs a route change here — just a new Page row with a
+// matching slug — but the routes below stay explicit (rather than a
+// single catch-all {slug}) so URLs like /about keep their own name()
+// and can't collide with any other route in this file.
+Route::get('/', [PageController::class, 'home'])->name('home');
 
-Route::inertia('about', 'about')->name('about');
-Route::inertia('services', 'services')->name('services');
-Route::inertia('contacts', 'contacts')->name('contacts');
-Route::inertia('business-registration', 'business-registration')->name('business-registration');
+Route::get('about', fn () => app(PageController::class)->show('about'))->name('about');
+Route::get('services', fn () => app(PageController::class)->show('services'))->name('services');
+
+// Per-service detail page ("Add to cart" + related services) — see
+// service-detail-pages-handover.md. Route-model-bound by slug, so it
+// sits under the plain /services listing above without colliding with
+// it (different segment count). Every service's own page can be
+// reached from the "Services" nav dropdown's price rows.
+Route::get('services/{service:slug}', [ServiceDetailController::class, 'show'])->name('services.show');
+
+// Public cart page — the cart itself lives in the session
+// (App\Support\SessionCart, shared to every page as the `cart` prop by
+// HandleInertiaRequests) and is resolved against the `services` /
+// `packages` props also shared globally, so it needs no controller data
+// of its own. The endpoints below mutate the session cart for guests
+// (resources/js/lib/cart.js calls them). Checkout (turning the cart into
+// a real order + payment) is the one step that requires an account —
+// see portal.cart.checkout in routes/client.php.
+Route::get('cart', fn () => Inertia::render('cart'))->name('cart');
+Route::prefix('cart')->name('cart.session.')->group(function () {
+    Route::get('session', [\App\Http\Controllers\CartSessionController::class, 'show'])->name('show');
+    Route::post('services', [\App\Http\Controllers\CartSessionController::class, 'addService'])->name('services.add');
+    Route::delete('services/{service}', [\App\Http\Controllers\CartSessionController::class, 'removeService'])->whereNumber('service')->name('services.remove');
+    Route::put('package', [\App\Http\Controllers\CartSessionController::class, 'setPackage'])->name('package.set');
+    Route::delete('package', [\App\Http\Controllers\CartSessionController::class, 'clearPackage'])->name('package.clear');
+    Route::post('import', [\App\Http\Controllers\CartSessionController::class, 'import'])->name('import');
+    Route::delete('/', [\App\Http\Controllers\CartSessionController::class, 'clear'])->name('clear');
+});
+Route::get('contacts', fn () => app(PageController::class)->show('contacts'))->name('contacts');
+Route::get('business-registration', fn () => app(PageController::class)->show('business-registration'))->name('business-registration');
 
 // CAC business-name availability check — used by the name-search widget on
 // the business-registration flow. Open to guests (no account required to
@@ -45,12 +86,57 @@ Route::post('domain-name-search/extensions', [DomainNameSearchController::class,
     ->name('domain-name-search.extensions');
 
 Route::get('packages', [PackagesPageController::class, 'index'])->name('packages');
-Route::inertia('team', 'team')->name('team');
-Route::inertia('blog', 'blog')->name('blog');
-Route::inertia('faqs', 'faqs')->name('faqs');
+
+// Per-package detail page — the welcome page's pricing cards, service
+// cards, virtual-address/branding CTAs and domain search, plus the nav's
+// "Compare plans" group, all link to /packages/{slug}. Route-model-bound
+// by slug (like services/{service:slug} above); sits beside the plain
+// /packages listing without colliding with it (different segment count).
+Route::get('packages/{package:slug}', [PackageDetailController::class, 'show'])->name('packages.show');
+
+// Custom-quote requests from the Services marketplace section of
+// /packages — see QuoteRequestController's doc comment. Open to
+// guests, same policy as cac-name-search/domain-name-search above;
+// throttled since it's a public POST endpoint with no auth gate.
+Route::post('quote-requests', [QuoteRequestController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('quote-requests.store');
+
+// "Book a call" / "Speak to an advisor" — see CallBookingController's
+// doc comment for the full list of CTAs that submit here. Open to
+// guests, same policy as quote-requests above.
+Route::post('call-bookings', [CallBookingController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('call-bookings.store');
+
+// Newsletter signup — the footer's "Get business tips in your inbox"
+// card, via the reusable <NewsletterSubscribeForm /> component (any
+// other page can point the same component here later). Open to
+// guests, same throttle policy as call-bookings/quote-requests above.
+Route::post('newsletter-subscribers', [NewsletterSubscriptionController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('newsletter-subscribers.store');
+
+// "Tell us about your business" form on /contacts — see
+// BusinessEnquiryController's doc comment. Open to guests, same
+// throttle policy as quote-requests/call-bookings/newsletter-subscribers
+// above.
+Route::post('business-enquiries', [BusinessEnquiryController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('business-enquiries.store');
+
+Route::get('team', fn () => app(PageController::class)->show('team'))->name('team');
+Route::get('careers', fn () => app(PageController::class)->show('careers'))->name('careers');
+Route::get('press', fn () => app(PageController::class)->show('press'))->name('press');
+Route::get('blog', fn () => app(PageController::class)->show('blog'))->name('blog');
+Route::get('faqs', fn () => app(PageController::class)->show('faqs'))->name('faqs');
+Route::get('privacy-policy', fn () => app(PageController::class)->show('privacy-policy'))->name('privacy-policy');
+Route::get('terms-of-service', fn () => app(PageController::class)->show('terms-of-service'))->name('terms-of-service');
+Route::get('cookie-policy', fn () => app(PageController::class)->show('cookie-policy'))->name('cookie-policy');
+Route::get('refund-policy', fn () => app(PageController::class)->show('refund-policy'))->name('refund-policy');
 Route::inertia('admin-mock', 'admin-mock')->name('admin-mock');
 Route::inertia('admin-layout', 'admin-layout')->name('admin-layout');
-Route::inertia('document-templates', 'document-templates')->name('document-templates');
+Route::get('document-templates', fn () => app(PageController::class)->show('document-templates'))->name('document-templates');
 
 
 // Polled by the verify-email modal on the register page (via plain axios,
@@ -93,14 +179,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('notifications.read');
     Route::post('notifications/read-all', [NotificationController::class, 'markAllAsRead'])
         ->name('notifications.read-all');
-});
 
-Route::middleware(['auth', 'role:admin'])->prefix('admin')
-    ->group(
-        function () {
-            Route::inertia('dashboard', 'admin/dashboard')->name('admin.dashboard');
-        }
-    );
+    // Global search — backs the "Search clients, engagements, IDs…" box
+    // in AppSidebarHeader (mounted for every role via AppSidebarLayout,
+    // same reasoning as notifications above). SearchController itself
+    // branches per role rather than living behind module: middleware,
+    // since client/agent/vendor sit outside that permission system
+    // entirely (see SearchController's docblock).
+    Route::get('search', [SearchController::class, 'index'])
+        ->name('search');
+});
 
 Route::prefix('guest-chat')->name('guest-chat.')->group(function () {
     Route::get('availability', [GuestChatController::class, 'availability'])->name('availability');
@@ -108,5 +196,18 @@ Route::prefix('guest-chat')->name('guest-chat.')->group(function () {
     Route::get('{guestConversation}', [GuestChatController::class, 'show'])->name('show');
     Route::post('{guestConversation}/messages', [GuestChatController::class, 'sendMessage'])->name('messages.store');
 });
+
+// Fallback for public-disk files (/storage/...) on hosts where the
+// public/storage symlink can't be created (common on shared/cPanel
+// hosting). When the symlink exists the web server serves the file
+// directly and this route is never reached. Storage's local driver
+// rejects path traversal, and only the public disk is exposed.
+Route::get('storage/{path}', function (string $path) {
+    abort_unless(Storage::disk('public')->exists($path), 404);
+
+    return Storage::disk('public')->response($path, null, [
+        'Cache-Control' => 'public, max-age=86400',
+    ]);
+})->where('path', '.*')->name('storage.fallback');
 
 require __DIR__.'/settings.php';

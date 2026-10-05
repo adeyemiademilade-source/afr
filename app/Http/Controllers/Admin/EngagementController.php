@@ -3,22 +3,37 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\GuardsVendorMutations;
 use App\Models\Advisor;
+use App\Models\CaseNote;
 use App\Models\Engagement;
 use App\Models\JobAssignment;
 use App\Models\Package;
 use App\Models\ServiceOrder;
 use App\Models\Vendor;
+use App\Support\CaseActivityFeed;
+use App\Support\IntakeAnswers;
+use App\Support\OrderComments;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class EngagementController extends Controller
 {
+    use GuardsVendorMutations;
+
     public function index(Request $request): Response
     {
+        // A listing endpoint has no single record to scope ownership to
+        // — this is the whole book across every client, so it's a hard
+        // deny rather than an ownership check. See VendorJobController
+        // for the vendor's actual "my work" equivalent.
+        $this->denyVendor();
+
         $view = $request->string('view')->toString() ?: 'list';
 
         $query = Engagement::query()
@@ -35,6 +50,19 @@ class EngagementController extends Controller
             ->when($request->string('sla_status')->toString(), fn ($q, $sla) =>
                 $q->where('sla_status', $sla)
             )
+            // Global search (see SearchController::searchStaff) has no
+            // dedicated engagement show page to link to, so it deep-links
+            // here with the matched reference instead — same
+            // reference/proposed_name/client-name match SearchController
+            // itself runs, just re-applied so the list actually narrows
+            // down to that one record instead of showing everything.
+            ->when($request->string('q')->toString(), function ($q, $term) {
+                $q->where(function ($sub) use ($term) {
+                    $sub->where('reference', 'like', "%{$term}%")
+                        ->orWhere('proposed_name', 'like', "%{$term}%")
+                        ->orWhereHas('client', fn ($cq) => $cq->where('name', 'like', "%{$term}%"));
+                });
+            })
             // status is no longer a column — filter on the rollup by
             // checking the underlying serviceOrders instead. "completed"
             // additionally requires every non-cancelled order be done,
@@ -84,14 +112,101 @@ class EngagementController extends Controller
         ]);
     }
 
+    /**
+     * Everything the case-detail view needs — this engagement never had
+     * one before (only the list + inline edit in Index()); the client
+     * portal and the advisor's own case view (AdvisorCaseController::show,
+     * admin/dashboards/advisor-case-show) already had the equivalent.
+     */
+    public function show(Request $request, Engagement $engagement): Response
+    {
+        $this->assertVendorOwnsRecord($engagement);
+
+        $engagement->load([
+            'client:id,name,email,phone',
+            'advisor.user:id,name',
+            'package:id,name,service_type',
+            // Case-level documents (not tied to one filing) plus each
+            // filing's own. uploader.user tags who provided a staff
+            // upload — Document::source(), same distinction every other
+            // order page this session uses.
+            'documents.uploader.user:id,name',
+            'payments',
+            'complianceObligations',
+            // The working log for this case — both the assigned
+            // advisor's own entries and admin's (see addNote() below);
+            // both relations are loaded so CaseNote::author_name can
+            // resolve either without an extra query per note.
+            'caseNotes.author.user:id,name',
+            'caseNotes.authoredByUser:id,name',
+            // Full service rows (not just id/name): comment targets label
+            // filing documents from each service's required-docs schema.
+            'serviceOrders.service',
+            'serviceOrders.advisor.user:id,name',
+            'serviceOrders.documents.uploader.user:id,name',
+            'serviceOrders.payments',
+        ]);
+
+        // No dedicated relation for an engagement's own vendor assignment
+        // — same lookup index() and Admin\ServiceOrderController::show()
+        // already use for their vendor_assignment.
+        $engagement->vendor_assignment = JobAssignment::where('assignable_type', Engagement::class)
+            ->where('assignable_id', $engagement->id)
+            ->with('vendor:id,name')
+            ->latest()
+            ->first();
+
+        // What the client answered when ordering, labelled with the
+        // question text, plus the CAC name-search / domain-search
+        // confirmation the wizard captured outside the schema. Same
+        // pairing helper the client's own registration view and the
+        // service-order admin page use, so all three stay in sync if a
+        // package's intake schema changes.
+        $intake = IntakeAnswers::resolve(
+            $engagement->package?->intake_questions ?? [],
+            $engagement->answers ?? [],
+            [
+                'proposed_name' => $engagement->proposed_name,
+                'proposed_domain' => $engagement->proposed_domain,
+            ],
+        );
+
+        return Inertia::render('admin/engagements/Show', [
+            'engagement' => $engagement,
+            'intake' => $intake,
+            // Threads the client started on this order's documents and
+            // answers, for staff to read and reply to. Needs the
+            // package/documents/filings loaded above.
+            'comment_threads' => OrderComments::threadsForAdmin($engagement, $request->user()->id),
+            // Internal audit trail: admin/staff only (vendors reach this page too).
+            'activity' => in_array($request->user()->role, ['admin', 'staff'], true)
+                ? CaseActivityFeed::forEngagement($engagement)
+                : [],
+            'advisors' => $this->advisorOptions(),
+            'vendors' => Vendor::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
     public function store(Request $request): RedirectResponse
     {
+        $this->denyVendor();
+
         $validated = $request->validate([
             'client_id' => ['required', 'exists:clients,id'],
             'advisor_id' => ['nullable', 'exists:advisors,id'],
             'package_id' => ['required', 'exists:packages,id'],
             'notes' => ['nullable', 'string'],
         ]);
+
+        // Creating a case with an advisor already on it is an assignment too —
+        // same verification + capacity rule as assignAdvisor().
+        if (! empty($validated['advisor_id'])) {
+            $blocker = Advisor::findOrFail($validated['advisor_id'])->assignmentBlocker();
+
+            if ($blocker) {
+                throw ValidationException::withMessages(['advisor_id' => $blocker]);
+            }
+        }
 
         $package = Package::with('services')->findOrFail($validated['package_id']);
 
@@ -111,15 +226,13 @@ class EngagementController extends Controller
             ]);
 
             foreach ($package->services as $service) {
-                $unitPrice = $service->pivot->price_override ?? $service->price;
-
                 ServiceOrder::create([
                     'client_id' => $engagement->client_id,
                     'engagement_id' => $engagement->id,
                     'advisor_id' => $engagement->advisor_id,
                     'service_id' => $service->id,
                     'status' => 'pending_payment',
-                    'amount' => $unitPrice * $service->pivot->quantity,
+                    'amount' => $service->packageLineAmount(),
                     'paid' => false,
                     'details' => ['documents_required' => 0],
                 ]);
@@ -144,6 +257,8 @@ class EngagementController extends Controller
      */
     public function update(Request $request, Engagement $engagement): RedirectResponse
     {
+        $this->assertVendorOwnsRecord($engagement);
+
         $validated = $request->validate([
             'status' => ['sometimes', 'in:pending_payment,in_progress,completed,cancelled'],
             'sla_status' => ['sometimes', 'in:on_track,at_risk,breached'],
@@ -186,14 +301,23 @@ class EngagementController extends Controller
      */
     public function assignAdvisor(Request $request, Engagement $engagement): RedirectResponse
     {
+        $this->denyVendor();
+
         $validated = $request->validate([
             'advisor_id' => ['required', 'exists:advisors,id'],
         ]);
 
         $advisor = Advisor::findOrFail($validated['advisor_id']);
 
-        if ($advisor->activeEngagements()->count() >= $advisor->max_cases) {
-            return back()->withErrors(['advisor_id' => 'This advisor is already at capacity.']);
+        // Verified + under capacity (see Advisor::assignmentBlocker()). Re-saving
+        // the advisor who already owns the case isn't a new assignment, so a
+        // full advisor isn't blocked from keeping their own case.
+        if ((int) $engagement->advisor_id !== (int) $advisor->id) {
+            $blocker = $advisor->assignmentBlocker();
+
+            if ($blocker) {
+                throw ValidationException::withMessages(['advisor_id' => $blocker]);
+            }
         }
 
         $engagement->update(['advisor_id' => $advisor->id]);
@@ -208,8 +332,51 @@ class EngagementController extends Controller
 
     public function destroy(Engagement $engagement): RedirectResponse
     {
+        $this->denyVendor();
+
         $engagement->delete();
 
         return back()->with('status', 'Engagement removed.');
+    }
+
+    /**
+     * Admin's own entry into the same working log the assigned advisor
+     * writes to from their own case view (CaseNote /
+     * AdvisorCaseController::addNote()) — same table, same append-only
+     * shape, tagged as admin-authored via created_by_user_id rather than
+     * created_by (see the CaseNote model doc comment for why).
+     */
+    public function addNote(Request $request, Engagement $engagement): RedirectResponse
+    {
+        $this->denyVendor();
+
+        $validated = $request->validate([
+            'content' => ['required', 'string', 'max:5000'],
+        ]);
+
+        CaseNote::create([
+            'engagement_id' => $engagement->id,
+            'created_by_user_id' => Auth::id(),
+            'content' => $validated['content'],
+        ]);
+
+        return back()->with('status', 'Note added.');
+    }
+
+    /**
+     * Flattened { id, name } list for the advisor select — mirrors
+     * Admin\ServiceOrderController::advisorOptions() exactly (kept as a
+     * separate copy rather than a shared trait/helper, since that's the
+     * existing pattern in this controller family).
+     */
+    private function advisorOptions()
+    {
+        return Advisor::with('user:id,name')
+            ->get(['id', 'user_id'])
+            ->map(fn ($advisor) => [
+                'id' => $advisor->id,
+                'name' => $advisor->user?->name ?? 'Unknown',
+            ])
+            ->values();
     }
 }

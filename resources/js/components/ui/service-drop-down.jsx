@@ -1,56 +1,36 @@
 import React, { useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { usePage } from "@inertiajs/react";
-import {
-  ChevronDown, ArrowRight, Search, X, FileText, Check,
-  // category icons
-  MapPin, Users, Calculator, ReceiptText, Banknote, Copyright, Lock,
-  Plane, Globe2, Gavel, Palette, Megaphone, Building2, Landmark,
-  Handshake, Shield, Award, FileBadge,
-} from "lucide-react";
-import { groupServicesByType } from "@/lib/package-display";
+import { ChevronDown, ArrowRight, Search, X, Check } from "lucide-react";
+import { groupServicesByType, formatNaira, iconForCategory } from "@/lib/package-display";
 
 /**
  * Formation — Services Dropdown Panel
  * Renders live categories/services from the database (see
  * PackagesPageController::activeServices(), shared globally via
  * HandleInertiaRequests) instead of a hardcoded catalogue. Every service
- * item uses a plain Check icon; category icons come from a small fixed
- * lookup below since category names are a known, controlled set.
+ * item uses a plain Check icon; category icons come from
+ * iconForCategory()'s small fixed lookup in package-display.js — the
+ * same one the full /services page (services.tsx) resolves category
+ * icons from, since category names are a known, controlled set.
  */
-
-/* ─── Category icon lookup, keyed by service_types.slug ──────────────── */
-const CATEGORY_ICONS = {
-  // corporate services catalogue
-  "address": MapPin,
-  "hr-operations": Users,
-  "accounting": Calculator,
-  "corporate-secretarial": FileText,
-  "tax-advisory-regularization": ReceiptText,
-  "corporate-banking": Banknote,
-  "intellectual-property-protection": Copyright,
-  "data-protection-governance": Lock,
-  "export-licence": Plane,
-  "free-trade-enterprise": Globe2,
-  "compliance-license-regulatory": Gavel,
-  "branding": Palette,
-  "digital-marketing": Megaphone,
-  // registration-type catalogue
-  "business-name": Building2,
-  "private-limited-company": Building2,
-  "public-limited-company": Landmark,
-  "limited-liability-partnership": Handshake,
-  "incorporated-trustees-ngo": Shield,
-  "trademark": Award,
-  "name-reservation": FileBadge,
-  "tin-vat": ReceiptText,
-  "virtual-address": MapPin,
-};
-const DEFAULT_CATEGORY_ICON = FileText;
 const BRAND_COLOR = "#373461";
 
-function iconForCategory(slug) {
-  return CATEGORY_ICONS[slug] ?? DEFAULT_CATEGORY_ICON;
+/**
+ * Price badge for one service row. `price` is Service.price straight off
+ * the wire — a decimal-cast numeric string, or null when the service has
+ * no fixed price (Service::hasFixedPrice() === false; quote-only work,
+ * e.g. bespoke compliance jobs) rather than something to show as ₦0.
+ */
+function ServicePriceTag({ price }) {
+  if (price === null || price === undefined) {
+    return <span className="shrink-0 text-[10.5px] font-medium text-[#0A1F1C]/35">Quote</span>;
+  }
+  return (
+    <span className="shrink-0 rounded-full bg-[#373461]/8 px-2 py-0.5 text-[10.5px] font-bold text-[#373461]">
+      {formatNaira(price)}
+    </span>
+  );
 }
 
 /* ─── Single category column (used in mega-menu desktop view) ───────────── */
@@ -73,15 +53,16 @@ function CategoryColumn({ category }) {
         {category.items.map((item) => (
           <li key={item.id}>
             <a
-              href={"/services#" + category.id}
-              className="group/item flex items-start gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-[#373461]/6"
+              href={item.slug ? "/services/" + item.slug : "/services#" + category.id}
+              className="group/item flex items-start justify-between gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-[#373461]/6"
             >
-              <Check size={13} className="mt-0.5 shrink-0 text-[#0A1F1C]/35 group-hover/item:text-[#373461]" />
-              <span className="min-w-0">
-                <span className="block text-[13px] leading-snug text-[#0A1F1C]/75 group-hover/item:text-[#373461]">
+              <span className="flex min-w-0 items-start gap-2">
+                <Check size={13} className="mt-0.5 shrink-0 text-[#0A1F1C]/35 group-hover/item:text-[#373461]" />
+                <span className="min-w-0 block text-[13px] leading-snug text-[#0A1F1C]/75 group-hover/item:text-[#373461]">
                   {item.name}
                 </span>
               </span>
+              <ServicePriceTag price={item.price} />
             </a>
           </li>
         ))}
@@ -127,11 +108,14 @@ function CategoryAccordion({ category, isOpen, onToggle }) {
             {category.items.map((item) => (
               <li key={item.id}>
                 <a
-                  href={"/services#" + category.id}
-                  className="flex items-start gap-2.5 rounded-lg px-2 py-2 text-[13px] text-[#0A1F1C]/65 hover:bg-[#373461]/5 hover:text-[#373461]"
+                  href={item.slug ? "/services/" + item.slug : "/services#" + category.id}
+                  className="flex items-start justify-between gap-2 rounded-lg px-2 py-2 text-[13px] text-[#0A1F1C]/65 hover:bg-[#373461]/5 hover:text-[#373461]"
                 >
-                  <Check size={13} className="mt-0.5 shrink-0" style={{ color: BRAND_COLOR }} />
-                  <span>{item.name}</span>
+                  <span className="flex min-w-0 items-start gap-2.5">
+                    <Check size={13} className="mt-0.5 shrink-0" style={{ color: BRAND_COLOR }} />
+                    <span className="min-w-0">{item.name}</span>
+                  </span>
+                  <ServicePriceTag price={item.price} />
                 </a>
               </li>
             ))}

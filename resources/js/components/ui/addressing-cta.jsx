@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "motion/react";
-import { usePage } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import {
   MapPin,
   Mail,
@@ -20,9 +20,6 @@ const revealUp = {
   viewport: { once: true, amount: 0.2 },
   transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
 };
-// NOTE: adjust this path to wherever virtual-address-modal.jsx actually
-// lives in your components directory relative to this file.
-import VirtualAddressModal, { consumeVirtualAddressResume } from "./virtual-address-modal";
 
 /**
  * Formation — Virtual Address CTA Section
@@ -31,7 +28,7 @@ import VirtualAddressModal, { consumeVirtualAddressResume } from "./virtual-addr
  * Layout: dark bg · photo left · copy right · reversed from hero for page rhythm
  */
 
-const LOCATIONS = [
+const DEFAULT_LOCATIONS = [
   {
     id: "lagos",
     city: "Lagos",
@@ -55,7 +52,7 @@ const LOCATIONS = [
   },
 ];
 
-const MAIL_ITEMS = [
+const DEFAULT_MAIL_ITEMS = [
   { sender: "Federal Inland Revenue Service", label: "Tax notice", icon: "🏛️" },
   { sender: "First Bank of Nigeria", label: "Bank correspondence", icon: "🏦" },
   { sender: "Corporate Affairs Commission", label: "CAC renewal notice", icon: "📋" },
@@ -63,51 +60,46 @@ const MAIL_ITEMS = [
   { sender: "Nigeria Customs Service", label: "Import clearance", icon: "📦" },
 ];
 
-const ADDRESS_PERKS = [
+const DEFAULT_ADDRESS_PERKS = [
   "Your home address stays completely private",
   "Mail scanned and emailed same business day",
   "Use our address on your CAC certificate",
   "Dedicated WhatsApp notifications per item",
 ];
 
-const STATS = [
+const DEFAULT_STATS = [
   { value: "3", label: "Prime locations\nacross Nigeria" },
   { value: "24h", label: "Mail scan\nturnaround" },
   { value: "5,000+", label: "Businesses using\nour address" },
 ];
 
-export default function VirtualAddressCTA() {
+export default function VirtualAddressCTA({ content = {} }) {
+  const LOCATIONS = content.locations?.length ? content.locations : DEFAULT_LOCATIONS;
+  const MAIL_ITEMS = content.mailItems?.length ? content.mailItems : DEFAULT_MAIL_ITEMS;
+  const ADDRESS_PERKS = content.perks?.length ? content.perks : DEFAULT_ADDRESS_PERKS;
+  const STATS = content.stats?.length ? content.stats : DEFAULT_STATS;
+  const eyebrow = content.eyebrow ?? "Virtual address service";
+  const heading = content.heading ?? "A prestigious Nigerian address — without the office cost";
+
   const { props: pageProps } = usePage();
   const [selectedLocation, setSelectedLocation] = useState(LOCATIONS[0]);
   const [activeMailIdx, setActiveMailIdx] = useState(0);
   const [mailVisible, setMailVisible] = useState(true);
 
-  const [orderModalOpen, setOrderModalOpen] = useState(false);
-  const [orderModalStep, setOrderModalStep] = useState("select");
-  const [orderModalSelection, setOrderModalSelection] = useState(null);
+  // The virtual-address offering is a single Package (service_type
+  // "virtual_address" — see PackageSeeder's PKG-005), resolved from the
+  // globally-shared `packages` prop. The CTA now links to that
+  // package's own detail page rather than opening the order wizard.
+  const virtualAddressPackage = (pageProps?.packages || []).find(
+    (p) => p.service_type === "virtual_address"
+  );
 
-  // If a mid-order login/signup redirected back here (see
-  // VirtualAddressModal's redirect_to), reopen the modal at the payment
-  // step with the same package/service selected instead of losing
-  // progress — mirrors FormationHero's consumeResumeParams effect.
-  useEffect(() => {
-    const resume = consumeVirtualAddressResume();
-    if (!resume) return;
+  function openVirtualAddressOrder() {
+    router.visit(virtualAddressPackage?.slug ? "/packages/" + virtualAddressPackage.slug : "/packages");
+  }
 
-    const pool = resume.kind === "package" ? pageProps?.packages || [] : pageProps?.services || [];
-    const item = pool.find((entry) => String(entry.id) === String(resume.id));
-    if (!item) return;
-
-    setOrderModalSelection({ kind: resume.kind, item });
-    setOrderModalStep("payment");
-    setOrderModalOpen(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  function openOrderModal() {
-    setOrderModalStep("select");
-    setOrderModalSelection(null);
-    setOrderModalOpen(true);
+  function openGenericOrder() {
+    router.visit("/services");
   }
 
   // Cycle through incoming mail items
@@ -165,11 +157,11 @@ export default function VirtualAddressCTA() {
       <motion.div {...revealUp} className="items-center justify-center text-center relative z-10 mx-auto max-w-4xl px-6 py-10 lg:px-10 lg:py-14">
             <span className="inline-flex justify-center items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-blue-500">
                 <MapPin size={13} />
-                Virtual address service
+                {eyebrow}
             </span>
 
-            <h2 className="mt-5 font-serif text-[1.9rem] leading-[1.15] tracking-tight text-center text-white sm:text-5xl lg:text-[3rem]">
-                A prestigious Nigerian address — without the office cost
+            <h2 className="mt-5 font-serif text-[1.6rem] font-bold sm:font-normal leading-[1.15] tracking-tight text-center text-white sm:text-5xl lg:text-[3rem]">
+                {heading}
             </h2>
       </motion.div>
       <div className="relative z-10 mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-6 lg:grid-cols-2 lg:gap-14 lg:px-10 pb-20 ">
@@ -243,11 +235,11 @@ export default function VirtualAddressCTA() {
               </div>
             </div>
             {/* CTA row */}
-            <div className="mt-8 flex flex-wrap items-center gap-4">
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-4 sm:justify-start">
                 <button
                   type="button"
-                  onClick={openOrderModal}
-                  className="group flex items-center gap-2 rounded-full bg-blue-500 px-6 py-3.5 text-[15px] font-semibold text-white shadow-lg shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20"
+                  onClick={openVirtualAddressOrder}
+                  className="group flex items-center gap-2 rounded-full bg-blue-500 px-5 py-3 text-sm font-semibold text-white shadow-lg sm:px-6 sm:py-3.5 sm:text-[15px] shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20"
                 >
                 Get my {selectedLocation.city} address
                 <ArrowRight
@@ -255,10 +247,10 @@ export default function VirtualAddressCTA() {
                     className="transition-transform group-hover:translate-x-0.5"
                 />
                 </button>
-                <a href="/packages" className="flex items-center gap-1.5 text-[15px] font-medium text-white/60 transition-colors hover:text-white">
+                <button type="button" onClick={openGenericOrder} className="flex items-center gap-1.5 text-[15px] font-medium text-white/60 transition-colors hover:text-white">
                 See all packages
                 <ChevronRight size={15} />
-                </a>
+                </button>
             </div>
           </div>
 
@@ -276,7 +268,7 @@ export default function VirtualAddressCTA() {
           {/* Eyebrow badge */}
           
 
-          <p className="mt-5 text-[17px] leading-relaxed text-white/65">
+          <p className="mt-3 text-[15px] leading-relaxed sm:mt-5 sm:text-[17px] text-white/65">
             Keep your home address off public CAC records. Get a prime business
             address in Lagos, Abuja, or Port Harcourt, with every letter scanned
             and in your inbox the same day.
@@ -348,13 +340,6 @@ export default function VirtualAddressCTA() {
       </div>
     </section>
 
-    {orderModalOpen && (
-      <VirtualAddressModal
-        initialStep={orderModalStep}
-        initialSelection={orderModalSelection}
-        onClose={() => setOrderModalOpen(false)}
-      />
-    )}
     </>
   );
 }

@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Client\DashboardController;
+use App\Http\Controllers\Client\CartController;
 use App\Http\Controllers\Client\EngagementController as BusinessRegistrationController;
 use App\Http\Controllers\Client\PaymentController;
 use App\Http\Controllers\Client\PaystackPaymentController;
@@ -9,6 +11,7 @@ use App\Http\Controllers\Client\OrderWizardController;
 use App\Http\Controllers\Client\DocumentController;
 use App\Http\Controllers\Client\AdvisorController;
 use App\Http\Controllers\Client\MessageController;
+use App\Http\Controllers\Client\OrderCommentController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -17,8 +20,25 @@ Route::middleware(['auth', 'verified', 'role:client'])
     ->name('portal.')
     ->group(function () {
 
-        Route::get('/', fn () => Inertia::render('client/dashboard'))
+        Route::get('/', [DashboardController::class, 'index'])
             ->name('dashboard');
+
+        // Cart checkout — see CartController's doc comment. The cart
+        // itself (add/remove/view) lives entirely client-side
+        // (resources/js/lib/cart.js, localStorage) and its viewing page
+        // (/cart, cart.tsx) is public; this is only the authenticated
+        // step that turns those items into a real order + payment.
+        Route::post('cart/checkout', [CartController::class, 'checkout'])
+            ->name('cart.checkout');
+
+        // Post-payment intake collection for a cart checkout — see
+        // CartController::intake()'s doc comment. PaystackPaymentController
+        // redirects a cart-checkout Engagement's successful payment here
+        // instead of the business-registration show page.
+        Route::get('cart/{engagement}/intake', [CartController::class, 'intake'])
+            ->name('cart.intake');
+        Route::post('cart/{engagement}/intake', [CartController::class, 'storeIntake'])
+            ->name('cart.intake.store');
 
         // --- Retired: virtual-address, branding-orders, digital-marketing
         // resource routes. Client\VirtualAddressOrderController /
@@ -40,9 +60,34 @@ Route::middleware(['auth', 'verified', 'role:client'])
         Route::redirect('digital-marketing', 'portal/services/orders')->name('digital-marketing.index');
         Route::redirect('digital-marketing/{digitalMarketingOrder}', 'portal/services/orders')->name('digital-marketing.show');
 
+        // business-registration's own index page is retired the same way
+        // as the three redirects above — ServiceOrderController::index
+        // ("My Orders") now lists business-registration orders (rolled up
+        // one row per Engagement) alongside every other order type, so a
+        // separate listing page here would just be a second, narrower
+        // copy of that same list. show/store/destroy stay: engagement
+        // detail, creation, and self-service cancel are still their own
+        // flows, just no longer with their own index route.
+        //
+        // NOT Route::redirect() here, unlike the three above — that
+        // helper registers on every HTTP verb (Route::any() under the
+        // hood), and this URI also carries the resource's POST store
+        // route. Registered first, an `any()` redirect would swallow
+        // new business-registration order submissions along with GETs.
+        // This is GET-only, so store keeps working.
+        Route::get('business-registration', fn () => redirect()->route('portal.services.index'))
+            ->name('business-registration.index');
+
         Route::resource('business-registration', BusinessRegistrationController::class)
             ->parameters(['business-registration' => 'engagement'])
-            ->only(['index', 'show', 'store', 'destroy']);
+            ->only(['show', 'store', 'destroy']);
+
+        // Package orders get the same re-editable responses and comment
+        // threads as standalone service orders (see routes below).
+        Route::patch('business-registration/{engagement}/answers', [BusinessRegistrationController::class, 'updateAnswers'])
+            ->name('business-registration.answers.update');
+        Route::post('business-registration/{engagement}/comments', [OrderCommentController::class, 'storeForEngagement'])
+            ->name('business-registration.comments.store');
 
         Route::post('payments/{type}/{id}', [PaymentController::class, 'store'])
             ->name('payments.store');
@@ -85,6 +130,10 @@ Route::middleware(['auth', 'verified', 'role:client'])
             ->name('documents.preview');
         Route::delete('documents/{document}', [DocumentController::class, 'destroy'])
             ->name('documents.destroy');
+        // Swap the file on one of the client's own pending/rejected
+        // documents. POST, not PATCH — it carries a multipart file.
+        Route::post('documents/{document}/replace', [DocumentController::class, 'replace'])
+            ->name('documents.replace');
 
         Route::get('services', [ServiceOrderController::class, 'browse'])
             ->name('services.browse');
@@ -94,6 +143,14 @@ Route::middleware(['auth', 'verified', 'role:client'])
             ->name('services.index');
         Route::get('services/orders/{serviceOrder}', [ServiceOrderController::class, 'show'])
             ->name('services.show');
+        // Re-edit the client's own intake answers / order notes.
+        Route::patch('services/orders/{serviceOrder}/answers', [ServiceOrderController::class, 'updateAnswers'])
+            ->name('services.answers.update');
+        // Comment threads on the order's documents and answers.
+        Route::post('services/orders/{serviceOrder}/comments', [OrderCommentController::class, 'store'])
+            ->name('services.comments.store');
+        Route::delete('services/comments/{comment}', [OrderCommentController::class, 'destroy'])
+            ->name('services.comments.destroy');
 
         Route::get('advisor', [AdvisorController::class, 'show'])
             ->name('advisor.show');

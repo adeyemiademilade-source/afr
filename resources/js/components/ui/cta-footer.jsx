@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { motion } from "motion/react";
+import { router, usePage } from "@inertiajs/react";
 import {
   ArrowRight,
   Phone,
@@ -9,17 +10,107 @@ import {
   Linkedin,
   Facebook,
   Instagram,
-  ShieldCheck,
-  ChevronRight,
 } from "lucide-react";
+import BookCallModal from "@/components/ui/book-call-modal";
+import NewsletterSubscribeForm from "@/components/ui/newsletter-subscribe-form";
 
 /**
  * Formation — CTA + Footer
  * CTA: dark blue/purple (#1c1a36) bold strip
  * Footer: deep gradient near-black with responsive link grid + bottom bar
+ *
+ * Content is site-wide and admin-editable (see Admin > Website Pages >
+ * Site Footer (Global)) rather than per-page — this component renders
+ * identically at the bottom of every marketing page, so it reads its
+ * content from the `footer` prop Inertia shares on every request (see
+ * HandleInertiaRequests::share()) rather than a page-specific `sections`
+ * prop. An explicit `content` prop is still supported and takes
+ * priority, matching pricing-section.jsx's packages/services pattern,
+ * in case a page ever needs to override it directly.
  */
 
-const FOOTER_LINKS = [
+/**
+ * Accepted payment cards, shown as small badge "pictures" in the footer.
+ * Drawn as inline SVG (no image files or external requests to break) —
+ * simplified marks, not the official brand artwork. Swap for licensed
+ * logo files if brand-exact assets are needed. Payments run through
+ * Paystack, which accepts all of these.
+ */
+const PAYMENT_CARDS = [
+  {
+    name: "Visa",
+    svg: (
+      <svg viewBox="0 0 48 30" className="h-full w-full" role="img" aria-label="Visa">
+        <rect width="48" height="30" rx="4" fill="#fff" />
+        <text x="24" y="20.5" textAnchor="middle" fontFamily="Arial, sans-serif" fontSize="15" fontWeight="800" fontStyle="italic" fill="#1A1F71">VISA</text>
+      </svg>
+    ),
+  },
+  {
+    name: "Mastercard",
+    svg: (
+      <svg viewBox="0 0 48 30" className="h-full w-full" role="img" aria-label="Mastercard">
+        <rect width="48" height="30" rx="4" fill="#fff" />
+        <circle cx="19" cy="15" r="8.5" fill="#EB001B" />
+        <circle cx="29" cy="15" r="8.5" fill="#F79E1B" />
+        <path d="M24 8.6a8.5 8.5 0 0 1 0 12.8 8.5 8.5 0 0 1 0-12.8z" fill="#FF5F00" />
+      </svg>
+    ),
+  },
+  {
+    name: "Verve",
+    svg: (
+      <svg viewBox="0 0 48 30" className="h-full w-full" role="img" aria-label="Verve">
+        <rect width="48" height="30" rx="4" fill="#fff" />
+        <text x="24" y="19.5" textAnchor="middle" fontFamily="Arial, sans-serif" fontSize="12.5" fontWeight="800" fill="#00425F">verve</text>
+        <rect x="9" y="22.5" width="30" height="2" rx="1" fill="#EE312A" />
+      </svg>
+    ),
+  },
+  {
+    name: "American Express",
+    svg: (
+      <svg viewBox="0 0 48 30" className="h-full w-full" role="img" aria-label="American Express">
+        <rect width="48" height="30" rx="4" fill="#2E77BC" />
+        <text x="24" y="19" textAnchor="middle" fontFamily="Arial, sans-serif" fontSize="9.5" fontWeight="800" fill="#fff" letterSpacing="0.5">AMEX</text>
+      </svg>
+    ),
+  },
+];
+
+/**
+ * Paystack badge — the payment processor behind checkout. Simplified
+ * inline SVG approximation of its stacked-bars mark + wordmark (not the
+ * official artwork); swap in Paystack's licensed logo file if needed.
+ */
+function PaystackBadge() {
+  return (
+    <span
+      title="Payments secured by Paystack"
+      className="h-7 w-[5.5rem] overflow-hidden rounded-md ring-1 ring-white/15 sm:h-8 sm:w-24"
+    >
+      <svg viewBox="0 0 96 30" className="h-full w-full" role="img" aria-label="Paystack">
+        <rect width="96" height="30" rx="4" fill="#fff" />
+        <g fill="#00C3F7">
+          <rect x="8" y="7" width="14" height="2.6" rx="1.3" />
+          <rect x="8" y="11" width="14" height="2.6" rx="1.3" />
+          <rect x="8" y="15" width="14" height="2.6" rx="1.3" />
+          <rect x="8" y="19" width="8" height="2.6" rx="1.3" />
+        </g>
+        <text x="27" y="19.5" fontFamily="Arial, sans-serif" fontSize="12.5" fontWeight="700" fill="#011B33">paystack</text>
+      </svg>
+    </span>
+  );
+}
+
+// Icons are stored as plain strings since JSON can't hold a component
+// reference — this maps that string back to the actual icon component.
+const SOCIAL_ICON_MAP = { Twitter, Linkedin, Facebook, Instagram };
+
+// Fallback content, used only if the site-footer page hasn't been
+// seeded/edited in the pages module yet (see PageContentSeeder /
+// Admin > Website Pages > Site Footer (Global)).
+const DEFAULT_FOOTER_LINKS = [
   {
     heading: "Formation",
     links: [
@@ -58,27 +149,38 @@ const FOOTER_LINKS = [
     links: [
       { label: "About Formation", href: "/about" },
       { label: "Meet the Team", href: "/team" },
-      { label: "Careers", href: "#" },
-      { label: "Press & Media", href: "#" },
+      { label: "Careers", href: "/careers" },
+      { label: "Press & Media", href: "/press" },
       { label: "Blog & Resources", href: "/blog" },
       { label: "Contact Us", href: "/contacts" },
     ],
   },
 ];
 
-const SOCIALS = [
+const DEFAULT_SOCIALS = [
   { icon: Twitter,   label: "X (Twitter)", href: "#" },
   { icon: Linkedin,  label: "LinkedIn",    href: "#" },
   { icon: Facebook,  label: "Facebook",    href: "#" },
   { icon: Instagram, label: "Instagram",   href: "#" },
 ];
 
-const LEGAL_LINKS = [
+const DEFAULT_LEGAL_LINKS = [
   "Privacy Policy",
   "Terms of Service",
   "Cookie Policy",
   "Refund Policy",
 ];
+
+// All four default labels have a real page behind them (see Admin >
+// Website Pages > Privacy Policy / Terms of Service / Cookie Policy /
+// Refund Policy). A relabeled entry an admin adds later that isn't in
+// this map falls back to "#" rather than a broken link.
+const LEGAL_LINK_HREFS = {
+  "Privacy Policy": "/privacy-policy",
+  "Terms of Service": "/terms-of-service",
+  "Cookie Policy": "/cookie-policy",
+  "Refund Policy": "/refund-policy",
+};
 
 // Motion animation variants for scroll reveal
 const fadeInUp = {
@@ -101,14 +203,38 @@ const staggerContainer = {
   }
 };
 
-export default function CTAFooter() {
-  const [email, setEmail] = useState("");
-  const [subscribed, setSubscribed] = useState(false);
+export default function CTAFooter({ content: contentProp }) {
+  const pageProps = usePage().props;
+  const footer = contentProp ?? pageProps.footer ?? {};
 
-  function handleSubscribe(e) {
-    e.preventDefault();
-    if (email.trim()) setSubscribed(true);
-  }
+  const cta = footer.cta ?? {
+    heading: "Ready to register your business?",
+    subtitle: "Join over 5,200 Nigerian businesses that chose Formation to handle their registration, address, and branding — so they could focus on building.",
+    primaryButton: "Start your registration",
+    secondaryButton: "Speak to an advisor",
+    trustBadges: ["No hidden fees", "CAC registration in 48 hrs", "Free lifetime support"],
+    newsletterTitle: "Get business tips in your inbox",
+    newsletterSubtitle: "CAC updates, compliance reminders, and Nigerian business guides — free, weekly.",
+  };
+  const brand = footer.brand ?? {
+    name: "DAS Formation",
+    tagline: "Nigeria's end-to-end corporate formation platform. CAC-accredited, independently operated since 2015.",
+    phone: "0800 123 4567",
+    email: "hello@dasformation.ng",
+    address: "14 Bourdillon Road, Abuja, FCT, Nigeria",
+    copyright: "Formation Corporate Services Ltd. RC 1234567. All rights reserved.",
+    disclaimer: "Formation Corporate Services Ltd is a registered CAC filing agent operating in compliance with the Companies and Allied Matters Act (CAMA) 2020. We are not a law firm and do not provide legal advice. Registration services are subject to CAC approval and processing timelines. All prices are inclusive of applicable VAT.",
+  };
+  const FOOTER_LINKS = footer.link_columns?.length ? footer.link_columns : DEFAULT_FOOTER_LINKS;
+  const SOCIALS = footer.socials?.length
+    ? footer.socials.map((s) => ({ ...s, icon: SOCIAL_ICON_MAP[s.icon] || Twitter }))
+    : DEFAULT_SOCIALS;
+  const LEGAL_LINKS = footer.legal_links?.length ? footer.legal_links : DEFAULT_LEGAL_LINKS;
+
+  // Bottom CTA strip actions. primaryButton now goes to the /services
+  // listing (pick a service, then use its detail page) instead of
+  // opening the order wizard. secondaryButton keeps opening BookCallModal.
+  const [bookCallOpen, setBookCallOpen] = useState(false);
 
   return (
     <>
@@ -144,33 +270,36 @@ export default function CTAFooter() {
           >
             {/* Left: Heading & Call to action body */}
             <motion.div variants={fadeInUp} className="lg:col-span-7 xl:col-span-8">
-              <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl leading-[1.15] tracking-tight text-white">
-                Ready to register your business?
+              <h2 className="font-serif text-[1.6rem] font-bold sm:font-normal sm:text-4xl lg:text-5xl leading-[1.15] tracking-tight text-white">
+                {cta.heading}
               </h2>
-              <p className="mt-4 max-w-xl text-base sm:text-lg leading-relaxed text-white/70">
-                Join over 5,200 Nigerian businesses that chose Formation to handle their
-                registration, address, and branding — so they could focus on building.
+              <p className="mt-3 max-w-xl text-[15px] sm:mt-4 sm:text-lg leading-relaxed text-white/70">
+                {cta.subtitle}
               </p>
 
               {/* Two CTA Action buttons */}
               <div className="mt-8 flex flex-col sm:flex-row flex-wrap gap-3.5 sm:gap-4">
-                <button className="group flex items-center justify-center gap-2 rounded-full bg-blue-500 px-6 sm:px-7 py-3.5 text-[15px] font-semibold text-white shadow-lg shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20 active:scale-98">
-                  <span>Start your registration</span>
+                <button
+                  type="button"
+                  onClick={() => router.visit("/services")}
+                  className="group flex cursor-pointer items-center justify-center gap-2 rounded-full bg-blue-500 px-6 sm:px-7 py-3 sm:py-3.5 text-sm sm:text-[15px] font-semibold text-white shadow-lg shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20 active:scale-98"
+                >
+                  <span>{cta.primaryButton}</span>
                   <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
                 </button>
-                <button className="group flex items-center justify-center gap-2 rounded-full border border-white/25 px-6 sm:px-7 py-3.5 text-[15px] font-medium text-white transition-all hover:border-white/40 hover:bg-white/10 active:scale-98">
+                <button
+                  type="button"
+                  onClick={() => setBookCallOpen(true)}
+                  className="group flex items-center justify-center gap-2 rounded-full border border-white/25 px-6 sm:px-7 py-3 sm:py-3.5 text-sm sm:text-[15px] font-medium text-white transition-all hover:border-white/40 hover:bg-white/10 active:scale-98"
+                >
                   <Phone size={15} />
-                  <span>Speak to an advisor</span>
+                  <span>{cta.secondaryButton}</span>
                 </button>
               </div>
 
               {/* Trust badges row */}
               <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2.5">
-                {[
-                  "No hidden fees",
-                  "CAC registration in 48 hrs",
-                  "Free lifetime support",
-                ].map((t) => (
+                {(cta.trustBadges ?? []).map((t) => (
                   <span key={t} className="flex items-center gap-2 text-xs sm:text-[13px] text-white/60">
                     <span className="h-1.5 w-1.5 rounded-full bg-blue-400 shrink-0" />
                     {t}
@@ -182,43 +311,12 @@ export default function CTAFooter() {
             {/* Right: Newsletter signup card */}
             <motion.div variants={fadeInUp} className="w-full lg:col-span-5 xl:col-span-4">
               <div className="mx-auto w-full max-w-md lg:max-w-none rounded-3xl border border-white/15 bg-white/10 p-6 sm:p-8 backdrop-blur-sm">
-                <p className="font-serif text-lg font-semibold text-white">
-                  Get business tips in your inbox
-                </p>
-                <p className="mt-1.5 text-xs sm:text-[13px] text-white/60 leading-normal">
-                  CAC updates, compliance reminders, and Nigerian business guides — free, weekly.
-                </p>
-
-                {subscribed ? (
-                  <div className="mt-5 flex items-center gap-2.5 rounded-2xl bg-white/15 px-4 py-3.5">
-                    <ShieldCheck size={18} className="text-[#D4A954] shrink-0" />
-                    <p className="text-xs sm:text-[14px] font-semibold text-white">
-                      You're subscribed — welcome aboard.
-                    </p>
-                  </div>
-                ) : (
-                  <form onSubmit={handleSubscribe} className="mt-5 space-y-3">
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="yourname@company.com"
-                      required
-                      className="w-full rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none transition focus:border-white/40 focus:bg-white/15"
-                    />
-                    <button
-                      type="submit"
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-white py-3 text-sm font-semibold text-[#373461] transition hover:bg-white/90 active:scale-98 cursor-pointer"
-                    >
-                      <span>Subscribe — it's free</span>
-                      <ChevronRight size={15} />
-                    </button>
-                  </form>
-                )}
-
-                <p className="mt-3 text-[11px] text-white/40">
-                  No spam. Unsubscribe at any time.
-                </p>
+                <NewsletterSubscribeForm
+                  title={cta.newsletterTitle}
+                  subtitle={cta.newsletterSubtitle}
+                  source="footer"
+                  variant="dark"
+                />
               </div>
             </motion.div>
 
@@ -242,42 +340,41 @@ export default function CTAFooter() {
           >
 
             {/* Brand column */}
-            <motion.div variants={fadeInUp} className="sm:col-span-2 lg:col-span-1">
-              <div className="flex items-center gap-2">                
+            <motion.div variants={fadeInUp} className="text-center sm:col-span-2 sm:text-left lg:col-span-1">
+              <div className="flex items-center justify-center gap-2 sm:justify-start">                
                 <span className="font-serif text-xl font-semibold tracking-tight text-white">
-                  DAS Formation
+                  {brand.name}
                 </span>
               </div>
 
-              <p className="mt-4 text-xs sm:text-sm leading-relaxed text-white/50 max-w-xs sm:max-w-none">
-                Nigeria's end-to-end corporate formation platform. CAC-accredited, independently
-                operated since 2015.
+              <p className="mt-4 mx-auto max-w-xs text-xs sm:mx-0 sm:text-sm leading-relaxed text-white/50 sm:max-w-none">
+                {brand.tagline}
               </p>
 
               {/* Contact details */}
-              <div className="mt-6 space-y-2.5">
+              <div className="mt-6 flex flex-col items-center space-y-2.5 sm:items-start">
                 <a
-                  href="tel:+2348001234567"
+                  href={`tel:${brand.phone}`}
                   className="flex items-center gap-2.5 text-xs sm:text-[13px] text-white/50 transition-colors hover:text-white"
                 >
                   <Phone size={14} className="text-blue-500 shrink-0" />
-                  <span>0800 123 4567</span>
+                  <span>{brand.phone}</span>
                 </a>
                 <a
-                  href="mailto:hello@formation.ng"
+                  href={`mailto:${brand.email}`}
                   className="flex items-center gap-2.5 text-xs sm:text-[13px] text-white/50 transition-colors hover:text-white"
                 >
                   <Mail size={14} className="text-blue-500 shrink-0" />
-                  <span>hello@dasformation.ng</span>
+                  <span>{brand.email}</span>
                 </a>
-                <div className="flex items-start gap-2.5 text-xs sm:text-[13px] text-white/50">
+                <div className="flex items-center gap-2.5 text-xs sm:items-start sm:text-[13px] text-white/50">
                   <MapPin size={14} className="mt-0.5 shrink-0 text-blue-500" />
-                  <span>14 Bourdillon Road, Abuja, FCT, Nigeria</span>
+                  <span>{brand.address}</span>
                 </div>
               </div>
 
               {/* Social links */}
-              <div className="mt-6 flex items-center gap-2.5">
+              <div className="mt-6 flex items-center justify-center gap-2.5 sm:justify-start">
                 {SOCIALS.map(({ icon: Icon, label, href }) => (
                   <a
                     key={label}
@@ -293,7 +390,7 @@ export default function CTAFooter() {
 
             {/* Navigation link columns */}
             {FOOTER_LINKS.map((col) => (
-              <motion.div key={col.heading} variants={fadeInUp}>
+              <motion.div key={col.heading} variants={fadeInUp} className="text-center sm:text-left">
                 <p className="mb-4 text-xs font-bold uppercase tracking-wider text-white/40">
                   {col.heading}
                 </p>
@@ -316,17 +413,36 @@ export default function CTAFooter() {
           {/* Horizontal Divider */}
           <div className="mt-12 sm:mt-16 h-px w-full bg-white/10" />
 
+          {/* Accepted payment cards */}
+          <div className="mt-8 flex flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
+            <p className="text-xs font-semibold uppercase tracking-wider text-white/40">
+              Secured by Paystack · We accept
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-start">
+              {PAYMENT_CARDS.map(({ name, svg }) => (
+                <span
+                  key={name}
+                  title={name}
+                  className="h-7 w-11 overflow-hidden rounded-md ring-1 ring-white/15 sm:h-8 sm:w-12"
+                >
+                  {svg}
+                </span>
+              ))}
+              <PaystackBadge />
+            </div>
+          </div>
+
           {/* Bottom links and legal bar */}
-          <div className="mt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="mt-8 flex flex-col items-center gap-4 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
             <p className="text-xs text-white/30">
-              © {new Date().getFullYear()} Formation Corporate Services Ltd. RC 1234567. All rights reserved.
+              © {new Date().getFullYear()} {brand.copyright}
             </p>
 
-            <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 sm:justify-start">
               {LEGAL_LINKS.map((label) => (
                 <a
                   key={label}
-                  href="#"
+                  href={LEGAL_LINK_HREFS[label] || "#"}
                   className="text-xs text-white/30 transition-colors hover:text-white/60"
                 >
                   {label}
@@ -336,14 +452,13 @@ export default function CTAFooter() {
           </div>
 
           {/* CAC Legal disclaimer */}
-          <p className="mt-6 text-[11px] leading-relaxed text-white/20">
-            Formation Corporate Services Ltd is a registered CAC filing agent operating in
-            compliance with the Companies and Allied Matters Act (CAMA) 2020. We are not a
-            law firm and do not provide legal advice. Registration services are subject to CAC
-            approval and processing timelines. All prices are inclusive of applicable VAT.
+          <p className="mt-6 text-center text-[11px] leading-relaxed text-white/20 sm:text-left">
+            {brand.disclaimer}
           </p>
         </div>
       </footer>
+
+      {bookCallOpen && <BookCallModal onClose={() => setBookCallOpen(false)} />}
     </>
   );
 }

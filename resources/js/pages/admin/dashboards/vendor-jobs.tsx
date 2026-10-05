@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Head, router } from "@inertiajs/react";
+import { Head, Link, router } from "@inertiajs/react";
 import { route } from "ziggy-js";
 
 type JobAssignment = {
@@ -7,7 +7,15 @@ type JobAssignment = {
   status: "pending" | "in_progress" | "completed" | "on_hold";
   progress_notes: string | null;
   assignable_type: string;
-  assignable: { id: number; [key: string]: unknown } | null;
+  assignable: {
+    id: number;
+    reference?: string;
+    client?: { id: number; name: string } | null;
+    service?: { id: number; name: string } | null;
+    sla_status?: string;
+    status?: string;
+    details?: Record<string, unknown> | null;
+  } | null;
   created_at: string;
 };
 
@@ -46,51 +54,63 @@ export default function VendorJobs({ jobs = [] }: { jobs?: JobAssignment[] }) {
     <>
       <Head title="My Jobs" />
 
-      <div className="mb-4">
-        <div className="text-[20px] font-semibold text-[#0A1F1C]">My Jobs</div>
-        <div className="text-[13px] text-[#0A1F1C]/50">
+      <div className="mb-3 md:mb-4">
+        <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">My Jobs</h1>
+        <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">
           Work assigned to you. Update the status as you make progress.
-        </div>
+        </p>
       </div>
 
       {jobs.length === 0 && (
-        <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white px-4 py-8 text-center text-[13.5px] text-[#0A1F1C]/40">
+        <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white px-4 py-6 text-center text-[13px] text-[#0A1F1C]/40 md:py-8 md:text-[13.5px]">
           No jobs assigned yet.
         </div>
       )}
 
-      <div className="space-y-3">
+      <div className="space-y-2.5 md:space-y-3">
         {jobs.map((job) => (
-          <div key={job.id} className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-4">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <div className="text-[13px] font-medium uppercase tracking-wide text-[#0A1F1C]/40">
+          <div key={job.id} className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-3 md:p-4">
+            <div className="flex items-start justify-between gap-2 md:gap-4">
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium uppercase tracking-wide text-[#0A1F1C]/40 md:text-[13px]">
                   {moduleLabel(job.assignable_type)}
                 </div>
-                <div className="text-[14px] font-semibold text-[#0A1F1C]">
-                  Job #{job.assignable?.id ?? job.id}
+                <div className="truncate text-[13.5px] font-semibold text-[#0A1F1C] md:text-[14px]">
+                  {job.assignable?.reference ?? `Job #${job.assignable?.id ?? job.id}`}
+                </div>
+                <div className="text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[12.5px]">
+                  {[job.assignable?.client?.name, job.assignable?.service?.name]
+                    .filter(Boolean)
+                    .join(" · ") || "—"}
                 </div>
               </div>
-              <span className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${STATUS_COLOR[job.status]}`}>
+              <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-medium md:px-2.5 md:py-1 md:text-[11px] ${STATUS_COLOR[job.status]}`}>
                 {STATUS_LABEL[job.status]}
               </span>
             </div>
+
+            <Link
+              href={route("admin.vendor.jobs.show", job.id)}
+              className="mt-2 inline-block text-[12px] font-semibold text-[#373461] hover:underline md:text-[12.5px]"
+            >
+              View details, upload files &amp; submit a quote →
+            </Link>
 
             <textarea
               placeholder="Add a progress note (optional)"
               defaultValue={job.progress_notes ?? ""}
               onChange={(e) => setNotesDraft({ ...notesDraft, [job.id]: e.target.value })}
-              className="mt-3 w-full rounded-lg border border-[#0A1F1C]/15 px-3 py-2 text-[13.5px]"
+              className="mt-3 w-full rounded-lg border border-[#0A1F1C]/15 px-2.5 py-1.5 text-[12.5px] md:px-3 md:py-2 md:text-[13.5px]"
               rows={2}
             />
 
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
               {(Object.keys(STATUS_LABEL) as JobAssignment["status"][]).map((status) => (
                 <button
                   key={status}
                   onClick={() => updateStatus(job, status)}
                   disabled={job.status === status}
-                  className={`rounded-lg px-3 py-1.5 text-[12.5px] font-medium ${
+                  className={`rounded-lg px-2 py-1.5 text-[12px] font-medium sm:px-3 sm:text-[12.5px] ${
                     job.status === status
                       ? "cursor-default bg-[#0A1F1C]/5 text-[#0A1F1C]/30"
                       : "bg-[#0A1F1C]/[0.04] text-[#0A1F1C]/70 hover:bg-[#0A1F1C]/8"
@@ -106,3 +126,9 @@ export default function VendorJobs({ jobs = [] }: { jobs?: JobAssignment[] }) {
     </>
   );
 }
+
+VendorJobs.layout = {
+  breadcrumbs: [
+    { title: "My jobs", href: "/admin/my-jobs" },
+  ],
+};

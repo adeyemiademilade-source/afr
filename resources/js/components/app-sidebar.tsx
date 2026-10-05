@@ -31,17 +31,23 @@ export function AppSidebar() {
     const role = props.auth?.user?.role;
     const isAdmin = role === 'admin';
     const isAgent = role === 'agent';
+    const isVendor = role === 'vendor';
+    const isStaff = role === 'staff';
 
     const mainNavItems: NavItem[] = filterNavItemsByAccess(Data.NAV_ITEMS, {
         accessibleModules,
         isAdmin,
         isAgent,
+        isVendor,
+        isStaff,
     });
 
     const footerNavItems: NavItem[] = filterNavItemsByAccess(Data.NAV_FOOTER_ITEMS, {
         accessibleModules,
         isAdmin,
         isAgent,
+        isVendor,
+        isStaff,
     });
 
     return (

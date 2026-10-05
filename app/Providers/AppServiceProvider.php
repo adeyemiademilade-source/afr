@@ -7,9 +7,6 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
-use Illuminate\Auth\Events\Registered;
-use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
-use Illuminate\Support\Facades\Event;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -27,7 +24,13 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
-        Event::listen(Registered::class, SendEmailVerificationNotification::class);
+
+        // NOTE: do NOT manually register
+        // Event::listen(Registered::class, SendEmailVerificationNotification::class)
+        // here. Laravel's own EventServiceProvider::configureEmailVerification()
+        // already registers it for any app whose User implements MustVerifyEmail,
+        // so a second registration makes every signup fire the verification
+        // email twice.
     }
 
     /**

@@ -1,5 +1,6 @@
 import { Head, router } from "@inertiajs/react";
 import { route } from "ziggy-js";
+import { ScrollTable } from "@/components/responsive-table";
 
 type ModuleRow = { id: number; key: string; label: string; description: string | null; roles: string[] };
 type RoleOption = { value: string; label: string };
@@ -19,13 +20,13 @@ export default function RolesIndex({ modules, roles }: { modules: ModuleRow[]; r
 
       <div className="mb-4">
         <div className="text-[20px] font-semibold text-[#0A1F1C]">Roles & Modules</div>
-        <div className="text-[13px] text-[#0A1F1C]/50">
+        <div className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">
           Control which roles can access each part of the admin panel. Admin always has access to everything and isn't shown here — there's no way to accidentally remove it.
         </div>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white">
-        <table className="w-full text-left text-[13.5px]">
+        <ScrollTable>
           <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
             <tr>
               <th className="px-4 py-3">Module</th>
@@ -53,7 +54,7 @@ export default function RolesIndex({ modules, roles }: { modules: ModuleRow[]; r
               </tr>
             ))}
           </tbody>
-        </table>
+        </ScrollTable>
       </div>
     </>
   );

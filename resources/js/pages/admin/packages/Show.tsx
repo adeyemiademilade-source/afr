@@ -2,6 +2,7 @@ import { Head, Link, router, useForm } from "@inertiajs/react";
 import { FormEvent, useMemo, useState } from "react";
 import { Star } from "lucide-react";
 import Modal from "@/components/admin/modal";
+import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 import ExportControls, { ExportColumn } from "@/components/admin/export-controls";
 import { FloatingInput, FloatingSelect } from "@/components/admin/floating-field";
 
@@ -114,7 +115,7 @@ export default function Show({ package: pkg, availableServices }: { package: Pac
       </div>
 
       {/* Header */}
-      <div className="mb-6 rounded-2xl border border-[#0A1F1C]/8 bg-white p-6">
+      <div className="mb-6 rounded-2xl border border-[#0A1F1C]/8 bg-white p-4 md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex gap-4">
             {pkg.photo_url && (
@@ -123,7 +124,7 @@ export default function Show({ package: pkg, availableServices }: { package: Pac
             <div>
               <p className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">{pkg.reference} · {pkg.service_type}</p>
               <div className="mt-1 flex items-center gap-2">
-                <h1 className="text-[22px] font-semibold text-[#0A1F1C]">{pkg.name}</h1>
+                <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">{pkg.name}</h1>
                 {pkg.is_featured && (
                   <span className="flex items-center gap-1 rounded-full bg-[#C9A227]/15 px-2.5 py-1 text-[11px] font-semibold text-[#C9A227]">
                     <Star size={11} className="fill-current" /> Featured
@@ -142,7 +143,7 @@ export default function Show({ package: pkg, availableServices }: { package: Pac
 
           <div className="text-right">
             <span
-              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+              className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold md:px-2.5 md:py-1 md:text-[11px] ${
                 pkg.is_active ? "bg-[#EAE9F4] text-[#373461]" : "bg-[#F1F1EF] text-[#0A1F1C]/40"
               }`}
             >
@@ -155,7 +156,7 @@ export default function Show({ package: pkg, availableServices }: { package: Pac
                   ₦{Number(pkg.computed_services_total).toLocaleString()}
                 </span>
               )}
-              <span className="text-[24px] font-semibold text-[#0A1F1C]">₦{Number(pkg.price).toLocaleString()}</span>
+              <span className="text-xl font-semibold text-[#0A1F1C] md:text-[24px]">₦{Number(pkg.price).toLocaleString()}</span>
             </div>
             <p className="text-[12px] text-[#0A1F1C]/40">{pkg.billing_cycle.replace("_", " ")}</p>
             {pkg.savings_amount > 0 && (
@@ -189,12 +190,12 @@ export default function Show({ package: pkg, availableServices }: { package: Pac
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white">
-        <table className="w-full text-left text-[13.5px]">
+        <ResponsiveTable>
           <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
             <tr>
+              <th className="px-4 py-3">Service</th>
               <th className="px-4 py-3">Reference</th>
               <th className="px-4 py-3">Type</th>
-              <th className="px-4 py-3">Service</th>
               <th className="px-4 py-3">Unit price</th>
               <th className="px-4 py-3">Qty</th>
               <th className="px-4 py-3">Subtotal</th>
@@ -208,42 +209,43 @@ export default function Show({ package: pkg, availableServices }: { package: Pac
 
               return (
                 <tr key={s.id} className="border-b border-[#0A1F1C]/6 last:border-0">
-                  <td className="px-4 py-3 font-medium">{s.reference}</td>
-                  <td className="px-4 py-3 text-[#0A1F1C]/50">{s.service_type?.name ?? "—"}</td>
-                  <td className="px-4 py-3">
-                    <p>{s.name}</p>
-                    {s.description && <p className="text-[12px] text-[#0A1F1C]/40">{s.description}</p>}
+                  <td data-cell="title" className="px-4 py-3">
+                    <p className="font-medium">{s.name}</p>
+                    {s.description && <p data-rt-sub className="text-[12px] text-[#0A1F1C]/40">{s.description}</p>}
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-cell="meta" data-label="Reference" className="px-4 py-3 font-medium">{s.reference}</td>
+                  <td data-cell="meta" data-label="Type" className="px-4 py-3 text-[#0A1F1C]/50">{s.service_type?.name ?? "—"}</td>
+                  <td data-cell="meta" data-label="Unit price" className="px-4 py-3">
                     ₦{Number(unitPrice).toLocaleString()}
                     {s.pivot.price_override !== null && (
                       <span className="ml-1 text-[10.5px] font-semibold text-[#C9A227]">override</span>
                     )}
                   </td>
-                  <td className="px-4 py-3">{s.pivot.quantity}</td>
-                  <td className="px-4 py-3 font-medium">₦{Number(subtotal).toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right">
-                    <button onClick={() => removeService(s)} className="font-semibold text-[#B3401F]">
-                      Remove
-                    </button>
+                  <td data-cell="meta" data-label="Qty" className="px-4 py-3">{s.pivot.quantity}</td>
+                  <td data-cell="meta" data-label="Subtotal" className="px-4 py-3 font-medium">₦{Number(subtotal).toLocaleString()}</td>
+                  <td data-cell="actions" className="px-4 py-3 text-right">
+                    <RowActions
+                      label={`Actions for ${s.name}`}
+                      actions={[{ label: "Remove", tone: "danger", onClick: () => removeService(s) }]}
+                    />
                   </td>
                 </tr>
               );
             })}
           </tbody>
-          <tfoot>
-            <tr className="border-t border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02]">
-              <td colSpan={5} className="px-4 py-3 text-right font-semibold">Services total</td>
-              <td className="px-4 py-3 font-semibold">₦{Number(pkg.computed_services_total).toLocaleString()}</td>
-              <td></td>
-            </tr>
-            <tr>
-              <td colSpan={5} className="px-4 py-3 text-right font-semibold text-[#373461]">Bundle price</td>
-              <td className="px-4 py-3 font-semibold text-[#373461]">₦{Number(pkg.price).toLocaleString()}</td>
-              <td></td>
-            </tr>
-          </tfoot>
-        </table>
+        </ResponsiveTable>
+
+        {/* Totals sit outside the table so they stay a simple two-row summary on phones too. */}
+        <div className="space-y-1 border-t border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] px-4 py-3 text-[13px] md:text-[13.5px]">
+          <div className="flex items-center justify-between gap-3 font-semibold">
+            <span>Services total</span>
+            <span>₦{Number(pkg.computed_services_total).toLocaleString()}</span>
+          </div>
+          <div className="flex items-center justify-between gap-3 font-semibold text-[#373461]">
+            <span>Bundle price</span>
+            <span>₦{Number(pkg.price).toLocaleString()}</span>
+          </div>
+        </div>
       </div>
 
       {addingService && (
@@ -287,7 +289,7 @@ export default function Show({ package: pkg, availableServices }: { package: Pac
               />
               <button
                 disabled={addForm.processing || !addForm.data.service_id}
-                className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50"
+                className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50"
               >
                 {addForm.processing ? "Adding…" : "Add to package"}
               </button>
@@ -298,3 +300,10 @@ export default function Show({ package: pkg, availableServices }: { package: Pac
     </>
   );
 }
+
+Show.layout = {
+  breadcrumbs: [
+    { title: "Packages", href: "/admin/packages" },
+    { title: "Package details", href: "#" },
+  ],
+};

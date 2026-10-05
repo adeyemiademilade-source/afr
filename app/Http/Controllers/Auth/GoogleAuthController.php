@@ -99,11 +99,17 @@ class GoogleAuthController extends Controller
                     // ever want a non-Google way in.
                     'password' => Hash::make(Str::random(40)),
                     'role' => 'client',
-                    // Google has already verified this address — no
-                    // reason to make them click a second verification
-                    // link email/password signups need.
-                    'email_verified_at' => now(),
                 ]);
+
+                // Google has already verified this address — no reason to
+                // make them click a second verification link email/
+                // password signups need. NOT passed through create()
+                // above: email_verified_at isn't in User's #[Fillable(...)]
+                // list, so a mass-assigned value there is silently
+                // discarded rather than throwing — it has to be set via
+                // forceFill(), the same way the existing-account branch
+                // below already does it.
+                $newUser->forceFill(['email_verified_at' => now()])->save();
 
                 // Mirrors CreateNewUser: every client-side module
                 // controller assumes $request->user()->client exists.

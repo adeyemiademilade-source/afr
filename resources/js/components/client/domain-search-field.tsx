@@ -94,7 +94,7 @@ function DomainSearchFieldInner({
 
     return (
         <div>
-            <form onSubmit={submit} className="flex gap-2">
+            <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
                 <input
                     type="text"
                     value={domain}
@@ -118,8 +118,8 @@ function DomainSearchFieldInner({
                     disabled={checking || !domain.trim()}
                     className={
                         theme === 'dark'
-                            ? 'flex shrink-0 items-center gap-1.5 rounded-lg bg-[#D4A954] px-4 py-2.5 text-[13px] font-semibold text-[#0A1F1C] transition hover:bg-[#c69a44] disabled:opacity-50'
-                            : 'flex shrink-0 items-center gap-1.5 rounded-lg bg-[#373461] px-4 py-2.5 text-[13px] font-semibold text-white transition hover:bg-[#2b285099] disabled:opacity-50'
+                            ? 'flex w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#D4A954] px-4 py-2.5 text-[13px] font-semibold text-[#0A1F1C] transition hover:bg-[#c69a44] disabled:opacity-50 sm:w-auto'
+                            : 'flex w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#373461] px-4 py-2.5 text-[13px] font-semibold text-white transition hover:bg-[#2b285099] disabled:opacity-50 sm:w-auto'
                     }
                 >
                     {checking ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}

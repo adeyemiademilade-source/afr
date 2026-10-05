@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { motion } from "motion/react";
+import { router, usePage } from "@inertiajs/react";
 import {
   FileText,
   Building2,
@@ -27,7 +28,11 @@ const revealUp = {
  * Simple: eyebrow · headline · 6 service cards in a responsive grid
  */
 
-const SERVICES = [
+// Icons are stored as plain strings since JSON can't hold a component
+// reference — this maps that string back to the actual icon component.
+const SERVICE_ICON_MAP = { FileText, Building2, Gavel, Monitor, Palette, Globe };
+
+const DEFAULT_SERVICES = [
   {
     id: "name-reg",
     icon: FileText,
@@ -84,10 +89,52 @@ const SERVICES = [
   },
 ];
 
-export default function ServicesSection() {
+// Maps each marketing card (DEFAULT_SERVICES' `id`) to the specific
+// catalog item its "Get started" click should preselect in the order
+// wizard, so it lands on that item's own intake question(s) instead of
+// a blank catalog step — same idea as VirtualAddressCTA's package
+// lookup. Packages are matched by `reference` (see PackageSeeder),
+// services by `name` (see ServiceSeeder). "global-setup" has no
+// corresponding catalog item (Formation doesn't sell international
+// company setup as a line item), so it falls through to a generic,
+// unseeded wizard open.
+const SERVICE_CARD_TARGETS = {
+  "name-reg": { kind: "package", match: (p) => p.reference === "PKG-001" },
+  "ltd-company": { kind: "package", match: (p) => p.reference === "PKG-002" },
+  compliance: { kind: "service", match: (s) => s.name === "Tax Clearance Certificate Processing" },
+  secretarial: { kind: "service", match: (s) => s.name === "Corporate Structure Alteration" },
+  branding: { kind: "package", match: (p) => p.reference === "PKG-004" },
+};
+
+export default function ServicesSection({ content = {} }) {
   const [hovered, setHovered] = useState(null);
+  const { props: pageProps } = usePage();
+
+  // Each card now goes straight to the matching item's own detail page
+  // (/packages/{slug} or /services/{slug}) instead of opening the order
+  // wizard. Cards with no catalog match (e.g. "global-setup") fall back
+  // to the /services listing.
+  function openServiceOrder(serviceId) {
+    const target = SERVICE_CARD_TARGETS[serviceId];
+    if (target) {
+      const pool = target.kind === "package" ? pageProps?.packages || [] : pageProps?.services || [];
+      const item = pool.find(target.match);
+      if (item?.slug) {
+        router.visit((target.kind === "package" ? "/packages/" : "/services/") + item.slug);
+        return;
+      }
+    }
+    router.visit("/services");
+  }
+
+  const overlayTitle = content.overlayTitle ?? "What we do";
+  const heading = content.heading ?? "Everything your business needs — in one place.";
+  const SERVICES = content.services?.length
+    ? content.services.map((s) => ({ ...s, icon: SERVICE_ICON_MAP[s.icon] || FileText }))
+    : DEFAULT_SERVICES;
 
   return (
+    <>
     <section className="bg-gray-100 font-sans antialiased">
       <div className="h-px bg-linear-to-r from-transparent via-[#0A1F1C]/10 to-transparent" />
 
@@ -104,14 +151,13 @@ export default function ServicesSection() {
                         "radial-gradient(circle, transparent 0%, transparent 55%, #D4A954 56%, #D4A954 58%, transparent 59%)",
                     }}
                 />
-                <h1 className="text-2xl relative block py-8 px-6 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white md:shrink-0">
-                    What we do
+                <h1 className="text-xl sm:text-2xl relative block py-5 px-5 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white md:shrink-0">
+                    {overlayTitle}
                 </h1>
                 <div className="w-full py-2 px-6 pb-8 sm:px-7 md:py-10">
 
-                    <h2 className="font-serif text-[1.9rem] mb-4 max-w-3xl text-center md:text-start leading-[1.15] tracking-tight text-white sm:text-4xl lg:text-[3rem]">
-                    Everything your business needs —{" "}
-                    <span className="italic">in one place.</span>
+                    <h2 className="font-serif text-[1.6rem] font-bold sm:font-normal mb-4 max-w-3xl text-center md:text-start leading-[1.15] tracking-tight text-white sm:text-4xl lg:text-[3rem]">
+                    {heading}
                     </h2>
 
                 </div>
@@ -130,6 +176,12 @@ export default function ServicesSection() {
             return (
               <motion.div
                 key={service.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => openServiceOrder(service.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") openServiceOrder(service.id);
+                }}
                 initial={{ opacity: 0, y: 24 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.2 }}
@@ -203,7 +255,7 @@ export default function ServicesSection() {
               
             </span>
           </p>
-          <a href="/services" className="group flex items-center gap-2 rounded-full bg-blue-500 px-6 py-3.5 text-[15px] font-semibold text-white shadow-lg shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20">
+          <a href="/services" className="group flex items-center gap-2 rounded-full bg-blue-500 px-5 py-3 text-sm font-semibold text-white shadow-lg sm:px-6 sm:py-3.5 sm:text-[15px] shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20">
             See all services
             <ArrowRight size={14} />
           </a>
@@ -213,5 +265,7 @@ export default function ServicesSection() {
 
       <div className="h-px bg-linear-to-r from-transparent via-[#0A1F1C]/10 to-transparent" />
     </section>
+
+    </>
   );
 }

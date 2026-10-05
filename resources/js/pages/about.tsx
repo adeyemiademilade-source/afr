@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import React, { useState, useEffect, useRef } from "react";
 import {
   ArrowRight,
@@ -18,6 +18,12 @@ import Header3 from '@/components/ui/header-3';
 import SavingsImg from '../../assets/img/savings-bg.jpg';
 import ScrollMeter from '@/components/ui/scroll-meter';
 import CTAFooter from '@/components/ui/cta-footer';
+
+// Section content comes from the pages module (see Admin > Website
+// Pages > About) rather than being hardcoded here. Icons are stored as
+// plain strings since JSON can't hold a component reference — this maps
+// that string back to the actual icon component.
+const ICON_MAP = { ShieldCheck, Target, Heart, Lightbulb, User, Handshake, Award, Users, Globe2 };
 
 /**
  * Formation — About Us Page
@@ -71,7 +77,9 @@ const LEADERSHIP = [
   },
 ];
 
-const VALUES = [
+// Fallback content, used only if this page hasn't been seeded/edited in
+// the pages module yet (see PageContentSeeder / Admin > Website Pages).
+const DEFAULT_VALUES = [
   {
     number: "01", icon: ShieldCheck, word: "Transparent Pricing",
     body: "All-inclusive pricing, no surprise charges, and real-time filing status at every stage. We believe the process of building a legitimate business should itself be conducted with total openness.",
@@ -188,8 +196,78 @@ function Divider({ light }) {
   );
 }
 
+/* Fallback hero content, used only if this page hasn't been
+   seeded/edited in the pages module yet (see PageContentSeeder /
+   Admin > Website Pages > About). */
+const DEFAULT_HERO = {
+  title: "About DAS Formation",
+  paragraphs: [
+    "DasFormation is a technology-enabled business services platform that helps entrepreneurs, startups, SMEs, corporate organizations, and international investors start, run, and scale their businesses through one integrated digital experience.",
+    "Our platform brings together trusted business services within a single digital ecosystem, enabling businesses to access professional solutions from incorporation to expansion through one secure dashboard. Whether you're registering your first business, protecting your intellectual property, setting up a virtual office, managing statutory compliance, or building your digital presence, DasFormation provides a seamless and efficient experience supported by experienced professionals and strategic partners.",
+  ],
+  stats: [
+    { icon: "Award", text: "CAC-accredited agent since 2015" },
+    { icon: "Users", text: "5,200+ businesses incorporated" },
+    { icon: "Globe2", text: "Pan-Nigeria · 5 city offices" },
+  ],
+};
+
+const DEFAULT_MISSION = {
+  eyebrow: "Our mission",
+  statement:
+    "To simplify business formation and business operations by providing entrepreneurs and organizations with fast, reliable, technology-driven access to professional corporate services through one integrated platform.",
+};
+
+const DEFAULT_VISION = {
+  eyebrow: "Our vision",
+  statement:
+    "To become Africa's leading digital business services marketplace, empowering businesses of every size with the tools, expertise, and partnerships needed to start, operate, and scale successfully.",
+};
+
+const DEFAULT_LIFE = {
+  eyebrow: "Life at DAS Formation",
+  title: "Technology Meets Professional Expertise",
+  paragraphs: [
+    "DasFormation combines intelligent workflow automation with experienced professionals to deliver faster turnaround times without compromising quality.",
+    "Our technology streamlines client onboarding, document collection, application tracking, notifications, and service management.",
+    "This hybrid approach enables us to provide businesses with efficient, transparent, and dependable service delivery.",
+  ],
+  perks: ["Hybrid working", "CPD funding", "Health coverage", "Annual retreat"],
+  cta_text: "View open roles",
+  cta_href: "/careers",
+  photos: [
+    { src: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=600&q=80", alt: "Formation team working together", tall: true },
+    { src: "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?auto=format&fit=crop&w=600&q=80", alt: "Formation Lagos office", tall: false },
+    { src: "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&w=600&q=80", alt: "Client advisory meeting", tall: false },
+    { src: "https://images.unsplash.com/photo-1556761175-4b46a572b786?auto=format&fit=crop&w=600&q=80", alt: "Formation team event", tall: true },
+  ],
+};
+
+const DEFAULT_COMMITMENT = {
+  eyebrow: "Our Commitment",
+  title: "Every business deserves access to professional support regardless of its size or stage of growth.",
+  intro: "That's why we're committed to delivering:",
+};
+
 /* ─── Main export ──────────────────────────────────────────────────────── */
 export default function AboutPage() {
+  const { sections } = usePage().props as any;
+
+  const VALUES = sections?.values?.length
+    ? sections.values.map((v) => ({ ...v, icon: ICON_MAP[v.icon] || ShieldCheck }))
+    : DEFAULT_VALUES;
+
+  const HERO = sections?.hero?.title ? sections.hero : DEFAULT_HERO;
+  const heroStats = (HERO.stats?.length ? HERO.stats : DEFAULT_HERO.stats).map((s) => ({
+    ...s,
+    icon: ICON_MAP[s.icon] || Award,
+  }));
+
+  const MISSION = sections?.mission?.statement ? sections.mission : DEFAULT_MISSION;
+  const VISION = sections?.vision?.statement ? sections.vision : DEFAULT_VISION;
+  const LIFE = sections?.life?.title ? { ...DEFAULT_LIFE, ...sections.life } : DEFAULT_LIFE;
+  const COMMITMENT = sections?.commitment?.title ? sections.commitment : DEFAULT_COMMITMENT;
+
   return (
     <>
       <Head title="About DAS Formation">
@@ -199,14 +277,6 @@ export default function AboutPage() {
           rel="stylesheet"
         />
       </Head>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
-    
-        * {
-          font-family: 'Poppins', sans-serif;
-        }
-      `}</style>
-
       <div className="font-sans antialiased bg-white overflow-x-hidden">
 
         {/* ════════════════════════════════
@@ -256,30 +326,22 @@ export default function AboutPage() {
           <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24 lg:px-10 lg:py-32 skew-y-3">
             <div className="max-w-4xl">
               <AnimatedElement direction="up">
-                <h1 className="font-extralight text-3xl sm:text-5xl lg:text-[4rem] leading-[1.15] sm:leading-[1.08] tracking-tight text-white">
-                  <span className="font-bold">About</span> DAS Formation
+                <h1 className="text-[1.75rem] sm:text-5xl lg:text-[4rem] leading-[1.15] sm:leading-[1.08] tracking-tight text-white font-bold sm:font-extralight">
+                  {HERO.title}
                 </h1>
               </AnimatedElement>
 
-              <AnimatedElement delay={150} direction="up">
-                <p className="mt-4 sm:mt-6 text-base sm:text-lg leading-relaxed text-white/70">
-                  DasFormation is a technology-enabled business services platform that helps entrepreneurs, startups, SMEs, corporate organizations, and international investors start, run, and scale their businesses through one integrated digital experience.
-                </p>
-              </AnimatedElement>
-
-              <AnimatedElement delay={300} direction="up">
-                <p className="mt-4 text-base sm:text-lg leading-relaxed text-white/70">
-                  Our platform brings together trusted business services within a single digital ecosystem, enabling businesses to access professional solutions from incorporation to expansion through one secure dashboard. Whether you're registering your first business, protecting your intellectual property, setting up a virtual office, managing statutory compliance, or building your digital presence, DasFormation provides a seamless and efficient experience supported by experienced professionals and strategic partners.
-                </p>
-              </AnimatedElement>
+              {(HERO.paragraphs ?? []).map((p, i) => (
+                <AnimatedElement key={i} delay={150 + i * 150} direction="up">
+                  <p className="mt-3 sm:mt-6 text-[15px] sm:text-lg leading-relaxed text-white/70">
+                    {p}
+                  </p>
+                </AnimatedElement>
+              ))}
 
               <AnimatedElement delay={450} direction="up">
                 <div className="mt-6 sm:mt-8 flex flex-wrap gap-4 sm:gap-6">
-                  {[
-                    { icon: Award, text: "CAC-accredited agent since 2015" },
-                    { icon: Users, text: "5,200+ businesses incorporated" },
-                    { icon: Globe2, text: "Pan-Nigeria · 5 city offices" },
-                  ].map(({ icon: Icon, text }) => (
+                  {heroStats.map(({ icon: Icon, text }) => (
                     <div key={text} className="flex items-center gap-2 text-xs sm:text-sm text-white/75">
                       <Icon size={16} className="text-white shrink-0" />
                       <span>{text}</span>
@@ -309,10 +371,10 @@ export default function AboutPage() {
                 <div>
                   <div className="flex items-center mb-3 sm:mb-4 gap-2">
                     <span className="h-px w-8 bg-gray-300" />
-                    <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">Our mission</span>
+                    <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">{MISSION.eyebrow}</span>
                   </div>
-                  <h2 className="font-serif text-xl sm:text-2xl lg:text-3xl font-semibold leading-snug sm:leading-[1.2] tracking-tight text-[#0A1F1C]">
-                    To simplify business formation and business operations by providing entrepreneurs and organizations with fast, reliable, technology-driven access to professional corporate services through one integrated platform.
+                  <h2 className="font-serif text-xl sm:text-2xl lg:text-3xl leading-snug sm:leading-[1.2] tracking-tight text-[#0A1F1C] font-bold sm:font-semibold">
+                    {MISSION.statement}
                   </h2>
                 </div>
               </AnimatedElement>
@@ -330,10 +392,10 @@ export default function AboutPage() {
                 <div>
                   <div className="flex items-center mb-3 sm:mb-4 gap-2">
                     <span className="h-px w-8 bg-gray-300" />
-                    <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">Our vision</span>
+                    <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">{VISION.eyebrow}</span>
                   </div>
-                  <h2 className="font-serif text-xl sm:text-2xl lg:text-3xl font-semibold leading-snug sm:leading-[1.2] tracking-tight text-[#0A1F1C]">
-                    To become Africa's leading digital business services marketplace, empowering businesses of every size with the tools, expertise, and partnerships needed to start, operate, and scale successfully.
+                  <h2 className="font-serif text-xl sm:text-2xl lg:text-3xl leading-snug sm:leading-[1.2] tracking-tight text-[#0A1F1C] font-bold sm:font-semibold">
+                    {VISION.statement}
                   </h2>
                 </div>
               </AnimatedElement>
@@ -357,31 +419,27 @@ export default function AboutPage() {
                 <div>
                   <div className="flex items-center gap-2 mb-4">
                     <span className="h-px w-8 bg-gray-300" />
-                    <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">Life at DAS Formation</span>
+                    <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">{LIFE.eyebrow}</span>
                   </div>
-                  <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-semibold leading-snug sm:leading-[1.15] text-[#373461]">
-                    Technology Meets Professional Expertise
+                  <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl leading-snug sm:leading-[1.15] text-[#373461] font-bold sm:font-semibold">
+                    {LIFE.title}
                   </h2>
-                  <p className="mt-4 sm:mt-5 text-sm sm:text-base leading-relaxed text-[#373461]/70">
-                    DasFormation combines intelligent workflow automation with experienced professionals to deliver faster turnaround times without compromising quality.
-                  </p>
-                  <p className="mt-3 sm:mt-4 text-sm sm:text-base leading-relaxed text-[#373461]/70">
-                    Our technology streamlines client onboarding, document collection, application tracking, notifications, and service management.
-                  </p>
-                  <p className="mt-3 sm:mt-4 text-sm sm:text-base leading-relaxed text-[#373461]/70">
-                    This hybrid approach enables us to provide businesses with efficient, transparent, and dependable service delivery.
-                  </p>
+                  {(LIFE.paragraphs ?? []).map((p, i) => (
+                    <p key={i} className={`text-sm sm:text-base leading-relaxed text-[#373461]/70 ${i === 0 ? 'mt-4 sm:mt-5' : 'mt-3 sm:mt-4'}`}>
+                      {p}
+                    </p>
+                  ))}
 
                   <div className="mt-6 sm:mt-8 flex flex-wrap gap-2.5 sm:gap-3">
-                    {["Hybrid working", "CPD funding", "Health coverage", "Annual retreat"].map((perk) => (
+                    {(LIFE.perks ?? []).map((perk) => (
                       <span key={perk} className="rounded-full border border-[#373461]/10 bg-white px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[#373461]/80 shadow-xs">
                         {perk}
                       </span>
                     ))}
                   </div>
 
-                  <a href="#" className="group mt-6 sm:mt-8 inline-flex items-center gap-2 rounded-full bg-[#373461] px-6 py-3 text-xs sm:text-sm font-semibold text-white hover:bg-[#373461] transition-colors">
-                    View open roles <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
+                  <a href={LIFE.cta_href || '/careers'} className="group mt-6 sm:mt-8 inline-flex items-center gap-2 rounded-full bg-[#373461] px-6 py-3 text-xs sm:text-sm font-semibold text-white hover:bg-[#373461] transition-colors">
+                    {LIFE.cta_text || 'View open roles'} <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
                   </a>
                 </div>
               </AnimatedElement>
@@ -389,12 +447,7 @@ export default function AboutPage() {
               {/* Right: 2×2 photo grid */}
               <AnimatedElement direction="left">
                 <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                  {[
-                    { src: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=600&q=80", alt: "Formation team working together", tall: true },
-                    { src: "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?auto=format&fit=crop&w=600&q=80", alt: "Formation Lagos office", tall: false },
-                    { src: "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&w=600&q=80", alt: "Client advisory meeting", tall: false },
-                    { src: "https://images.unsplash.com/photo-1556761175-4b46a572b786?auto=format&fit=crop&w=600&q=80", alt: "Formation team event", tall: true },
-                  ].map((img, i) => (
+                  {(LIFE.photos ?? []).map((img, i) => (
                     <div
                       key={i}
                       className="overflow-hidden rounded-xl sm:rounded-2xl shadow-xs"
@@ -425,13 +478,13 @@ export default function AboutPage() {
             <AnimatedElement direction="up">
               <div className="flex items-center gap-2 mb-4">
                 <span className="h-px w-8 bg-gray-300" />
-                <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">Our Commitment</span>
+                <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">{COMMITMENT.eyebrow}</span>
               </div>
-              <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-semibold leading-snug sm:leading-[1.15] text-[#373461] max-w-4xl">
-                Every business deserves access to professional support regardless of its size or stage of growth.
+              <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl leading-snug sm:leading-[1.15] text-[#373461] max-w-4xl font-bold sm:font-semibold">
+                {COMMITMENT.title}
               </h2>
               <p className="mt-4 sm:mt-5 text-sm sm:text-base leading-relaxed text-[#373461]/70">
-                That's why we're committed to delivering:
+                {COMMITMENT.intro}
               </p>
             </AnimatedElement>
 

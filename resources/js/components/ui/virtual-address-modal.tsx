@@ -201,7 +201,7 @@ export default function VirtualAddressModal({ onClose, initialStep = "select", i
   const price = selection?.item?.price;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" onMouseDown={onClose}>
       <div className="absolute inset-0 bg-[#0A1F1C]/60 backdrop-blur-sm" />
 
       <div
@@ -496,7 +496,12 @@ export default function VirtualAddressModal({ onClose, initialStep = "select", i
                     onChange={(e) => signupForm.setData("terms", e.target.checked)}
                     className="mt-0.5 h-4 w-4 rounded border-[#0A1F1C]/25"
                   />
-                  <span>I agree to the Terms of Service and Privacy Policy.</span>
+                  <span>
+                    I agree to the{' '}
+                    <a href="/terms-of-service" onClick={(e) => e.stopPropagation()} className="font-medium underline hover:text-[#0A1F1C]">Terms of Service</a>{' '}
+                    and{' '}
+                    <a href="/privacy-policy" onClick={(e) => e.stopPropagation()} className="font-medium underline hover:text-[#0A1F1C]">Privacy Policy</a>.
+                  </span>
                 </label>
                 {signupForm.errors.terms && (
                   <p className="text-[12.5px] font-medium text-[#B3401F]">{signupForm.errors.terms}</p>

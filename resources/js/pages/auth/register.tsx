@@ -1,22 +1,16 @@
-import { Head, Link, useForm, Form, usePage } from '@inertiajs/react';
+import { Head, Link, Form, usePage } from '@inertiajs/react';
 import { useState, useRef, useEffect, ReactNode } from 'react';
-import InputError from '@/components/input-error';
-import PasswordInput from '@/components/password-input';
-import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
 import { VerifyEmailModal } from '@/components/verify-email-modal';
 import { login } from '@/routes';
 import { store } from '@/routes/register';
 import Logo from '../../../assets/img/logo.jpg';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 import GoogleLoginButton from '@/components/google-login-button';
 
 /**
  * DASFORMATION — Register
- * Design System: Forest Green (#34325d) + Accent (#66639e) on Warm Cream (#FAF7F0)
+ * Design system: purple (#34325d) + accent (#66639e) on warm cream (#FAF7F0)
  * Responsive layout update + scroll-triggered reveal animations.
  */
 
@@ -67,9 +61,35 @@ function FadeInSection({ children, className = "", delay = 0 }: FadeInSectionPro
     );
 }
 
-export default function Register() {
+type Props = {
+    /** Admin-editable copy (Admin > Website Pages > "Register"), merged with defaults server-side. */
+    page: { title: string };
+    sections: {
+        brand_panel: { heading: string; steps: string[]; tags: string[] };
+        header: { title: string; subtitle: string };
+        form: {
+            divider_text: string;
+            google_label: string;
+            name_label: string;
+            email_label: string;
+            phone_label: string;
+            password_label: string;
+            password_confirmation_label: string;
+            terms_prefix: string;
+            terms_link_label: string;
+            terms_joiner: string;
+            privacy_link_label: string;
+            submit_label: string;
+            login_prompt: string;
+            login_link_label: string;
+        };
+    };
+};
+
+export default function Register({ page, sections }: Props) {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirm, setShowConfirm] = useState(false);
+    const { brand_panel: brand, header, form } = sections;
 
     const { verifiedRedirectUrl } = usePage<{ verifiedRedirectUrl?: string }>().props;
 
@@ -86,21 +106,13 @@ export default function Register() {
         <>
             {verifiedRedirectUrl && <VerifyEmailModal redirectUrl={verifiedRedirectUrl} />}
 
-            <Head title="Create an account — DASFORMATION">
+            <Head title={page.title}>
                 <link rel="preconnect" href="https://fonts.bunny.net" />
                 <link
                     href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600"
                     rel="stylesheet"
                 />
             </Head>
-            <style>{`
-                @import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
-            
-                * {
-                    font-family: 'Poppins', sans-serif;
-                }
-            `}</style>
-
             <div className="min-h-screen w-full flex bg-[#fafaff] font-[DM_Sans] overflow-x-hidden">
                 {/* ---------- Left: brand / seal panel ---------- */}
                 <div className="hidden lg:flex lg:w-[46%] relative overflow-hidden bg-gradient-to-r from-[#1d1c35] to-[#0f0d2d] text-[#FAF7F0]">
@@ -128,7 +140,7 @@ export default function Register() {
                                 <div className="flex flex-col items-center gap-6">
                                     <div className="text-center max-w-xs">
                                         <h2 className="font-[Syne] text-xl xl:text-2xl font-semibold leading-snug">
-                                            Register your business in days, not weeks.
+                                            {brand.heading}
                                         </h2>
                                     </div>
                                 </div>
@@ -136,29 +148,26 @@ export default function Register() {
 
                             <FadeInSection delay={300}>
                                 <ol className="space-y-4 text-xs xl:text-sm text-[#FAF7F0]/80">
-                                    <li className="flex gap-3 items-start">
-                                        <span className="font-[Syne] text-[#66639e] font-semibold">01</span>
-                                        <span>Create your account and verify your email.</span>
-                                    </li>
-                                    <li className="flex gap-3 items-start">
-                                        <span className="font-[Syne] text-[#66639e] font-semibold">02</span>
-                                        <span>Run a free CAC name availability search.</span>
-                                    </li>
-                                    <li className="flex gap-3 items-start">
-                                        <span className="font-[Syne] text-[#66639e] font-semibold">03</span>
-                                        <span>Submit documents and track your filing status live.</span>
-                                    </li>
+                                    {brand.steps.map((step, i) => (
+                                        <li key={i} className="flex gap-3 items-start">
+                                            <span className="font-[Syne] text-[#66639e] font-semibold">
+                                                {String(i + 1).padStart(2, '0')}
+                                            </span>
+                                            <span>{step}</span>
+                                        </li>
+                                    ))}
                                 </ol>
                             </FadeInSection>
                         </div>
 
                         <FadeInSection delay={400}>
                             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 xl:gap-6 text-xs text-[#FAF7F0]/60">
-                                <span>Business Registration</span>
-                                <span className="w-1 h-1 rounded-full bg-[#66639e]" />
-                                <span>Post-Incorporation</span>
-                                <span className="w-1 h-1 rounded-full bg-[#66639e]" />
-                                <span>Compliance</span>
+                                {brand.tags.map((tag, i) => (
+                                    <span key={i} className="flex items-center gap-4 xl:gap-6">
+                                        {i > 0 && <span className="w-1 h-1 rounded-full bg-[#66639e]" />}
+                                        <span>{tag}</span>
+                                    </span>
+                                ))}
                             </div>
                         </FadeInSection>
                     </div>
@@ -168,27 +177,27 @@ export default function Register() {
                 <div className="flex-1 flex items-center justify-center px-4 sm:px-8 py-8 sm:py-12 lg:px-12">
                     <div className="w-full max-w-xs sm:max-w-sm">
                         {/* Mobile Logo */}
-                        <FadeInSection delay={100} className="lg:hidden mb-8">
-                            <div className="font-[Syne] text-xl font-bold text-[#34325d]">
-                                DAS<span className="text-[#66639e]">FORMATION</span>
-                            </div>
+                        <FadeInSection delay={100} className="lg:hidden mb-8 flex justify-center">
+                            <a href="/" className="inline-block focus:outline-none">
+                                <img src={Logo} alt="DASFORMATION Logo" className="w-16 rounded-md" />
+                            </a>
                         </FadeInSection>
 
                         {/* Title & Subtitle */}
-                        <FadeInSection delay={150}>
+                        <FadeInSection delay={150} className="text-center lg:text-left">
                             <h1 className="font-[Syne] text-2xl sm:text-3xl font-bold text-[#34325d]">
-                                Create your account
+                                {header.title}
                             </h1>
                             <p className="mt-2 text-xs sm:text-sm text-[#5C5C52]">
-                                Start your business registration in minutes.
+                                {header.subtitle}
                             </p>
                         </FadeInSection>
 
                         <FadeInSection delay={170}>
-                            <GoogleLoginButton className="mt-6 sm:mt-8" label="Continue with Google" />
+                            <GoogleLoginButton className="mt-6 sm:mt-8" label={form.google_label} />
                             <div className="my-4 flex items-center gap-3 text-[11px] font-medium uppercase tracking-wide text-[#5C5C52]/50">
                                 <span className="h-px flex-1 bg-[#34325d]/10" />
-                                or sign up with email
+                                {form.divider_text}
                                 <span className="h-px flex-1 bg-[#34325d]/10" />
                             </div>
                         </FadeInSection>
@@ -209,12 +218,13 @@ export default function Register() {
                                                 type="text"
                                                 name="name"
                                                 autoComplete="name"
+                                                required
                                                 autoFocus
                                                 placeholder=" "
                                                 className={fieldClasses}
                                             />
                                             <label htmlFor="name" className={floatingLabelClasses}>
-                                                Full name
+                                                {form.name_label}
                                             </label>
                                             {errors.name && <p className="mt-1.5 text-xs text-red-600">{errors.name}</p>}
                                         </div>
@@ -228,11 +238,12 @@ export default function Register() {
                                                 type="email"
                                                 name="email"
                                                 autoComplete="username"
+                                                required
                                                 placeholder=" "
                                                 className={fieldClasses}
                                             />
                                             <label htmlFor="email" className={floatingLabelClasses}>
-                                                Email address
+                                                {form.email_label}
                                             </label>
                                             {errors.email && <p className="mt-1.5 text-xs text-red-600">{errors.email}</p>}
                                         </div>
@@ -250,7 +261,7 @@ export default function Register() {
                                                 className={fieldClasses}
                                             />
                                             <label htmlFor="phone" className={floatingLabelClasses}>
-                                                Phone number
+                                                {form.phone_label}
                                             </label>
                                             {errors.phone && <p className="mt-1.5 text-xs text-red-600">{errors.phone}</p>}
                                         </div>
@@ -264,11 +275,12 @@ export default function Register() {
                                                 type={showPassword ? 'text' : 'password'}
                                                 name="password"
                                                 autoComplete="new-password"
+                                                required
                                                 placeholder=" "
                                                 className={fieldClasses + ' pr-12'}
                                             />
                                             <label htmlFor="password" className={floatingLabelClasses}>
-                                                Password
+                                                {form.password_label}
                                             </label>
                                             <button
                                                 type="button"
@@ -291,12 +303,13 @@ export default function Register() {
                                                 id="password_confirmation"
                                                 type={showConfirm ? 'text' : 'password'}
                                                 autoComplete="new-password"
+                                                required
                                                 placeholder=" "
                                                 name="password_confirmation"
                                                 className={fieldClasses + ' pr-12'}
                                             />
                                             <label htmlFor="password_confirmation" className={floatingLabelClasses}>
-                                                Confirm password
+                                                {form.password_confirmation_label}
                                             </label>
                                             <button
                                                 type="button"
@@ -321,16 +334,17 @@ export default function Register() {
                                                 <input
                                                     type="checkbox"
                                                     name="terms"
+                                                    required
                                                     className="mt-0.5 h-4 w-4 rounded border-[#34325d]/25 text-[#34325d] focus:ring-[#66639e]/40"
                                                 />
                                                 <span>
-                                                    I agree to the{' '}
-                                                    <Link href="/terms" className="font-medium text-[#34325d] hover:underline">
-                                                        Terms of Service
+                                                    {form.terms_prefix}{' '}
+                                                    <Link href="/terms-of-service" onClick={(e) => e.stopPropagation()} className="font-medium text-[#34325d] hover:underline">
+                                                        {form.terms_link_label}
                                                     </Link>{' '}
-                                                    and{' '}
-                                                    <Link href="/privacy" className="font-medium text-[#34325d] hover:underline">
-                                                        Privacy Policy
+                                                    {form.terms_joiner}{' '}
+                                                    <Link href="/privacy-policy" onClick={(e) => e.stopPropagation()} className="font-medium text-[#34325d] hover:underline">
+                                                        {form.privacy_link_label}
                                                     </Link>
                                                 </span>
                                             </label>
@@ -346,7 +360,7 @@ export default function Register() {
                                             className="w-full flex justify-center rounded-md items-center gap-2.5 bg-[#34325d] px-4 py-3 text-xs sm:text-sm font-semibold text-[#FAF7F0] transition-colors hover:bg-[#34325d]/90 focus:outline-none focus:ring-2 focus:ring-[#66639e] focus:ring-offset-2 focus:ring-offset-[#FAF7F0] disabled:opacity-60"
                                         >
                                             {processing && <Spinner />}
-                                            Create account
+                                            {form.submit_label}
                                         </button>
                                     </FadeInSection>
                                 </>
@@ -356,9 +370,9 @@ export default function Register() {
                         {/* Login Link */}
                         <FadeInSection delay={550}>
                             <p className="mt-6 sm:mt-8 text-center text-xs sm:text-sm text-[#5C5C52]">
-                                Already have an account?{' '}
-                                <Link href="/login" className="font-medium text-[#34325d] hover:underline">
-                                    Log in
+                                {form.login_prompt}{' '}
+                                <Link href={login()} className="font-medium text-[#34325d] hover:underline">
+                                    {form.login_link_label}
                                 </Link>
                             </p>
                         </FadeInSection>

@@ -9,6 +9,8 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -73,5 +75,44 @@ return Application::configure(basePath: dirname(__DIR__))
         
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Any controller-level `abort()` / `abort_if()` (403/404/409/422/
+        // etc — deliberate "you can't do that right now" guards, as
+        // opposed to unexpected 500s) throws a plain HttpException. Left
+        // alone, Inertia has no special handling for that: on an Inertia
+        // request it would fail the XHR and either blow up the SPA or
+        // (in debug mode) render Laravel's full HTML exception page
+        // inside what the user expects to be a JSON/Inertia response —
+        // see JobAssignmentController::store()'s vendor-verification
+        // guard for the motivating case. Turn it into an ordinary
+        // "go back with a flash error" response instead, the same shape
+        // every other back()->with(...) flow in this app already uses,
+        // so the message shows up as a banner instead of a crash page.
         //
+        // Deliberately scoped to Inertia requests only — a non-Inertia
+        // request (API client, webhook, etc.) still gets Laravel's normal
+        // exception response. And only 4xx: a 5xx means something broke
+        // unexpectedly and should still surface as a real error (visible
+        // in debug mode / reported normally), not be swallowed into a
+        // quiet flash message.
+        $exceptions->render(function (HttpException $e, Request $request) {
+            if (! $request->header('X-Inertia')) {
+                return null;
+            }
+
+            $status = $e->getStatusCode();
+
+            if ($status < 400 || $status >= 500) {
+                return null;
+            }
+
+            $message = $e->getMessage() ?: match ($status) {
+                403 => "You don't have permission to do that.",
+                404 => 'That could not be found.',
+                419 => 'Your session expired — please try again.',
+                429 => 'Too many requests — please slow down and try again.',
+                default => 'That request could not be completed.',
+            };
+
+            return back()->with('error', $message);
+        });
     })->create();

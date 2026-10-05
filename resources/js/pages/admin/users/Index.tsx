@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm, usePage } from "@inertiajs/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Modal from "@/components/admin/modal";
+import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -154,9 +155,9 @@ function FloatingSelect({
 
 function statCard(label: string, value: string | number, accent?: string) {
   return (
-    <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white px-4 py-3.5">
-      <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">{label}</div>
-      <div className="mt-1 text-[22px] font-semibold" style={accent ? { color: accent } : undefined}>
+    <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white px-3 py-2.5 md:px-4 md:py-3.5">
+      <div className="text-[10px] uppercase tracking-wide text-[#0A1F1C]/40 md:text-[11px]">{label}</div>
+      <div className="mt-0.5 text-lg font-semibold md:mt-1 md:text-[22px]" style={accent ? { color: accent } : undefined}>
         {value}
       </div>
     </div>
@@ -179,7 +180,7 @@ function ExportMenu({ onCsv, onPdf }: { onCsv: () => void; onPdf: () => void }) 
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/12 bg-white px-4 py-2 text-[13.5px] font-semibold text-[#0A1F1C]/70"
+        className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/12 bg-white px-3 py-1.5 text-[12.5px] font-semibold md:px-4 md:py-2 md:text-[13.5px] text-[#0A1F1C]/70"
       >
         Export
         <svg width="10" height="6" viewBox="0 0 10 6" fill="none" className={`transition-transform ${open ? "rotate-180" : ""}`}>
@@ -385,7 +386,14 @@ export default function Index({ users, roles }: { users: any; roles: RoleOption[
     <>
       <Head title="Users" />
 
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="mb-3 md:mb-5">
+        <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">Users</h1>
+        <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">
+          Every staff, admin, and platform user account, with role and verification status.
+        </p>
+      </div>
+
+      <div className="mb-4 grid grid-cols-3 gap-2 md:mb-5 md:gap-3 lg:grid-cols-6">
         {statCard("Total users", analytics.total)}
         {statCard("Verified", analytics.verified, "#373461")}
         {statCard("Unverified", analytics.unverified, "#B3401F")}
@@ -393,18 +401,18 @@ export default function Index({ users, roles }: { users: any; roles: RoleOption[
         {roles.slice(0, 2).map((r) => statCard(r.label, analytics.roleCounts[r.value] || 0, roleColor(r.value)))}
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-1 flex-wrap items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 md:mb-4 md:gap-3">
+        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:flex-1">
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name or email…"
-            className="w-full max-w-xs rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
+            className="w-full rounded-xl border border-[#0A1F1C]/12 bg-white px-3 py-1.5 md:max-w-xs text-[12.5px] md:px-3.5 md:py-2 md:text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
           />
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
+            className="min-w-[8.5rem] flex-1 rounded-xl border border-[#0A1F1C]/12 bg-white px-2.5 py-1.5 text-[12.5px] text-[#0A1F1C] md:min-w-0 md:flex-none md:px-3.5 md:py-2 md:text-[13.5px] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
           >
             <option value="all">All roles</option>
             {rolesPresent.map((r) => (
@@ -414,7 +422,7 @@ export default function Index({ users, roles }: { users: any; roles: RoleOption[
           <select
             value={verifiedFilter}
             onChange={(e) => setVerifiedFilter(e.target.value)}
-            className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
+            className="min-w-[8.5rem] flex-1 rounded-xl border border-[#0A1F1C]/12 bg-white px-2.5 py-1.5 text-[12.5px] text-[#0A1F1C] md:min-w-0 md:flex-none md:px-3.5 md:py-2 md:text-[13.5px] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
           >
             <option value="all">All verification</option>
             <option value="verified">Verified</option>
@@ -423,7 +431,7 @@ export default function Index({ users, roles }: { users: any; roles: RoleOption[
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
+            className="min-w-[8.5rem] flex-1 rounded-xl border border-[#0A1F1C]/12 bg-white px-2.5 py-1.5 text-[12.5px] text-[#0A1F1C] md:min-w-0 md:flex-none md:px-3.5 md:py-2 md:text-[13.5px] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
           >
             <option value="all">All statuses</option>
             <option value="active">Active</option>
@@ -432,26 +440,26 @@ export default function Index({ users, roles }: { users: any; roles: RoleOption[
           {(search || roleFilter !== "all" || verifiedFilter !== "all" || statusFilter !== "all") && (
             <button
               onClick={() => { setSearch(""); setRoleFilter("all"); setVerifiedFilter("all"); setStatusFilter("all"); }}
-              className="text-[13px] font-semibold text-[#0A1F1C]/40"
+              className="text-[12px] font-semibold text-[#0A1F1C]/40 md:text-[13px]"
             >
               Clear filters
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="order-first ml-auto flex items-center gap-2 md:order-none md:ml-0 md:gap-3">
           <ExportMenu
             onCsv={() => exportUsersCsv(filteredUsers)}
             onPdf={() => exportUsersPdf(filteredUsers, analytics)}
           />
-          <button onClick={() => setCreating(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
+          <button onClick={() => setCreating(true)} className="rounded-xl bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px]">
             Add user
           </button>
         </div>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white">
-        <table className="w-full text-left text-[13.5px]">
+        <ResponsiveTable>
           <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
             <tr>
               <th className="px-4 py-3">User</th>
@@ -471,16 +479,16 @@ export default function Index({ users, roles }: { users: any; roles: RoleOption[
             )}
             {filteredUsers?.map((u: any) => (
               <tr key={u.id} className="border-b border-[#0A1F1C]/6 last:border-0">
-                <td className="px-4 py-3">
+                <td data-cell="title" className="px-4 py-3">
                   <Link href={route("admin.users.show", u.id)} className="font-medium text-[#0A1F1C] hover:underline">
                     {u.name}
                   </Link>
-                  <div className="text-[12.5px] text-[#0A1F1C]/50">{u.email}</div>
+                  <div data-rt-sub className="text-[12.5px] text-[#0A1F1C]/50">{u.email}</div>
                 </td>
-                <td className="px-4 py-3">
+                <td data-cell="meta" data-label="Role" className="px-4 py-3">
                   <span className="text-[13px] font-semibold" style={{ color: roleColor(u.role) }}>{u.role}</span>
                 </td>
-                <td className="px-4 py-3">
+                <td data-cell="status" className="px-4 py-3">
                   <div className="flex flex-col gap-0.5">
                     <span className={`text-[13px] font-semibold ${u.email_verified_at ? "text-[#373461]" : "text-[#B3401F]"}`}>
                       {u.email_verified_at ? "Verified" : "Unverified"}
@@ -490,41 +498,29 @@ export default function Index({ users, roles }: { users: any; roles: RoleOption[
                     </span>
                   </div>
                 </td>
-                <td className="px-4 py-3 text-[#0A1F1C]/60">{formatDate(u.created_at)}</td>
-                <td className="px-4 py-3 text-right">
-                  <div className="flex justify-end gap-1">
-                    <button
-                      onClick={() => openEdit(u)}
-                      title="Edit"
-                      aria-label="Edit"
-                      className="rounded-lg p-1.5 text-[#0A1F1C]/50 hover:bg-[#0A1F1C]/[0.06] hover:text-[#0A1F1C]"
-                    >
-                      <IconPencil />
-                    </button>
-                    {u.id !== currentUserId && (
-                      <button
-                        onClick={() => toggleStatus(u)}
-                        title={u.disabled_at ? "Enable" : "Disable"}
-                        aria-label={u.disabled_at ? "Enable" : "Disable"}
-                        className={`rounded-lg p-1.5 hover:bg-[#0A1F1C]/[0.06] ${u.disabled_at ? "text-[#373461]" : "text-[#B3401F]/80"}`}
-                      >
-                        <IconPower />
-                      </button>
-                    )}
-                    <button
-                      onClick={() => destroy(u)}
-                      title="Delete"
-                      aria-label="Delete"
-                      className="rounded-lg p-1.5 text-[#B3401F]/80 hover:bg-[#B3401F]/10"
-                    >
-                      <IconTrash />
-                    </button>
-                  </div>
+                <td data-cell="meta" data-label="Joined" className="px-4 py-3 text-[#0A1F1C]/60">{formatDate(u.created_at)}</td>
+                <td data-cell="actions" className="px-4 py-3 text-right">
+                  <RowActions
+                    label={`Actions for ${u.name}`}
+                    actions={[
+                      // The name is already the link on desktop, so View is phone-menu only.
+                      { label: "View", href: route("admin.users.show", u.id), only: "mobile" },
+                      { label: "Edit", icon: <IconPencil />, onClick: () => openEdit(u) },
+                      {
+                        label: u.disabled_at ? "Enable" : "Disable",
+                        icon: <IconPower />,
+                        tone: u.disabled_at ? "accent" : "caution",
+                        onClick: () => toggleStatus(u),
+                        hidden: u.id === currentUserId,
+                      },
+                      { label: "Delete", icon: <IconTrash />, tone: "danger", onClick: () => destroy(u) },
+                    ]}
+                  />
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </ResponsiveTable>
       </div>
 
       {creating && (

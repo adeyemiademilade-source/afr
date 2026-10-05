@@ -1,0 +1,56 @@
+[
+  {
+    "id": "name-reg",
+    "icon": "FileText",
+    "color": "#373461",
+    "title": "Business Name Registration",
+    "body": "Reserve and register your business name with the CAC within 24–48 hours. Includes certificate delivery and a free name availability search.",
+    "cta": "Register a name",
+    "badge": null
+  },
+  {
+    "id": "ltd-company",
+    "icon": "Building2",
+    "color": "#1A3A5C",
+    "title": "Private Limited Company",
+    "body": "Incorporate a fully compliant RC-numbered company with Memorandum & Articles of Association, share allotment, and director filings.",
+    "cta": "Incorporate now",
+    "badge": "Most popular"
+  },
+  {
+    "id": "compliance",
+    "icon": "Gavel",
+    "color": "#7B2D8B",
+    "title": "Compliance",
+    "body": "Keep your company in good standing with the CAC and CBN. We handle annual filings, tax registration, and other compliance requirements.",
+    "cta": "Stay compliant",
+    "badge": null
+  },
+  {
+    "id": "secretarial",
+    "icon": "Monitor",
+    "color": "#B3401F",
+    "title": "Secretarial Services",
+    "body": "Professional secretarial services to keep your company in good standing, including registered office, statutory records, and annual filings.",
+    "cta": "Get secretarial services",
+    "badge": null
+  },
+  {
+    "id": "branding",
+    "icon": "Palette",
+    "color": "#373461",
+    "title": "Business Branding",
+    "body": "Professional branding services to help your business stand out, including logo design, website development, and marketing materials.",
+    "cta": "Get branding services",
+    "badge": null
+  },
+  {
+    "id": "global-setup",
+    "icon": "Globe",
+    "color": "#1A3A5C",
+    "title": "Global Setup",
+    "body": "We help you set up your business in other countries, including company registration, bank account opening, and compliance with local regulations.",
+    "cta": "Set up globally",
+    "badge": null
+  }
+]

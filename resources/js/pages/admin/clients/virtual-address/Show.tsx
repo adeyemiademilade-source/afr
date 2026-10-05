@@ -1,5 +1,5 @@
 import { Head, Link, router } from "@inertiajs/react";
-import { route } from "ziggy-js";
+import { route } from "@/lib/route";
 import StatusBadge from "@/components/admin/status-badge";
 
 const STATUS_TONE = { pending_payment: "gray", active: "green", expiring_soon: "gold", expired: "red", cancelled: "red" };
@@ -18,7 +18,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return (
     <div>
       <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">{label}</div>
-      <div className="mt-1 text-[14px] text-[#0A1F1C]">{children ?? "—"}</div>
+      <div className="mt-0.5 text-[13px] text-[#0A1F1C] md:mt-1 md:text-[14px]">{children ?? "—"}</div>
     </div>
   );
 }
@@ -43,7 +43,7 @@ export default function Show({ order }: { order: any }) {
         )}
       </div>
 
-      <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-6">
+      <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-4 md:p-6">
         <div className="mb-6 flex items-center justify-between">
           <div>
             <div className="text-[20px] font-semibold text-[#0A1F1C]">{order.reference}</div>
@@ -58,7 +58,7 @@ export default function Show({ order }: { order: any }) {
           </div>
         )}
 
-        <div className="mb-6 grid grid-cols-2 gap-6 border-t border-[#0A1F1C]/8 pt-6 sm:grid-cols-3">
+        <div className="mb-6 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[#0A1F1C]/8 pt-4 md:gap-6 md:pt-6 sm:grid-cols-3">
           <Field label="Engagement">{order.engagement?.reference ?? "Standalone"}</Field>
           <Field label="Plan">
             <span className="capitalize">{order.plan}</span>
@@ -66,7 +66,7 @@ export default function Show({ order }: { order: any }) {
           <Field label="Amount">₦{Number(order.amount).toLocaleString()}</Field>
         </div>
 
-        <div className="mb-6 grid grid-cols-2 gap-6 border-t border-[#0A1F1C]/8 pt-6 sm:grid-cols-3">
+        <div className="mb-6 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[#0A1F1C]/8 pt-4 md:gap-6 md:pt-6 sm:grid-cols-3">
           <Field label="Location">
             {order.location ? (
               <>

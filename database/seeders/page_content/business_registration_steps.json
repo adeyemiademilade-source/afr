@@ -1,0 +1,37 @@
+[
+  {
+    "number": "01",
+    "color": "#373461",
+    "title": "Search your business name",
+    "body": "Use our live CAC search tool to check whether your preferred business name is available. We check for identical names, phonetically similar names, and potential trademark conflicts — all in real time.",
+    "tip": "Try several variations. Names with common words are often already taken."
+  },
+  {
+    "number": "02",
+    "color": "#373461",
+    "title": "Choose your entity type",
+    "body": "Select the legal structure that fits your business model, liability appetite, and growth ambitions. Our advisors are available to guide you if you are unsure — at no cost and with no commitment.",
+    "tip": "Most SMEs start with a Business Name or Private Limited Company."
+  },
+  {
+    "number": "03",
+    "color": "#373461",
+    "title": "Submit your details",
+    "body": "Complete our secure online form with your director, shareholder, and business information. For company incorporations, you'll upload a valid government-issued ID and a utility bill as part of the CAC's KYC requirements.",
+    "tip": "Formation never shares your personal data with third parties without your explicit consent."
+  },
+  {
+    "number": "04",
+    "color": "#373461",
+    "title": "We handle all the filing",
+    "body": "Formation prepares every statutory document — MEMART, CAC forms, director resolutions — and submits them directly through our accredited CAC e-filing channel. You receive real-time status updates throughout.",
+    "tip": "All CAC statutory fees are included in your Formation quote. No surprise charges."
+  },
+  {
+    "number": "05",
+    "color": "#373461",
+    "title": "Receive your certificate",
+    "body": "Upon CAC approval, your Certificate of Registration or Incorporation is scanned and emailed to you immediately. The original is couriered to your address within 3–5 working days. Your business is now legally registered.",
+    "tip": "Keep multiple certified copies. Banks and government agencies often retain originals."
+  }
+]

@@ -1,0 +1,32 @@
+[
+  {
+    "title": "Corporate Services Associate",
+    "department": "Compliance & Filings",
+    "location": "Lagos",
+    "type": "Full-time"
+  },
+  {
+    "title": "Frontend Engineer (React)",
+    "department": "Engineering",
+    "location": "Remote (Nigeria)",
+    "type": "Full-time"
+  },
+  {
+    "title": "Client Advisory Officer",
+    "department": "Client Advisory",
+    "location": "Abuja",
+    "type": "Full-time"
+  },
+  {
+    "title": "Digital Marketing Specialist",
+    "department": "Brand & Creative",
+    "location": "Lagos",
+    "type": "Full-time"
+  },
+  {
+    "title": "Customer Support Representative",
+    "department": "Operations",
+    "location": "Port Harcourt",
+    "type": "Full-time"
+  }
+]

@@ -39,7 +39,13 @@ class PaymentController extends Controller
                 'refunded' => Payment::where('status', 'refunded')->count(),
             ],
             'clients' => Client::select('id', 'name')->orderBy('name')->get(),
-            'engagements' => Engagement::select('id', 'reference', 'client_id', 'amount')->get(),
+            // 'amount' isn't a real column anymore (see the amount() accessor
+            // on Engagement, which sums serviceOrders.amount) — select the
+            // real columns only, and eager-load serviceOrders so the accessor
+            // doesn't fire a query per row when it's serialized for the frontend.
+            'engagements' => Engagement::select('id', 'reference', 'client_id')
+                ->with('serviceOrders:id,engagement_id,amount')
+                ->get(),
             // brandingOrders / virtualAddressOrders removed — BrandingOrder
             // and VirtualAddressOrder no longer exist (tables dropped,
             // see the service-order unification design doc). Every order
@@ -122,13 +128,23 @@ class PaymentController extends Controller
         }
 
         $payment->update([
-            'status' => 'success',
             'confirmed_by' => \App\Models\Advisor::where('user_id', Auth::id())->value('id'),
             'confirmed_at' => now(),
-            'paid_at' => now(),
         ]);
 
-        $payment->payable?->update(['paid' => true]);
+        // Was: $payment->update(['status' => 'success', ...]) followed by
+        // $payment->payable?->update(['paid' => true]). That second call
+        // silently did nothing for an Engagement — 'paid' isn't a real
+        // column there (it's a computed accessor summed from its
+        // serviceOrders, see Engagement::paid()), so confirming a
+        // bank-transfer payment for a bundled registration order left
+        // the order looking unpaid everywhere else in the admin/client
+        // UI even though the Payment row itself said "success". Every
+        // other success path (Paystack's webhook, the client's own bank-
+        // transfer confirmation) already goes through markSuccessful(),
+        // which knows to cascade onto every non-cancelled ServiceOrder
+        // under an Engagement — this now does too.
+        $payment->markSuccessful();
 
         return back()->with('status', 'Payment confirmed.');
     }

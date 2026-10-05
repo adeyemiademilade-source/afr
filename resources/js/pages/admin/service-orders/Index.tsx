@@ -1,4 +1,5 @@
 import { Head, Link, router, useForm } from "@inertiajs/react";
+import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 import { FormEvent, useMemo, useState } from "react";
 import { Eye, Pencil, Trash2, Truck } from "lucide-react";
 import Modal from "@/components/admin/modal";
@@ -201,17 +202,23 @@ export default function Index({ orders, filters, clients, engagements, services,
     <>
       <Head title="Service Orders" />
 
+      <div className="mb-3 md:mb-5">
+        <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">Service Orders</h1>
+        <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">
+          Individual service orders placed by clients, with fulfilment status.
+        </p>
+      </div>
+
       {/* Toolbar */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 md:mb-4 md:gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="mr-2 text-[16px] font-semibold">Service orders</h1>
           <select
             value={status}
             onChange={(e) => {
               setStatus(e.target.value);
               applyFilters({ status: e.target.value });
             }}
-            className="rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13px]"
+            className="min-w-[8.5rem] flex-1 rounded-xl border border-[#0A1F1C]/12 bg-white px-2.5 py-1.5 text-[12.5px] text-[#0A1F1C] md:min-w-0 md:flex-none md:px-3.5 md:py-2 md:text-[13.5px] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
           >
             <option value="">All statuses</option>
             {STATUSES.map((s) => (
@@ -224,14 +231,14 @@ export default function Index({ orders, filters, clients, engagements, services,
 
         <div className="flex items-center gap-2">
           <ExportControls data={orders.data} columns={EXPORT_COLUMNS} filename="service-orders" title="Service Orders" />
-          <button onClick={() => setCreating(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
+          <button onClick={() => setCreating(true)} className="rounded-xl bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px]">
             New order
           </button>
         </div>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white">
-        <table className="w-full text-left text-[13.5px]">
+        <ResponsiveTable>
           <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
             <tr>
               <th className="px-4 py-3">Reference &amp; Client</th>
@@ -246,14 +253,14 @@ export default function Index({ orders, filters, clients, engagements, services,
           <tbody>
             {orders.data.map((o) => (
               <tr key={o.id} className="border-b border-[#0A1F1C]/6 last:border-0">
-                <td className="px-4 py-3">
+                <td data-cell="title" className="px-4 py-3">
                   <Link href={route("admin.service-orders.show", o.id)} className="font-medium hover:underline">
                     {o.reference}
                   </Link>
-                  <p className="text-[#0A1F1C]/50">{o.client?.name ?? "—"}</p>
+                  <p data-rt-sub className="text-[#0A1F1C]/50">{o.client?.name ?? "—"}</p>
                 </td>
-                <td className="px-4 py-3">{o.service?.name ?? "—"}</td>
-                <td className="px-4 py-3">
+                <td data-cell="meta" data-label="Service" className="px-4 py-3">{o.service?.name ?? "—"}</td>
+                <td data-cell="meta" data-label="Amount" className="px-4 py-3">
                   {o.amount == null ? (
                     <p className="font-semibold text-[#8A6D1D]">Awaiting quote</p>
                   ) : (
@@ -265,56 +272,31 @@ export default function Index({ orders, filters, clients, engagements, services,
                     </>
                   )}
                 </td>
-                <td className="px-4 py-3 text-[#0A1F1C]/50">{o.advisor?.user?.name ?? "Not assigned"}</td>
-                <td className="px-4 py-3 text-[#0A1F1C]/50">
+                <td data-cell="meta" data-label="Advisor" className="px-4 py-3 text-[#0A1F1C]/50">{o.advisor?.user?.name ?? "Not assigned"}</td>
+                <td data-cell="meta" data-label="Vendor" className="px-4 py-3 text-[#0A1F1C]/50">
                   {o.vendor_assignment?.vendor?.name ?? "Not assigned"}
                   {o.vendor_assignment?.status && (
                     <p className="text-[11.5px] capitalize">{o.vendor_assignment.status.replace(/_/g, " ")}</p>
                   )}
                 </td>
-                <td className="px-4 py-3">
+                <td data-cell="status" className="px-4 py-3">
                   <StatusBadge label={o.status} tone={STATUS_TONE[o.status]} />
                 </td>
-                <td className="px-4 py-3 text-right">
-                  <div className="flex justify-end gap-3">
-                    <Link
-                      href={route("admin.service-orders.show", o.id)}
-                      title="View service order"
-                      aria-label="View service order"
-                      className="text-[#0A1F1C]/60 hover:text-[#0A1F1C]"
-                    >
-                      <Eye size={16} />
-                    </Link>
-                    <button
-                      onClick={() => openAssign(o)}
-                      title="Assign vendor"
-                      aria-label="Assign vendor"
-                      className="text-[#0A1F1C]/60 hover:text-[#0A1F1C]"
-                    >
-                      <Truck size={16} />
-                    </button>
-                    <button
-                      onClick={() => openEdit(o)}
-                      title="Edit service order"
-                      aria-label="Edit service order"
-                      className="text-[#0A1F1C]/60 hover:text-[#0A1F1C]"
-                    >
-                      <Pencil size={16} />
-                    </button>
-                    <button
-                      onClick={() => destroy(o)}
-                      title="Delete service order"
-                      aria-label="Delete service order"
-                      className="text-[#B3401F] hover:text-[#8f3118]"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
+                <td data-cell="actions" className="px-4 py-3 text-right">
+                  <RowActions
+                    label={`Actions for ${o.reference}`}
+                    actions={[
+                      { label: "View service order", icon: <Eye size={16} />, href: route("admin.service-orders.show", o.id) },
+                      { label: "Assign vendor", icon: <Truck size={16} />, onClick: () => openAssign(o) },
+                      { label: "Edit service order", icon: <Pencil size={16} />, onClick: () => openEdit(o) },
+                      { label: "Delete service order", icon: <Trash2 size={16} />, tone: "danger", onClick: () => destroy(o) },
+                    ]}
+                  />
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </ResponsiveTable>
       </div>
 
       <Pagination paginator={orders} />
@@ -379,7 +361,7 @@ export default function Index({ orders, filters, clients, engagements, services,
               onChange={(e) => createForm.setData("notes", e.target.value)}
               error={createForm.errors.notes}
             />
-            <button disabled={createForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={createForm.processing} className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50">
               {createForm.processing ? "Saving…" : "Create order"}
             </button>
           </form>
@@ -441,7 +423,7 @@ export default function Index({ orders, filters, clients, engagements, services,
               onChange={(e) => editForm.setData("notes", e.target.value)}
               error={editForm.errors.notes}
             />
-            <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50">
               {editForm.processing ? "Saving…" : "Save changes"}
             </button>
           </form>
@@ -465,7 +447,7 @@ export default function Index({ orders, filters, clients, engagements, services,
                 </option>
               ))}
             </FloatingSelect>
-            <button disabled={assignForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={assignForm.processing} className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50">
               {assignForm.processing ? "Saving…" : "Assign vendor"}
             </button>
           </form>
@@ -474,3 +456,9 @@ export default function Index({ orders, filters, clients, engagements, services,
     </>
   );
 }
+
+Index.layout = {
+  breadcrumbs: [
+    { title: "Service orders", href: "/admin/service-orders" },
+  ],
+};

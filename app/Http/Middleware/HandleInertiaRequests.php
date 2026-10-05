@@ -5,6 +5,9 @@ namespace App\Http\Middleware;
 use App\Enums\UserRole;
 use App\Http\Controllers\PackagesPageController;
 use App\Models\Module;
+use App\Models\Page;
+use App\Models\Vendor;
+use App\Models\VendorMessage;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -46,6 +49,18 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user,
             ],
+            // Feeds ProfileCompletionBanner and the progress card on
+            // Settings > Profile — see App\Support\ProfileCompletion.
+            'profileCompletion' => fn () => $user ? \App\Support\ProfileCompletion::for($user) : null,
+            // Session flash, shared globally so any back()->with('error'/
+            // 'status', ...) — including bootstrap/app.php's Inertia
+            // HttpException renderer — surfaces as a banner wherever
+            // AppSidebarLayout is mounted, without every controller/page
+            // needing to pass it through manually.
+            'flash' => [
+                'status' => fn () => $request->session()->get('status'),
+                'error' => fn () => $request->session()->get('error'),
+            ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // Every module key the current user's role is allowed to reach,
             // computed via Module::accessibleTo() — the same cached lookup
@@ -62,6 +77,32 @@ class HandleInertiaRequests extends Middleware
             ...($request->routeIs('admin.*') ? [] : [
                 'packages' => fn () => PackagesPageController::activePackages(),
                 'services' => fn () => PackagesPageController::activeServices(),
+                // Session cart — see App\Support\SessionCart / resources/js/lib/cart.js.
+                'cart' => fn () => \App\Support\SessionCart::get(),
+                // Feeds header-3.jsx (the utility stripe + nav mega-menu),
+                // mounted at the top of every marketing page. Shared
+                // globally for the same reason as `footer` above — one
+                // editable place instead of nine. Content lives in the
+                // pages module under the reserved slug "site-header" (see
+                // PageContentSeeder::seedSiteHeader and Admin > Website
+                // Pages), not a real routed page.
+                'header' => fn () => Page::where('slug', 'site-header')
+                    ->where('is_published', true)
+                    ->first()
+                    ?->sectionsForRender() ?? [],
+                // Feeds cta-footer.jsx (the CTA strip + <footer>), mounted
+                // at the bottom of every marketing page. Shared globally
+                // — rather than passed per-page like the `sections` prop
+                // other pages/components use — because CTAFooter is the
+                // same component on every page and editing it should mean
+                // editing it once, not once per page. Content lives in
+                // the pages module under the reserved slug "site-footer"
+                // (see PageContentSeeder::seedSiteFooter and
+                // Admin > Website Pages), not a real routed page.
+                'footer' => fn () => Page::where('slug', 'site-footer')
+                    ->where('is_published', true)
+                    ->first()
+                    ?->sectionsForRender() ?? [],
             ]),
             // Feeds ChatWidget, mounted in ClientLayout for every client-role
             // page. Guarded to the client role (rather than a route prefix,
@@ -70,10 +111,35 @@ class HandleInertiaRequests extends Middleware
             // grouped under) so admin/staff requests skip the extra queries.
             ...($this->isClient($user) ? [
                 'client' => fn () => $user->client,
-                'advisor' => fn () => $user->client?->advisor,
+                'advisor' => fn () => $user->client ? \App\Support\AdvisorClients::chatAdvisorFor($user->client) : null,
                 'chatMessages' => fn () => $user->client
                     ? $user->client->messages()->with('sender')->latest()->take(50)->get()->reverse()->values()
                     : [],
+            ] : []),
+            // Feeds AdminChatWidget (AdminLayout) — the advisor's floating
+            // inbox of clients they can chat with, with unread badges.
+            // Agent role only; admin uses the full Client Messages page.
+            ...($this->isAgent($user) ? [
+                'advisorClients' => fn () => \App\Support\AdvisorClients::inbox($user),
+            ] : []),
+            // Feeds VendorChatWidget, mounted in AdminLayout for every
+            // admin/* page — the vendor's own floating balloon onto their
+            // single negotiation thread with admin/staff (see
+            // VendorMessage/Admin\VendorChatController::mine()). Same
+            // shape as the client chatMessages block above.
+            ...($this->isVendor($user) ? [
+                'vendorProfile' => fn () => $user->vendor,
+                'vendorChatMessages' => fn () => $user->vendor
+                    ? $user->vendor->messages()->with('sender:id,name')->latest()->take(50)->get()->reverse()->values()
+                    : [],
+            ] : []),
+            // Feeds VendorInboxWidget, mounted in AdminLayout for every
+            // admin/* page — admin/staff's floating balloon listing every
+            // vendor thread with an unread badge, so a negotiation reply
+            // is visible no matter which module they're currently in
+            // (mirrors the vendor's own single-thread balloon above).
+            ...($this->isAdminOrStaff($user) ? [
+                'vendorChatThreads' => fn () => $this->vendorChatThreads($user),
             ] : []),
         ];
     }
@@ -87,6 +153,72 @@ class HandleInertiaRequests extends Middleware
         $role = $user->role instanceof UserRole ? $user->role->value : $user->role;
 
         return $role === UserRole::Client->value;
+    }
+
+    private function isAgent(?object $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        $role = $user->role instanceof UserRole ? $user->role->value : $user->role;
+
+        return $role === UserRole::Agent->value;
+    }
+
+    private function isVendor(?object $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        $role = $user->role instanceof UserRole ? $user->role->value : $user->role;
+
+        return $role === UserRole::Vendor->value;
+    }
+
+    private function isAdminOrStaff(?object $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        $role = $user->role instanceof UserRole ? $user->role->value : $user->role;
+
+        return in_array($role, [UserRole::Admin->value, UserRole::Staff->value], true);
+    }
+
+    /**
+     * Every vendor with their latest message + how many of the OTHER
+     * side's messages are still unread — the data the floating inbox
+     * balloon needs. One grouped query for unread counts rather than
+     * one query per vendor, since (unlike the dedicated
+     * VendorChatController::index page) this now runs on every
+     * admin/staff request.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function vendorChatThreads(object $user): array
+    {
+        $unreadCounts = VendorMessage::query()
+            ->whereNull('read_at')
+            ->where('sender_id', '!=', $user->id)
+            ->selectRaw('vendor_id, count(*) as unread_count')
+            ->groupBy('vendor_id')
+            ->pluck('unread_count', 'vendor_id');
+
+        return Vendor::query()
+            ->with(['messages' => fn ($q) => $q->latest()->limit(1)])
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (Vendor $vendor) => [
+                'id' => $vendor->id,
+                'name' => $vendor->name,
+                'latest_message' => $vendor->messages->first(),
+                'unread_count' => $unreadCounts->get($vendor->id, 0),
+            ])
+            ->values()
+            ->all();
     }
 
     /**

@@ -1,4 +1,5 @@
 import { Head, router } from "@inertiajs/react";
+import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 import { Fragment, useState } from "react";
 import Pagination from "@/components/admin/pagination";
 import ExportControls, { ExportColumn } from "@/components/admin/export-controls";
@@ -72,7 +73,7 @@ export default function Index({ searches, filters, entityTypes, analytics }: Ind
   const [expanded, setExpanded] = useState<number | null>(null);
   const [switchingProvider, setSwitchingProvider] = useState(false);
 
-  function setProvider(driver: "prembly" | "mono") {
+  function setProvider(driver: "prembly" | "mono" | "interswitch") {
     if (driver === analytics.active_provider || switchingProvider) return;
     setSwitchingProvider(true);
     router.patch(
@@ -106,8 +107,15 @@ export default function Index({ searches, filters, entityTypes, analytics }: Ind
     <>
       <Head title="CAC Name Searches" />
 
+      <div className="mb-3 md:mb-5">
+        <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">CAC Name Searches</h1>
+        <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">
+          Business name availability searches submitted by clients and visitors.
+        </p>
+      </div>
+
       {/* Analytics */}
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className="mb-4 grid grid-cols-3 gap-2 md:mb-5 md:gap-3 md:grid-cols-5">
         <AnalyticsCard label="Total searches" value={analytics.total} />
         <AnalyticsCard label="Available" value={analytics.available} accent="#373461" />
         <AnalyticsCard label="Taken" value={analytics.taken} accent="#B3401F" />
@@ -121,7 +129,7 @@ export default function Index({ searches, filters, entityTypes, analytics }: Ind
       </div>
 
       {/* Provider toggle */}
-      <div className="mb-5 rounded-2xl border border-[#0A1F1C]/8 bg-white p-4">
+      <div className="mb-5 rounded-2xl border border-[#0A1F1C]/8 bg-white p-3 md:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Name-search provider</p>
@@ -130,7 +138,7 @@ export default function Index({ searches, filters, entityTypes, analytics }: Ind
             </p>
           </div>
           <div className="flex overflow-hidden rounded-xl border border-[#0A1F1C]/12">
-            {(["prembly", "mono"] as const).map((driver) => (
+            {(["prembly", "mono", "interswitch"] as const).map((driver) => (
               <button
                 key={driver}
                 onClick={() => setProvider(driver)}
@@ -154,19 +162,19 @@ export default function Index({ searches, filters, entityTypes, analytics }: Ind
       </div>
 
       {/* Toolbar */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 md:mb-4 md:gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && applyFilters({ search })}
             placeholder="Search by name…"
-            className="rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13px]"
+            className="rounded-lg border border-[#0A1F1C]/12 px-2.5 py-1.5 text-[12.5px] md:px-3 md:py-2 md:text-[13px]"
           />
           <select
             value={filters.entity_type ?? ""}
             onChange={(e) => applyFilters({ entity_type: e.target.value })}
-            className="rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13px]"
+            className="min-w-[8.5rem] flex-1 rounded-xl border border-[#0A1F1C]/12 bg-white px-2.5 py-1.5 text-[12.5px] text-[#0A1F1C] md:min-w-0 md:flex-none md:px-3.5 md:py-2 md:text-[13.5px] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
           >
             <option value="">All types</option>
             {entityTypes.map((t) => (
@@ -176,7 +184,7 @@ export default function Index({ searches, filters, entityTypes, analytics }: Ind
           <select
             value={filters.status ?? ""}
             onChange={(e) => applyFilters({ status: e.target.value })}
-            className="rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13px]"
+            className="min-w-[8.5rem] flex-1 rounded-xl border border-[#0A1F1C]/12 bg-white px-2.5 py-1.5 text-[12.5px] text-[#0A1F1C] md:min-w-0 md:flex-none md:px-3.5 md:py-2 md:text-[13.5px] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
           >
             <option value="">All statuses</option>
             <option value="available">Available</option>
@@ -186,11 +194,12 @@ export default function Index({ searches, filters, entityTypes, analytics }: Ind
           <select
             value={filters.provider ?? ""}
             onChange={(e) => applyFilters({ provider: e.target.value })}
-            className="rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13px]"
+            className="min-w-[8.5rem] flex-1 rounded-xl border border-[#0A1F1C]/12 bg-white px-2.5 py-1.5 text-[12.5px] text-[#0A1F1C] md:min-w-0 md:flex-none md:px-3.5 md:py-2 md:text-[13.5px] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
           >
             <option value="">All providers</option>
             <option value="prembly">Prembly</option>
             <option value="mono">Mono</option>
+            <option value="interswitch">Interswitch</option>
           </select>
         </div>
 
@@ -198,7 +207,7 @@ export default function Index({ searches, filters, entityTypes, analytics }: Ind
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white">
-        <table className="w-full text-left text-[13.5px]">
+        <ResponsiveTable>
           <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
             <tr>
               <th className="px-4 py-3">Name</th>
@@ -214,32 +223,30 @@ export default function Index({ searches, filters, entityTypes, analytics }: Ind
             {searches.data.map((s) => (
               <Fragment key={s.id}>
                 <tr className="border-b border-[#0A1F1C]/6 last:border-0">
-                  <td className="px-4 py-3 font-medium">{s.name}</td>
-                  <td className="px-4 py-3 text-[#0A1F1C]/50">{s.entity_type}</td>
-                  <td className="px-4 py-3 text-[#0A1F1C]/50 capitalize">{s.provider ?? "—"}</td>
-                  <td className="px-4 py-3">
+                  <td data-cell="title" className="px-4 py-3 font-medium">{s.name}</td>
+                  <td data-cell="meta" data-label="Type" className="px-4 py-3 text-[#0A1F1C]/50">{s.entity_type}</td>
+                  <td data-cell="meta" data-label="Provider" className="px-4 py-3 text-[#0A1F1C]/50 capitalize">{s.provider ?? "—"}</td>
+                  <td data-cell="status" className="px-4 py-3">
                     <StatusBadge search={s} />
                   </td>
-                  <td className="px-4 py-3 text-[#0A1F1C]/50">{s.user ? s.user.name : s.ip_address ?? "—"}</td>
-                  <td className="px-4 py-3 text-[#0A1F1C]/50">{new Date(s.created_at).toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="flex justify-end gap-3">
-                      {!!s.similar?.length && (
-                        <button
-                          onClick={() => setExpanded(expanded === s.id ? null : s.id)}
-                          className="font-semibold text-[#0A1F1C]/60"
-                        >
-                          {expanded === s.id ? "Hide similar" : `Similar (${s.similar.length})`}
-                        </button>
-                      )}
-                      <button onClick={() => destroy(s)} className="font-semibold text-[#B3401F]">
-                        Delete
-                      </button>
-                    </div>
+                  <td data-cell="meta" data-label="Searched by" className="px-4 py-3 text-[#0A1F1C]/50">{s.user ? s.user.name : s.ip_address ?? "—"}</td>
+                  <td data-cell="meta" data-label="Date" className="px-4 py-3 text-[#0A1F1C]/50">{new Date(s.created_at).toLocaleString()}</td>
+                  <td data-cell="actions" className="px-4 py-3 text-right">
+                    <RowActions
+                      label={`Actions for ${s.name}`}
+                      actions={[
+                        {
+                          label: expanded === s.id ? "Hide similar" : `Similar (${s.similar?.length ?? 0})`,
+                          hidden: !s.similar?.length,
+                          onClick: () => setExpanded(expanded === s.id ? null : s.id),
+                        },
+                        { label: "Delete", tone: "danger", onClick: () => destroy(s) },
+                      ]}
+                    />
                   </td>
                 </tr>
                 {expanded === s.id && !!s.similar?.length && (
-                  <tr className="border-b border-[#0A1F1C]/6 bg-[#0A1F1C]/[0.02]">
+                  <tr data-rt-detail className="border-b border-[#0A1F1C]/6 bg-[#0A1F1C]/[0.02]">
                     <td colSpan={7} className="px-4 py-3 text-[13px] text-[#0A1F1C]/60">
                       {s.similar.join(", ")}
                     </td>
@@ -248,7 +255,7 @@ export default function Index({ searches, filters, entityTypes, analytics }: Ind
               </Fragment>
             ))}
           </tbody>
-        </table>
+        </ResponsiveTable>
       </div>
 
       <div className="mt-4">
@@ -275,10 +282,16 @@ function StatusBadge({ search }: { search: CacNameSearch }) {
 
 function AnalyticsCard({ label, value, sub, accent = "#0A1F1C" }: { label: string; value: string | number; sub?: string; accent?: string }) {
   return (
-    <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-4">
-      <p className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">{label}</p>
-      <p className="mt-1 truncate text-[20px] font-semibold" style={{ color: accent }}>{value}</p>
-      {sub && <p className="mt-0.5 text-[11.5px] text-[#0A1F1C]/40">{sub}</p>}
+    <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white px-3 py-2.5 md:p-4">
+      <p className="text-[10px] uppercase tracking-wide text-[#0A1F1C]/40 md:text-[11px]">{label}</p>
+      <p className="mt-0.5 truncate text-lg font-semibold md:mt-1 md:text-[20px]" style={{ color: accent }}>{value}</p>
+      {sub && <p className="mt-0.5 text-[10.5px] text-[#0A1F1C]/40 md:text-[11.5px]">{sub}</p>}
     </div>
   );
 }
+
+Index.layout = {
+  breadcrumbs: [
+    { title: "CAC name searches", href: "/admin/cac-name-searches" },
+  ],
+};

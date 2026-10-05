@@ -1,0 +1,62 @@
+[
+  {
+    "initials": "AO",
+    "name": "Adewale Okafor",
+    "role": "Chief Executive Officer",
+    "color": "#373461",
+    "photo": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&h=500&q=80",
+    "bio": "Called to the Nigerian Bar in 2008 and spent eight years as a senior corporate counsel at Aluko & Oyebode before co-founding Formation. Adewale has personally overseen the incorporation of over 1,400 enterprises and sits on the CAC Stakeholders Advisory Panel.",
+    "linkedin": "#",
+    "twitter": "#"
+  },
+  {
+    "initials": "CN",
+    "name": "Chidinma Nwosu",
+    "role": "Head of Corporate Services",
+    "color": "#1A3A5C",
+    "photo": "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&w=400&h=500&q=80",
+    "bio": "A Fellow of the Institute of Chartered Secretaries and Administrators (ICSA), Chidinma built and led the SME formation desk at KPMG Nigeria before joining Formation. She oversees all CAC filings, post-incorporation compliance, and quality assurance.",
+    "linkedin": "#",
+    "twitter": "#"
+  },
+  {
+    "initials": "BL",
+    "name": "Babatunde Lawal",
+    "role": "Chief Technology Officer",
+    "color": "#7B2D8B",
+    "photo": "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&h=500&q=80",
+    "bio": "An engineering graduate of the University of Lagos and former lead engineer at Paystack, Babatunde architected Formation's direct integration with CAC's e-filing portal — the first of its kind for a private filing agent in Nigeria.",
+    "linkedin": "#",
+    "twitter": "#"
+  },
+  {
+    "initials": "FA",
+    "name": "Fatima Aliyu",
+    "role": "Director of Client Advisory",
+    "color": "#B3401F",
+    "photo": "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=400&h=500&q=80",
+    "bio": "A dual-qualified compliance officer (CAMS, CIPM), Fatima leads our advisory practice covering CAMA 2020 obligations, investor-readiness structuring, and regulatory risk management. She previously held roles at the Securities & Exchange Commission (SEC).",
+    "linkedin": "#",
+    "twitter": "#"
+  },
+  {
+    "initials": "EI",
+    "name": "Emeka Igwe",
+    "role": "Director of Brand & Creative",
+    "color": "#C07A16",
+    "photo": "https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?auto=format&fit=crop&w=400&h=500&q=80",
+    "bio": "With over 12 years of brand identity experience across Lagos and London, Emeka leads Formation's creative studio — overseeing logo design, website delivery, and business collateral for every client who chooses our brand services.",
+    "linkedin": "#",
+    "twitter": "#"
+  },
+  {
+    "initials": "NK",
+    "name": "Ngozi Kalu",
+    "role": "Head of Operations",
+    "color": "#2D6A4F",
+    "photo": "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=400&h=500&q=80",
+    "bio": "Ngozi manages Formation's pan-Nigeria operational infrastructure — including our registered address network, mail handling centres, and courier partnerships. She ensures every physical touchpoint of our service meets the standard our clients expect.",
+    "linkedin": "#",
+    "twitter": "#"
+  }
+]

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
+use App\Support\OrderPaymentState;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 
@@ -17,8 +18,8 @@ class PaymentController extends Controller
     {
         $payable = $this->resolvePayable($request, $type, $id);
 
-        if ($payable->paid) {
-            return back()->withErrors(['payment' => 'This order is already paid.']);
+        if ($reason = OrderPaymentState::blockReason($payable)) {
+            return back()->withErrors(['payment' => $reason]);
         }
 
         if ($payable->payments()->whereIn('status', ['pending', 'success'])->exists()) {

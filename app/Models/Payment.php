@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use App\Models\ServiceOrder;
 
 class Payment extends Model
@@ -81,5 +83,229 @@ class Payment extends Model
         };
 
         return "{$moduleLabel} ({$this->payable->reference})";
+    }
+
+    /**
+     * Line items for the invoice PDF. An Engagement payment is itemised
+     * per (non-cancelled) service order, but only when those lines add up
+     * to exactly what was charged — otherwise (e.g. an add-on payment that
+     * differs from the roll-up) we fall back to one honest line for the
+     * full payment amount rather than print figures that don't reconcile.
+     *
+     * @return array<int, array{name: string, detail: ?string, qty: int, price: float}>
+     */
+    public function invoiceLines(): array
+    {
+        $single = [[
+            'name' => $this->payableLabel(),
+            'detail' => null,
+            'qty' => 1,
+            'price' => (float) $this->amount,
+        ]];
+
+        $payable = $this->payable;
+
+        if ($payable instanceof Engagement) {
+            $orders = $payable->serviceOrders()->with('service')
+                ->where('status', '!=', 'cancelled')->get();
+
+            if ($orders->isNotEmpty() && round((float) $orders->sum('amount'), 2) === round((float) $this->amount, 2)) {
+                return $orders->map(fn (ServiceOrder $o) => [
+                    'name' => $o->service?->name ?? 'Service',
+                    'detail' => $o->reference,
+                    'qty' => 1,
+                    'price' => (float) $o->amount,
+                ])->all();
+            }
+
+            return $single;
+        }
+
+        if ($payable instanceof ServiceOrder) {
+            $payable->loadMissing('service');
+            $single[0]['name'] = $payable->service?->name ?? 'Service Order';
+            $single[0]['detail'] = $payable->reference;
+        }
+
+        return $single;
+    }
+
+    /** Every Paystack charge here is initialised in naira. */
+    public const GATEWAY_CURRENCY = 'NGN';
+
+    /**
+     * Why Paystack's verify/webhook data does NOT match this payment, or
+     * null when it does. Paystack reports the amount in kobo and the
+     * currency it actually charged; a "success" status alone is not enough
+     * to mark an order paid.
+     *
+     * @param  array<string, mixed>  $data  Paystack's `data` object
+     */
+    public function gatewayMismatch(array $data): ?string
+    {
+        $expectedKobo = (int) round((float) $this->amount * 100);
+
+        if (! isset($data['amount']) || (int) $data['amount'] !== $expectedKobo) {
+            return 'amount mismatch: Paystack reported ' . ($data['amount'] ?? 'none') . " kobo, expected {$expectedKobo}";
+        }
+
+        $currency = strtoupper((string) ($data['currency'] ?? ''));
+
+        if ($currency !== self::GATEWAY_CURRENCY) {
+            return 'currency mismatch: Paystack reported ' . ($currency !== '' ? $currency : 'none') . ', expected ' . self::GATEWAY_CURRENCY;
+        }
+
+        return null;
+    }
+
+    /**
+     * Mark this payment successful from a Paystack verify/webhook `data`
+     * object — but only if its amount and currency match what we asked
+     * Paystack to charge. On a mismatch nothing is marked paid: the
+     * payment stays as it was, the discrepancy is logged and stored in
+     * meta.gateway_mismatch for staff to review, and false is returned.
+     * The callback, the webhook and the re-verify loop all go through
+     * here so they can't drift apart.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function markSuccessfulFromGateway(array $data): bool
+    {
+        if ($reason = $this->gatewayMismatch($data)) {
+            Log::error('Paystack payment not marked successful: ' . $reason, [
+                'payment_id' => $this->id,
+                'transaction_ref' => $this->transaction_ref,
+            ]);
+
+            $this->update(['meta' => array_merge($this->meta ?? [], [
+                'gateway_mismatch' => [
+                    'reason' => $reason,
+                    'gateway_amount' => $data['amount'] ?? null,
+                    'gateway_currency' => $data['currency'] ?? null,
+                    'at' => now()->toIso8601String(),
+                ],
+            ])]);
+
+            return false;
+        }
+
+        $this->markSuccessful(['gateway_response' => $data['gateway_response'] ?? null]);
+
+        return true;
+    }
+
+    /**
+     * Marks this payment successful and reflects that onto whatever it
+     * paid for. Called from both PaystackPaymentController::callback()
+     * (the browser return trip) and PaystackWebhookController::handle()
+     * (Paystack's server-to-server confirmation) — centralized here so
+     * the two entry points can't drift out of sync on what "paid"
+     * actually updates, which is exactly how this went wrong before:
+     * both call sites used to do `$payment->payable?->update(['paid' =>
+     * true])` directly and nothing else.
+     *
+     * That direct update was two bugs in one:
+     *   1. It never touched `status`, so a paid order stayed showing
+     *      'pending_payment' everywhere in the client portal even once
+     *      genuinely paid — status and paid are independent columns on
+     *      ServiceOrder, and only status drives what the portal displays.
+     *   2. For an Engagement specifically, it was a complete no-op:
+     *      Engagement no longer has real amount/paid/status columns at
+     *      all (see Engagement's own doc comment) — they're computed by
+     *      rolling up its serviceOrders — so `paid` isn't even in
+     *      Engagement::$fillable, and mass-assigning it there is
+     *      silently discarded, the same trap GoogleAuthController's
+     *      email_verified_at hit. Paying an Engagement's invoice has to
+     *      mean marking every one of its (non-cancelled) serviceOrders
+     *      paid individually — that's the only place "paid" and
+     *      "status" genuinely live.
+     *
+     * Idempotent — safe if both the callback and the webhook fire for
+     * the same payment; each caller already guards on
+     * `$payment->status !== 'success'` before calling this, but calling
+     * it twice wouldn't corrupt anything either.
+     */
+    public function markSuccessful(array $gatewayMeta = []): void
+    {
+        $this->update([
+            'status' => 'success',
+            'paid_at' => now(),
+            'meta' => array_merge($this->meta ?? [], $gatewayMeta),
+        ]);
+
+        $payable = $this->payable;
+
+        if ($payable === null) {
+            return;
+        }
+
+        if ($payable instanceof Engagement) {
+            // An add-on payment (see Client\CartController::storeIntake())
+            // creates the extra ServiceOrders here, on success only, so an
+            // abandoned checkout never leaves unpaid orders hanging off an
+            // otherwise-paid Engagement. They're created before the loop
+            // below so that loop marks them paid/in_progress like the rest.
+            $this->applyAddons($payable);
+
+            $payable->serviceOrders()
+                ->where('status', '!=', 'cancelled')
+                ->get()
+                ->each(function (ServiceOrder $order) {
+                    $attributes = ['paid' => true];
+                    if ($order->status === 'pending_payment') {
+                        $attributes['status'] = 'in_progress';
+                    }
+                    $order->update($attributes);
+                });
+
+            return;
+        }
+
+        $attributes = ['paid' => true];
+        if ($payable->status === 'pending_payment') {
+            $attributes['status'] = 'in_progress';
+        }
+        $payable->update($attributes);
+    }
+
+    /**
+     * Creates one ServiceOrder per service id in meta.addon_service_ids, at
+     * the price snapshotted in meta.addon_prices when checkout started (so
+     * the order amount always equals what was charged). Idempotent — the
+     * Paystack callback and webhook can both land here for one payment —
+     * via meta.addons_applied, checked again under a row lock.
+     */
+    protected function applyAddons(Engagement $engagement): void
+    {
+        $ids = $this->meta['addon_service_ids'] ?? [];
+
+        if (empty($ids) || ! empty($this->meta['addons_applied'])) {
+            return;
+        }
+
+        DB::transaction(function () use ($engagement, $ids) {
+            $fresh = static::query()->lockForUpdate()->find($this->id);
+
+            if (! $fresh || ! empty($fresh->meta['addons_applied'])) {
+                return;
+            }
+
+            $prices = $fresh->meta['addon_prices'] ?? [];
+
+            foreach (Service::whereIn('id', $ids)->get() as $service) {
+                ServiceOrder::create([
+                    'client_id' => $engagement->client_id,
+                    'engagement_id' => $engagement->id,
+                    'service_id' => $service->id,
+                    'status' => 'pending_payment',
+                    'amount' => $prices[$service->id] ?? $service->price,
+                    'paid' => false,
+                    'details' => ['documents_required' => 0, 'addon' => true],
+                ]);
+            }
+
+            $fresh->update(['meta' => array_merge($fresh->meta ?? [], ['addons_applied' => true])]);
+            $this->meta = $fresh->meta;
+        });
     }
 }

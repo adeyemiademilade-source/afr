@@ -5,7 +5,7 @@ import { Check, Loader2 } from 'lucide-react';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 import { cn } from '@/lib/utils';
-import { describeNotification, notificationIcon, timeAgo, type AppNotification } from '@/lib/notifications';
+import { describeNotification, notificationIcon, notificationUrl, timeAgo, type AppNotification } from '@/lib/notifications';
 
 type PaginationLink = {
     url: string | null;
@@ -128,7 +128,11 @@ export default function NotificationsIndex({ notifications, unreadCount, filters
                         return (
                             <button
                                 key={notification.id}
-                                onClick={() => markAsRead(notification)}
+                                onClick={() => {
+                                    markAsRead(notification);
+                                    const url = notificationUrl(notification);
+                                    if (url) router.visit(url);
+                                }}
                                 className={cn(
                                     'flex w-full items-start gap-3 border-b border-[#0A1F1C]/5 px-4 py-3.5 text-left transition-colors last:border-b-0 hover:bg-[#F7F9F8]',
                                     !notification.read_at && 'bg-[#373461]/[0.04]',

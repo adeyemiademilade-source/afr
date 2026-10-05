@@ -27,6 +27,11 @@ class Package extends Model
         'billing_cycle',
         'turnaround_estimate',
         'features',
+        // {"benefits": [...], "faqs": [...]} for the public package-
+        // detail page — see the migration that added this column and
+        // Admin\PackageController::decodeJsonField(). Same shape/
+        // convention as Service::page_extras.
+        'page_extras',
         'is_active',
         'is_featured',
         'sort_order',
@@ -35,6 +40,7 @@ class Package extends Model
     protected $casts = [
         'price' => 'decimal:2',
         'features' => 'array',
+        'page_extras' => 'array',
         'is_active' => 'boolean',
         'is_featured' => 'boolean',
     ];

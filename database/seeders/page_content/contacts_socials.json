@@ -1,0 +1,26 @@
+[
+  {
+    "icon": "Twitter",
+    "label": "X (Twitter)",
+    "href": "#",
+    "color": "#34325d"
+  },
+  {
+    "icon": "Linkedin",
+    "label": "LinkedIn",
+    "href": "#",
+    "color": "#34325d"
+  },
+  {
+    "icon": "Facebook",
+    "label": "Facebook",
+    "href": "#",
+    "color": "#34325d"
+  },
+  {
+    "icon": "Instagram",
+    "label": "Instagram",
+    "href": "#",
+    "color": "#34325d"
+  }
+]

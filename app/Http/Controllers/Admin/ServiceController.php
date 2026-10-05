@@ -32,7 +32,7 @@ class ServiceController extends Controller
 
         return Inertia::render('admin/services/Index', [
             'services' => $services,
-            'serviceTypes' => ServiceType::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'serviceTypes' => ServiceType::where('is_active', true)->orderBy('name')->get(['id', 'name', 'intake_schema']),
             'filters' => $request->only(['search', 'service_type_id']),
             'analytics' => $this->analytics(),
         ]);
@@ -76,6 +76,19 @@ class ServiceController extends Controller
             // match a real export.
             'icon' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
+            // Longer-form copy for the public service-detail page's
+            // "About this service" section — see the migration that
+            // added this column for why it's separate from the short
+            // `description` used in cards/nav/hero.
+            'detailed_description' => ['nullable', 'string'],
+            // Raw-JSON-textarea, {"benefits": [...], "faqs": [...]} —
+            // same "only validate that it parses" convention as
+            // intake_schema/search_override below, for the service-
+            // detail page's benefits grid / FAQ accordion sections. See
+            // the migration that added this column and Service::
+            // getPageBenefitsAttribute()/getPageFaqsAttribute() for the
+            // "missing or malformed degrades to an empty list" fallback.
+            'page_extras' => ['nullable', 'string', $this->validJsonRule()],
             // Nullable: some services (e.g. anything scoped after an
             // on-site or document assessment) can't be priced up front.
             // A null price means "determined per job" — see
@@ -99,6 +112,7 @@ class ServiceController extends Controller
             'reference' => $this->nextReference(),
             'slug' => Str::slug($validated['name']),
             'intake_schema' => $this->decodeIntakeSchema($validated['intake_schema'] ?? null),
+            'page_extras' => $this->decodeJsonField($validated['page_extras'] ?? null),
         ]);
 
         return back();
@@ -111,6 +125,8 @@ class ServiceController extends Controller
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'icon' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
+            'detailed_description' => ['nullable', 'string'],
+            'page_extras' => ['nullable', 'string', $this->validJsonRule()],
             'price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'intake_schema' => ['nullable', 'string', $this->validJsonRule()],
             'is_active' => ['boolean'],
@@ -123,6 +139,10 @@ class ServiceController extends Controller
 
         if (array_key_exists('intake_schema', $validated)) {
             $validated['intake_schema'] = $this->decodeIntakeSchema($validated['intake_schema']);
+        }
+
+        if (array_key_exists('page_extras', $validated)) {
+            $validated['page_extras'] = $this->decodeJsonField($validated['page_extras']);
         }
 
         $service->update($validated);
@@ -178,7 +198,7 @@ class ServiceController extends Controller
             json_decode($value, true);
 
             if (json_last_error() !== JSON_ERROR_NONE) {
-                $fail('The intake schema must be valid JSON.');
+                $fail('The ' . str_replace('_', ' ', $attribute) . ' must be valid JSON.');
             }
         };
     }
@@ -192,6 +212,23 @@ class ServiceController extends Controller
      * array cast json_encodes whatever it's given on save).
      */
     private function decodeIntakeSchema(?string $raw): ?array
+    {
+        if ($raw === null || trim($raw) === '') {
+            return null;
+        }
+
+        return json_decode($raw, true);
+    }
+
+    /**
+     * Same contract as decodeIntakeSchema() above, generalised for any
+     * other raw-JSON-textarea column on this table (currently just
+     * page_extras) — a blank textarea means "no extras", not "extras
+     * explicitly set to null" vs "unset" distinction like intake_schema
+     * has, since page_extras has no inherit-from-elsewhere fallback to
+     * preserve.
+     */
+    private function decodeJsonField(?string $raw): ?array
     {
         if ($raw === null || trim($raw) === '') {
             return null;

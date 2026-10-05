@@ -7,17 +7,30 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
-#[Fillable(['name', 'email', 'phone', 'password', 'role', 'google_id'])]
+#[Fillable([
+    'name', 'email', 'phone', 'password', 'role', 'google_id',
+    'username', 'avatar_path', 'date_of_birth', 'address', 'city', 'state', 'nationality', 'occupation',
+])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, TwoFactorAuthenticatable;
+
+    /**
+     * Serialized with every user (and so shared to the front end as
+     * auth.user.avatar, which UserInfo already reads).
+     *
+     * @var list<string>
+     */
+    protected $appends = ['avatar'];
 
     /**
      * Get the attributes that should be cast.
@@ -29,9 +42,21 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'disabled_at' => 'datetime',
+            'date_of_birth' => 'date:Y-m-d',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Public URL of the uploaded profile photo, or null when there isn't
+     * one (the UI then falls back to the user's initials).
+     */
+    protected function avatar(): Attribute
+    {
+        return Attribute::get(
+            fn () => $this->avatar_path ? Storage::disk('public')->url($this->avatar_path) : null,
+        );
     }
 
     public function hasRole(string $role): bool

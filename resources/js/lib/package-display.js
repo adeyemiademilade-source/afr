@@ -2,8 +2,51 @@ import {
   Check, FileText, Building2, Shield, Award, LayoutGrid, Receipt, Users,
   CreditCard, BadgeCheck, Stamp, Mail, FolderOpen, Globe2, Briefcase,
   Palette, Sparkles, Monitor, BookOpen, Wallet, Headphones, Calendar,
-  Plane, Megaphone, Lock, MapPin,
+  Plane, Megaphone, Lock, MapPin, Calculator, ReceiptText, Banknote,
+  Copyright, Gavel, Landmark, Handshake, FileBadge,
 } from "lucide-react";
+
+/**
+ * Category icon lookup, keyed by service_types.slug — the single copy
+ * both the nav dropdown (service-drop-down.jsx) and the full services
+ * page (services.tsx) resolve a category's icon from, since neither
+ * page's category list carries an icon of its own in the database
+ * (service_types has no icon column — only services do). Category
+ * names are a known, controlled set, so a fixed lookup here is fine;
+ * an unrecognised slug (a new category added in Admin > Service Types)
+ * just falls back to DEFAULT_CATEGORY_ICON rather than erroring.
+ */
+export const CATEGORY_ICONS = {
+  // corporate services catalogue
+  "address": MapPin,
+  "hr-operations": Users,
+  "accounting": Calculator,
+  "corporate-secretarial": FileText,
+  "tax-advisory-regularization": ReceiptText,
+  "corporate-banking": Banknote,
+  "intellectual-property-protection": Copyright,
+  "data-protection-governance": Lock,
+  "export-licence": Plane,
+  "free-trade-enterprise": Globe2,
+  "compliance-license-regulatory": Gavel,
+  "branding": Palette,
+  "digital-marketing": Megaphone,
+  // registration-type catalogue
+  "business-name": Building2,
+  "private-limited-company": Building2,
+  "public-limited-company": Landmark,
+  "limited-liability-partnership": Handshake,
+  "incorporated-trustees-ngo": Shield,
+  "trademark": Award,
+  "name-reservation": FileBadge,
+  "tin-vat": ReceiptText,
+  "virtual-address": MapPin,
+};
+export const DEFAULT_CATEGORY_ICON = FileText;
+
+export function iconForCategory(slug) {
+  return CATEGORY_ICONS[slug] ?? DEFAULT_CATEGORY_ICON;
+}
 
 /**
  * Card accent colours. Packages don't carry their own colour in the DB
@@ -65,6 +108,20 @@ export function billingCycleLabel(cycle) {
     default:
       return cycle ?? "";
   }
+}
+
+/**
+ * The "what's included" list for a package card — derived straight from
+ * the package's actual attached services (the same `services` relation
+ * admin manages under a package, via Admin\PackageServiceController /
+ * admin/packages/Show.tsx), instead of the separate `features` text
+ * column, which nothing in admin actually edits and can drift out of
+ * sync with what's really attached. Mirrors buildComparisonGroups below,
+ * which already builds the comparison table off real services for the
+ * same reason.
+ */
+export function packageServiceLabels(pkg) {
+  return (pkg.services ?? []).map((service) => service.name);
 }
 
 export function ctaForPackage(pkg) {
@@ -143,6 +200,7 @@ export function groupServicesByType(services) {
       groups.set(key, {
         id: type?.slug ?? "other",
         title: type?.name ?? "Other",
+        description: type?.description ?? null,
         sortOrder: type?.sort_order ?? 999,
         items: [],
       });

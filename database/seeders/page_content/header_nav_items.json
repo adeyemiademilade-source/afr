@@ -1,0 +1,233 @@
+[
+  {
+    "label": "About us",
+    "imgSrc": "LoanImg",
+    "groups": [
+      {
+        "heading": "Company",
+        "items": [
+          {
+            "icon": "Users",
+            "label": "About Formation",
+            "sub": "Our story since 2015",
+            "href": "/about"
+          },
+          {
+            "icon": "Users",
+            "label": "Meet the Team",
+            "sub": "30+ professionals nationwide",
+            "href": "/team"
+          },
+          {
+            "icon": "BookOpen",
+            "label": "Careers",
+            "sub": "Open roles at Formation",
+            "href": "/careers"
+          },
+          {
+            "icon": "Globe2",
+            "label": "Press & Media",
+            "sub": "News, logos & brand assets",
+            "href": "/press"
+          }
+        ]
+      }
+    ],
+    "cta": {
+      "label": "Learn about us",
+      "href": "/about"
+    }
+  },
+  {
+    "label": "Formation packages",
+    "imgSrc": "",
+    "groups": [
+      {
+        "heading": "Register a business",
+        "items": [
+          {
+            "icon": "FileText",
+            "label": "Business Name Registration",
+            "sub": "CAC cert in 24–48 hrs",
+            "href": "/business-registration#business-name"
+          },
+          {
+            "icon": "Building2",
+            "label": "Private Limited Company (Ltd)",
+            "sub": "Full RC incorporation",
+            "href": "/business-registration#private-ltd",
+            "badge": "Popular"
+          },
+          {
+            "icon": "Users",
+            "label": "Public Limited Company (Plc)",
+            "sub": "For publicly traded entities",
+            "href": "/business-registration#plc"
+          },
+          {
+            "icon": "Globe2",
+            "label": "Business Name Reservation",
+            "sub": "Check CAC availability instantly",
+            "href": "/business-registration#reservation"
+          }
+        ]
+      },
+      {
+        "heading": "More registration types",
+        "items": [
+          {
+            "icon": "Globe2",
+            "label": "Limited Liability Partnership (LLP)",
+            "sub": "Full incorporation",
+            "href": "/business-registration#llp"
+          },
+          {
+            "icon": "BookMarked",
+            "label": "Incorporated Trustee (NGO)",
+            "sub": "Non-profit & faith organisations",
+            "href": "/business-registration#ngo"
+          },
+          {
+            "icon": "Star",
+            "label": "Trademark Registration",
+            "sub": "Protect your brand",
+            "href": "/business-registration#trademark"
+          },
+          {
+            "icon": "FileText",
+            "label": "TIN & VAT Registration",
+            "sub": "Compliance for businesses",
+            "href": "/business-registration#tin-vat"
+          }
+        ]
+      },
+      {
+        "heading": "Compare plans",
+        "items": [
+          {
+            "icon": "LayoutGrid",
+            "label": "Package 01",
+            "sub": "Starter · ₦45,000/mo",
+            "href": "/packages"
+          },
+          {
+            "icon": "LayoutGrid",
+            "label": "Package 02",
+            "sub": "Growth · ₦120,000/mo",
+            "href": "/packages",
+            "badge": "Best value"
+          },
+          {
+            "icon": "LayoutGrid",
+            "label": "Package 03",
+            "sub": "Launch · ₦280,000/mo",
+            "href": "/packages"
+          }
+        ]
+      }
+    ],
+    "cta": {
+      "label": "See all packages",
+      "href": "/packages"
+    }
+  },
+  {
+    "label": "Services",
+    "slug": "services",
+    "imgSrc": "",
+    "groups": [],
+    "cta": {
+      "label": "View all services",
+      "href": "/services"
+    }
+  },
+  {
+    "label": "Resources",
+    "imgSrc": "SavingsImg",
+    "groups": [
+      {
+        "heading": "Learn",
+        "items": [
+          {
+            "icon": "BookOpen",
+            "label": "Blog & Business Guides",
+            "sub": "CAC tips, CAMA updates & more",
+            "href": "/blog"
+          },
+          {
+            "icon": "HelpCircle",
+            "label": "FAQs",
+            "sub": "Common questions answered",
+            "href": "/faqs"
+          },
+          {
+            "icon": "FileText",
+            "label": "Document Templates",
+            "sub": "Resolutions, letters & forms",
+            "href": "/document-templates"
+          }
+        ]
+      },
+      {
+        "heading": "Get help",
+        "items": [
+          {
+            "icon": "Phone",
+            "label": "Talk to an Advisor",
+            "sub": "Free 15-min consultation",
+            "href": "#book-call"
+          },
+          {
+            "icon": "Monitor",
+            "label": "Live Chat Support",
+            "sub": "Mon–Fri, 8am–6pm WAT",
+            "href": "/contacts"
+          },
+          {
+            "icon": "MapPin",
+            "label": "Visit an Office",
+            "sub": "Lagos · Abuja · Port Harcourt",
+            "href": "/contacts"
+          }
+        ]
+      }
+    ],
+    "cta": {
+      "label": "Browse resources",
+      "href": "/blog"
+    }
+  },
+  {
+    "label": "Contact us",
+    "imgSrc": "",
+    "groups": [
+      {
+        "heading": "Get in touch",
+        "items": [
+          {
+            "icon": "Phone",
+            "label": "Talk to an Advisor",
+            "sub": "Free 15-min consultation",
+            "href": "#book-call"
+          },
+          {
+            "icon": "Monitor",
+            "label": "Live Chat Support",
+            "sub": "Mon–Fri, 8am–6pm WAT",
+            "href": "/contacts"
+          },
+          {
+            "icon": "MapPin",
+            "label": "Visit an Office",
+            "sub": "Lagos · Abuja · Port Harcourt",
+            "href": "/contacts"
+          }
+        ]
+      }
+    ],
+    "cta": {
+      "label": "Contact us",
+      "href": "/contacts"
+    }
+  }
+]

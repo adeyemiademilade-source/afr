@@ -70,6 +70,19 @@ class ClientController extends Controller
             'advisor_id' => ['nullable', 'exists:advisors,id'],
         ]);
 
+        // Unassigning (null) is always allowed; assigning to an advisor
+        // requires their profile to be verified first — mirrors the
+        // vendor verification guard in JobAssignmentController::store.
+        if ($validated['advisor_id'] ?? null) {
+            $advisor = Advisor::findOrFail($validated['advisor_id']);
+
+            abort_if(
+                $advisor->verification_status !== 'verified',
+                422,
+                'This advisor cannot be assigned clients yet, pending a review of their profile.'
+            );
+        }
+
         $client->update(['advisor_id' => $validated['advisor_id'] ?? null]);
 
         return back()->with('status', 'Advisor assignment updated.');

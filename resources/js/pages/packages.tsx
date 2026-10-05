@@ -1,10 +1,14 @@
 import { Head } from "@inertiajs/react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Check, X, ArrowRight, Phone, ChevronDown, Star, Clock } from "lucide-react";
+import { Check, X, ArrowRight, Phone, ChevronDown, Star, Clock, CheckCircle2, ShoppingBag } from "lucide-react";
 import ScrollMeter from "@/components/ui/scroll-meter";
 import Header3 from "@/components/ui/header-3";
 import CTAFooter from "@/components/ui/cta-footer";
+import OrderModal from "@/components/ui/order-modal";
+import QuoteRequestModal from "@/components/ui/quote-request-modal";
+import BookCallModal from "@/components/ui/book-call-modal";
+import { buildPackageSnapshot, OrderWizardSnapshot } from "@/components/order-wizard";
 import {
   accentForIndex,
   iconForFeature,
@@ -13,7 +17,11 @@ import {
   formatNaira,
   buildComparisonGroups,
   distinctBillingCycles,
+  packageServiceLabels,
+  groupServicesByType,
 } from "@/lib/package-display";
+import { addPackageToCart, isPackageInCart, onCartChange } from "@/lib/cart";
+import CartSearchGate, { CartChecks, packageSearchRequirements, requiresSearch } from "@/components/client/cart-search-gate";
 
 /**
  * Formation — Packages Page
@@ -24,6 +32,15 @@ import {
 interface ServiceType {
   id: number;
   name: string;
+  slug?: string;
+  sort_order?: number;
+}
+
+interface IntakeQuestion {
+  key: string;
+  label: string;
+  type: "text" | "textarea" | "select";
+  options?: string[];
 }
 
 interface PackageService {
@@ -52,6 +69,14 @@ interface Package {
   savings_amount: number;
   savings_percent: number;
   services: PackageService[];
+  // The rest come from Package::$appends (see app/Models/Package.php) —
+  // needed by buildPackageSnapshot() (order-wizard.tsx) to work out
+  // which step a "Get started" click should land the wizard on.
+  service_type: string;
+  name_search_entity_type: string | null;
+  needs_domain_search: boolean;
+  intake_questions: unknown[];
+  intake_required_documents: { type: string; label: string; required?: boolean }[];
 }
 
 interface AddonService {
@@ -60,11 +85,17 @@ interface AddonService {
   description: string | null;
   price: number;
   service_type?: ServiceType | null;
+  // From Service::$appends (see app/Models/Service.php) — needed to
+  // collect answers per selected service in the quote-request modal.
+  intake_questions: IntakeQuestion[];
 }
 
 interface PackagesPageProps {
   packages: Package[];
   services: AddonService[];
+  sections?: {
+    hero?: { eyebrow?: string; title?: string; subtitle?: string };
+  };
 }
 
 // Animation Variants
@@ -105,7 +136,81 @@ function CellTick({ value }: { value: boolean }) {
   return <X size={15} strokeWidth={2} className="mx-auto text-white/18" />;
 }
 
-function PackageCard({ pkg, index }: { pkg: Package; index: number }) {
+/**
+ * "Add to cart" for a package — same component/flow as service-detail.tsx's
+ * AddToCartButton, and deliberately a SEPARATE path from "Get started"
+ * below rather than a replacement for it:
+ *   - "Get started" → the existing OrderWizard (OrderModal): collects
+ *     name/domain availability + every bundled service's intake
+ *     questions up front, then pays. Best when the visitor is ready to
+ *     commit to this one package right now.
+ *   - "Add to cart" → resources/js/lib/cart.js: no login needed to add,
+ *     browse more of the site, then check out from /cart whenever
+ *     ready (same "add freely as a guest" flow services already use).
+ *     Checkout order is add to cart → log in / create an account →
+ *     pay → answer intake questions afterward, in the client portal
+ *     (CartController::checkout()/intake() — see that controller's
+ *     doc comment for the full mechanics). A cart holds at most one
+ *     package at a time (see cart.js's doc comment for why), so adding
+ *     a second package here replaces whichever one was already in it.
+ *   - A package that needs a business-name or domain check can only be
+ *     added WITH that check (the server refuses it otherwise), so this
+ *     button opens CartSearchGate first — name and domain are settled
+ *     before payment, never asked again afterwards.
+ */
+function AddPackageToCartButton({ pkg, isFeatured, color }: { pkg: Package; isFeatured: boolean; color: string }) {
+  const [added, setAdded] = useState(false);
+  const [gateOpen, setGateOpen] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const requirements = packageSearchRequirements(pkg);
+
+  useEffect(() => {
+    setAdded(isPackageInCart(pkg.id));
+    return onCartChange(() => setAdded(isPackageInCart(pkg.id)));
+  }, [pkg.id]);
+
+  function addWith(checks: CartChecks = {}) {
+    setGateOpen(false);
+    setAddError(null);
+    addPackageToCart(pkg.id, checks.domain ?? null, checks.name ?? null, (message: string) => setAddError(message));
+  }
+
+  return (
+    <>
+    <button
+      type="button"
+      disabled={added}
+      onClick={() => (requiresSearch(requirements) ? setGateOpen(true) : addWith())}
+      className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-2xl border py-3 sm:py-3.5 text-[13.5px] sm:text-[14px] font-semibold transition-all active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed"
+      style={
+        added
+          ? { background: "transparent", color: isFeatured ? "rgba(255,255,255,0.45)" : "rgba(10,31,28,0.4)", borderColor: isFeatured ? "rgba(255,255,255,0.15)" : "rgba(10,31,28,0.12)" }
+          : { background: "transparent", color: isFeatured ? "#ffffff" : color, borderColor: isFeatured ? "rgba(255,255,255,0.35)" : color + "55" }
+      }
+    >
+      {added ? (
+        <>
+          <CheckCircle2 size={14} /> In cart
+        </>
+      ) : (
+        <>
+          <ShoppingBag size={14} /> Add to cart
+        </>
+      )}
+    </button>
+    {addError && (
+      <p role="alert" className="mt-2 text-center text-[12.5px] font-medium text-[#B3401F]">
+        {addError}
+      </p>
+    )}
+    {gateOpen && (
+      <CartSearchGate title={pkg.name} requirements={requirements} onConfirm={addWith} onClose={() => setGateOpen(false)} />
+    )}
+    </>
+  );
+}
+
+function PackageCard({ pkg, index, onGetStarted }: { pkg: Package; index: number; onGetStarted: (pkg: Package) => void }) {
   const isFeatured = pkg.is_featured;
   const color = accentForIndex(index);
   const number = String(index + 1).padStart(2, "0");
@@ -204,7 +309,7 @@ function PackageCard({ pkg, index }: { pkg: Package; index: number }) {
             What's included
           </p>
           <ul className="space-y-2.5">
-            {pkg.features.map((label) => {
+            {packageServiceLabels(pkg).map((label) => {
               const Icon = iconForFeature(label);
               return (
                 <li key={label} className="flex items-center gap-2.5">
@@ -222,12 +327,14 @@ function PackageCard({ pkg, index }: { pkg: Package; index: number }) {
 
         {/* CTA */}
         <button
+          onClick={() => onGetStarted(pkg)}
           className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 sm:py-4 text-[14px] sm:text-[15px] font-semibold transition-all hover:opacity-90 active:scale-[0.98] cursor-pointer"
           style={isFeatured ? { background: "transparent", color: "#ffffff", border: "1px solid #ffffff" } : { background: color, color: "#ffffff" }}
         >
           {ctaForPackage(pkg)}
           <ArrowRight size={15} />
         </button>
+        <AddPackageToCartButton pkg={pkg} isFeatured={isFeatured} color={color} />
         <p className="mt-2.5 text-center text-[11px]" style={{ color: isFeatured ? "rgba(255,255,255,0.25)" : "rgba(10,31,28,0.30)" }}>
           All statutory fees included · No hidden charges
         </p>
@@ -236,10 +343,45 @@ function PackageCard({ pkg, index }: { pkg: Package; index: number }) {
   );
 }
 
-export default function PackagesPage({ packages, services }: PackagesPageProps) {
+export default function PackagesPage({ packages, services, sections }: PackagesPageProps) {
+  const hero = sections?.hero;
+
+  const DEFAULT_PACKAGES_HEADING = {
+    eyebrow: 'Choose your package',
+    title: 'One price. Everything included.',
+    subtitle: "Every Formation package includes all statutory fees, courier delivery of your documents, and free lifetime customer support — no surprises, no add-ons you didn't agree to.",
+  };
+  const packagesHeading = sections?.packages_heading?.title ? sections.packages_heading : DEFAULT_PACKAGES_HEADING;
+
+  const DEFAULT_COMPARISON_HEADING = {
+    eyebrow: 'Compare packages',
+    title: 'Full feature comparison',
+    subtitle: 'Every included service across all packages — grouped by category.',
+  };
+  const comparisonHeading = sections?.comparison_heading?.title ? sections.comparison_heading : DEFAULT_COMPARISON_HEADING;
+
+  const DEFAULT_ADDONS_HEADING = {
+    eyebrow: 'Services marketplace',
+    title: 'Need something more?',
+    subtitle: 'Every business is different. Customise your package by adding any of the services below — our team will build a bespoke quote tailored to your exact needs.',
+  };
+  const addonsHeading = sections?.addons_heading?.title ? sections.addons_heading : DEFAULT_ADDONS_HEADING;
+
   const [compareOpen, setCompareOpen] = useState(false);
   const [selectedAddons, setSelectedAddons] = useState<number[]>([]);
   const [cycleFilter, setCycleFilter] = useState<string | null>(null);
+  const [orderModalOpen, setOrderModalOpen] = useState(false);
+  const [orderSeed, setOrderSeed] = useState<OrderWizardSnapshot | null>(null);
+
+  // "Get started" on a package card — skips the wizard's intro/catalog
+  // steps entirely and opens it straight on whatever step comes after
+  // this package is selected (name-search, package-questions, or
+  // review), same as if the client had picked it from the catalog step
+  // themselves. See buildPackageSnapshot()'s doc comment.
+  function startPackageOrder(pkg: Package) {
+    setOrderSeed(buildPackageSnapshot(pkg));
+    setOrderModalOpen(true);
+  }
 
   const availableCycles = useMemo(() => distinctBillingCycles(packages), [packages]);
   const visiblePackages = useMemo(
@@ -253,7 +395,15 @@ export default function PackagesPage({ packages, services }: PackagesPageProps) 
     setSelectedAddons((prev) => (prev.includes(id) ? prev.filter((a) => a !== id) : [...prev, id]));
   }
 
-  const selectedAddonNames = services.filter((s) => selectedAddons.includes(s.id)).map((s) => s.name);
+  const selectedServiceObjects = useMemo(
+    () => services.filter((s) => selectedAddons.includes(s.id)),
+    [services, selectedAddons]
+  );
+  const selectedAddonNames = selectedServiceObjects.map((s) => s.name);
+  const serviceGroups = useMemo(() => groupServicesByType(services), [services]);
+
+  const [quoteModalOpen, setQuoteModalOpen] = useState(false);
+  const [bookCallOpen, setBookCallOpen] = useState(false);
 
   return (
     <>
@@ -261,14 +411,19 @@ export default function PackagesPage({ packages, services }: PackagesPageProps) 
         <link rel="preconnect" href="https://fonts.bunny.net" />
         <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
       </Head>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
-        * { font-family: 'Poppins', sans-serif; }
-      `}</style>
-
       <div className="font-sans antialiased bg-white overflow-x-hidden">
         <ScrollMeter containerRef={null} />
         <Header3 />
+
+        {hero?.title && (
+          <section className="mx-auto max-w-3xl px-4 pt-14 pb-2 text-center sm:px-6 sm:pt-20 lg:px-10">
+            {hero.eyebrow && <SectionEyebrow label={hero.eyebrow} />}
+            <h1 className="font-serif text-2xl text-[#373461] sm:text-3xl md:text-4xl font-bold sm:font-semibold">{hero.title}</h1>
+            {hero.subtitle && (
+              <p className="mx-auto mt-3 max-w-xl text-sm text-[#373461]/65 sm:text-[15px]">{hero.subtitle}</p>
+            )}
+          </section>
+        )}
 
         {/* ════════════════════════════
             PACKAGE CARDS
@@ -281,10 +436,10 @@ export default function PackagesPage({ packages, services }: PackagesPageProps) 
             variants={fadeInUp}
             className="mb-8 text-center"
           >
-            <SectionEyebrow label="Choose your package" />
-            <h2 className="font-serif text-2xl sm:text-3xl md:text-4xl font-semibold text-[#373461]">One price. Everything included.</h2>
+            <SectionEyebrow label={packagesHeading.eyebrow} />
+            <h2 className="font-serif text-2xl sm:text-3xl md:text-4xl text-[#373461] font-bold sm:font-semibold">{packagesHeading.title}</h2>
             <p className="mx-auto mt-3 max-w-xl text-sm sm:text-[15px] text-[#373461]/65 px-2">
-              Every Formation package includes all statutory fees, courier delivery of your documents, and free lifetime customer support — no surprises, no add-ons you didn't agree to.
+              {packagesHeading.subtitle}
             </p>
 
             {availableCycles.length > 1 && (
@@ -321,7 +476,7 @@ export default function PackagesPage({ packages, services }: PackagesPageProps) 
               className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 items-stretch"
             >
               {visiblePackages.map((pkg, i) => (
-                <PackageCard key={pkg.id} pkg={pkg} index={i} />
+                <PackageCard key={pkg.id} pkg={pkg} index={i} onGetStarted={startPackageOrder} />
               ))}
             </motion.div>
           )}
@@ -340,9 +495,13 @@ export default function PackagesPage({ packages, services }: PackagesPageProps) 
                 Book a free 15-minute advisory call and our team will recommend the right option for your business stage and goals.
               </p>
             </div>
-            <a href="#" className="shrink-0 flex items-center justify-center w-full sm:w-auto gap-2 rounded-full border border-[#373461]/30 bg-[#373461]/5 px-6 py-3 text-xs sm:text-[14px] font-semibold text-[#373461] transition-all hover:bg-[#373461]/10">
+            <button
+              type="button"
+              onClick={() => setBookCallOpen(true)}
+              className="shrink-0 flex items-center justify-center w-full sm:w-auto gap-2 rounded-full border border-[#373461]/30 bg-[#373461]/5 px-6 py-3 text-xs sm:text-[14px] font-semibold text-[#373461] transition-all hover:bg-[#373461]/10"
+            >
               <Phone size={14} /> Book a free call
-            </a>
+            </button>
           </motion.div>
         </section>
 
@@ -357,11 +516,11 @@ export default function PackagesPage({ packages, services }: PackagesPageProps) 
               viewport={{ once: true, margin: "-50px" }}
               variants={fadeInUp}
             >
-              <SectionEyebrow light label="Compare packages" />
+              <SectionEyebrow light label={comparisonHeading.eyebrow} />
               <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-white sm:text-4xl">Full feature comparison</h2>
-                  <p className="mt-2 max-w-xl text-xs sm:text-[15px] text-white/50">Every included service across all packages — grouped by category.</p>
+                  <h2 className="font-serif text-2xl sm:text-3xl text-white sm:text-4xl font-bold sm:font-semibold">{comparisonHeading.title}</h2>
+                  <p className="mt-2 max-w-xl text-xs sm:text-[15px] text-white/50">{comparisonHeading.subtitle}</p>
                 </div>
                 <button
                   onClick={() => setCompareOpen((v) => !v)}
@@ -442,6 +601,7 @@ export default function PackagesPage({ packages, services }: PackagesPageProps) 
                   {visiblePackages.map((pkg, i) => (
                     <div key={pkg.id} className="flex items-center justify-center border-l border-white/10 px-4 py-4">
                       <button
+                        onClick={() => startPackageOrder(pkg)}
                         className="flex items-center gap-1.5 rounded-full px-4 py-2 text-[12px] font-semibold transition-all hover:scale-105 cursor-pointer"
                         style={pkg.is_featured ? { background: "#D4A954", color: "#373461" } : { border: `1px solid ${accentForIndex(i)}50`, color: accentForIndex(i) }}
                       >
@@ -471,47 +631,53 @@ export default function PackagesPage({ packages, services }: PackagesPageProps) 
             viewport={{ once: true, margin: "-50px" }}
             variants={fadeInUp}
           >
-            <SectionEyebrow label="Services marketplace" />
+            <SectionEyebrow label={addonsHeading.eyebrow} />
             <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#373461] sm:text-4xl">Need something more?</h2>
+                <h2 className="font-serif text-2xl sm:text-3xl text-[#373461] sm:text-4xl font-bold sm:font-semibold">{addonsHeading.title}</h2>
                 <p className="mt-2 max-w-xl text-xs sm:text-[15px] text-[#373461]/60">
-                  Every business is different. Customise your package by adding any of the services below — our team will build a bespoke quote tailored to your exact needs.
+                  {addonsHeading.subtitle}
                 </p>
               </div>
               {selectedAddons.length > 0 && (
                 <div className="shrink-0 flex items-center gap-3">
                   <span className="rounded-full bg-[#373461]/10 px-3 py-1 text-xs sm:text-[13px] font-semibold text-[#373461]">{selectedAddons.length} selected</span>
-                  <a href="#" className="flex items-center gap-1.5 rounded-full bg-[#373461] px-5 py-2.5 text-xs sm:text-[13px] font-semibold text-white transition hover:bg-[#09573F]">
+                  <button onClick={() => setQuoteModalOpen(true)} className="flex items-center gap-1.5 rounded-full bg-[#373461] px-5 py-2.5 text-xs sm:text-[13px] font-semibold text-white transition hover:bg-[#09573F] cursor-pointer">
                     Get custom quote <ArrowRight size={13} />
-                  </a>
+                  </button>
                 </div>
               )}
             </div>
 
-            <div className="flex flex-wrap gap-2.5 sm:gap-3">
-              {services.map((service) => {
-                const Icon = iconForFeature(service.name);
-                const isSelected = selectedAddons.includes(service.id);
-                const color = "#373461";
-                return (
-                  <button
-                    key={service.id}
-                    onClick={() => toggleAddon(service.id)}
-                    className="flex items-center gap-2 rounded-full border px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-[13px] font-semibold transition-all duration-150 cursor-pointer"
-                    style={{
-                      background: isSelected ? color + "12" : "#FFFFFF",
-                      borderColor: isSelected ? color : "rgba(10,31,28,0.12)",
-                      color: isSelected ? color : "rgba(10,31,28,0.70)",
-                      boxShadow: isSelected ? `0 0 0 1px ${color}` : "0 1px 4px rgba(10,31,28,0.05)",
-                    }}
-                  >
-                    <Icon size={14} style={{ color: isSelected ? color : "rgba(10,31,28,0.40)" }} />
-                    <span>{service.name}</span>
-                    {isSelected && <Check size={12} strokeWidth={2.5} style={{ color }} />}
-                  </button>
-                );
-              })}
+            <div className="columns-1 gap-4 sm:columns-2 sm:gap-5 lg:columns-3 xl:columns-4">
+              {serviceGroups.map((group) => (
+                <div key={group.id} className="mb-4 break-inside-avoid rounded-2xl border border-[#373461]/10 bg-white p-4 sm:mb-5 sm:p-4.5">
+                  <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wide text-[#373461]/45">{group.title}</p>
+                  <div className="flex flex-col gap-1">
+                    {group.items.map((service) => {
+                      const Icon = iconForFeature(service.name);
+                      const isSelected = selectedAddons.includes(service.id);
+                      const color = "#373461";
+                      return (
+                        <button
+                          key={service.id}
+                          onClick={() => toggleAddon(service.id)}
+                          className="flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-xs sm:text-[13px] font-semibold transition-all duration-150 cursor-pointer"
+                          style={{
+                            background: isSelected ? color + "12" : "transparent",
+                            borderColor: isSelected ? color : "transparent",
+                            color: isSelected ? color : "rgba(10,31,28,0.70)",
+                          }}
+                        >
+                          <Icon size={14} className="shrink-0" style={{ color: isSelected ? color : "rgba(10,31,28,0.40)" }} />
+                          <span className="flex-1 truncate">{service.name}</span>
+                          {isSelected && <Check size={12} strokeWidth={2.5} className="shrink-0" style={{ color }} />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
 
             {selectedAddons.length > 0 && (
@@ -523,9 +689,9 @@ export default function PackagesPage({ packages, services }: PackagesPageProps) 
                     </p>
                     <p className="mt-0.5 text-xs sm:text-[13px] text-[#373461]/60">{selectedAddonNames.join(" · ")}</p>
                   </div>
-                  <a href="#" className="shrink-0 flex items-center justify-center gap-2 rounded-full bg-[#373461] px-6 py-3 text-xs sm:text-[14px] font-semibold text-white transition hover:bg-[#09573F]">
+                  <button onClick={() => setQuoteModalOpen(true)} className="shrink-0 flex items-center justify-center gap-2 rounded-full bg-[#373461] px-6 py-3 text-xs sm:text-[14px] font-semibold text-white transition hover:bg-[#09573F] cursor-pointer">
                     Request custom quote <ArrowRight size={14} />
-                  </a>
+                  </button>
                 </div>
               </div>
             )}
@@ -585,6 +751,14 @@ export default function PackagesPage({ packages, services }: PackagesPageProps) 
         </section>
       </div>
       <CTAFooter />
+
+      {orderModalOpen && (
+        <OrderModal initialSnapshot={orderSeed} onClose={() => setOrderModalOpen(false)} />
+      )}
+      {quoteModalOpen && (
+        <QuoteRequestModal services={selectedServiceObjects} onClose={() => setQuoteModalOpen(false)} />
+      )}
+      {bookCallOpen && <BookCallModal onClose={() => setBookCallOpen(false)} />}
     </>
   );
 }

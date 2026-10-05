@@ -1,0 +1,37 @@
+[
+  {
+    "id": "all",
+    "label": "All",
+    "color": "#373461"
+  },
+  {
+    "id": "formation",
+    "label": "Business Formation",
+    "color": "#373461"
+  },
+  {
+    "id": "compliance",
+    "label": "Compliance & Law",
+    "color": "#373461"
+  },
+  {
+    "id": "tax",
+    "label": "Tax & Finance",
+    "color": "#373461"
+  },
+  {
+    "id": "branding",
+    "label": "Branding & Digital",
+    "color": "#373461"
+  },
+  {
+    "id": "operations",
+    "label": "Operations & HR",
+    "color": "#373461"
+  },
+  {
+    "id": "growth",
+    "label": "Growth & Strategy",
+    "color": "#373461"
+  }
+]

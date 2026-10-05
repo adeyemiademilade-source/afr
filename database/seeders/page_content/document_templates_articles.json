@@ -1,0 +1,157 @@
+[
+  {
+    "id": 1,
+    "category": "formation",
+    "featured": true,
+    "title": "Business Name vs Private Limited Company: Which One Does Your Nigerian Business Actually Need?",
+    "excerpt": "It is the most common question we receive at Formation: should I register a business name or incorporate a limited liability company? The answer depends on your liability appetite, your funding ambitions, and what your clients and partners expect to see — and getting it wrong costs both time and money to fix.",
+    "author": {
+      "name": "Adewale Okafor",
+      "role": "CEO, Formation",
+      "initials": "AO",
+      "color": "#373461"
+    },
+    "date": "18 June 2025",
+    "readTime": "8 min read",
+    "views": "4,821",
+    "photo": "https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&fit=crop&w=1200&q=80",
+    "tags": [
+      "Business Name",
+      "Private Limited Company",
+      "CAC",
+      "CAMA 2020"
+    ],
+    "body": [
+      {
+        "type": "para",
+        "text": "It is the most common question we receive at Formation: should I register a business name or incorporate a limited liability company? The answer is not one-size-fits-all. It depends on your liability appetite, your funding ambitions, the sectors you intend to operate in, and what your clients and partners expect to see when they conduct due diligence on your business."
+      },
+      {
+        "type": "heading",
+        "text": "What is a Business Name?"
+      },
+      {
+        "type": "para",
+        "text": "A business name registration under Part B of the Companies and Allied Matters Act (CAMA) 2020 creates a legally recognised trading identity for a sole trader or an informal partnership of up to 20 persons. It does not create a separate legal entity — the business and its owner remain legally indistinguishable. This means that if your business incurs a debt or is sued, your personal assets (your savings, your car, your home) are at risk."
+      },
+      {
+        "type": "para",
+        "text": "Business name registration is the fastest and least expensive route to legal business identity in Nigeria. Formation can complete the process in 24–48 working hours. You receive a Certificate of Registration, gain the authority to open a corporate bank account, issue invoices under your business name, and operate commercially under CAC-protected branding."
+      },
+      {
+        "type": "heading",
+        "text": "What is a Private Limited Company?"
+      },
+      {
+        "type": "para",
+        "text": "A Private Limited Company (Ltd) incorporated under Part A of CAMA 2020 creates a separate legal entity — a company that is legally distinct from its founders. The company can own property, enter contracts, sue and be sued, and continue to exist regardless of changes in ownership or management. Most importantly, the personal assets of directors and shareholders are protected from company debts up to the amount of their unpaid share capital."
+      },
+      {
+        "type": "para",
+        "text": "Incorporation requires more documentation — a Memorandum and Articles of Association, director and shareholder particulars, share allotment records — and typically takes 5–7 working days through Formation. The cost is higher than a business name registration, but the benefits are substantially greater for any business with growth ambitions."
+      },
+      {
+        "type": "heading",
+        "text": "How to Choose"
+      },
+      {
+        "type": "list",
+        "items": [
+          "Choose a Business Name if you are a sole trader, freelancer, or artisan starting out — the cost is low, the process is fast, and the legal formality is proportionate to your current scale.",
+          "Choose a Private Limited Company if you intend to raise external investment, apply for a bank loan, tender for government or institutional contracts, hire employees formally, or operate in a regulated sector such as financial services, healthcare, or technology.",
+          "Consider future needs: converting a business name to a limited company later is possible but requires a full new incorporation. Starting as a company from day one avoids this transition cost.",
+          "Check what your clients expect: many corporate and government procurement processes specifically require suppliers to be incorporated entities with RC numbers."
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "The Bottom Line"
+      },
+      {
+        "type": "para",
+        "text": "For most serious entrepreneurs with growth ambitions, the Private Limited Company is the right structure from the start. The incremental cost of incorporation over business name registration is small relative to the commercial advantages it unlocks. If you are genuinely just testing an idea at minimal cost and scale, a business name is a reasonable starting point — but have a plan to incorporate before you begin engaging institutional clients or seeking external capital."
+      },
+      {
+        "type": "cta",
+        "text": "Ready to register? Formation handles business name registrations from ₦15,000 and Private Limited Company incorporations from ₦65,000 — all CAC fees included."
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "category": "compliance",
+    "featured": false,
+    "title": "CAMA 2020: The Key Changes Every Nigerian Business Owner Must Understand",
+    "excerpt": "The Companies and Allied Matters Act 2020 overhauled the legal framework governing Nigerian companies in the most significant way since 1990. Single-member companies are now permitted. The common seal is no longer mandatory. Annual general meetings can be held virtually. Here is what changed — and what it means for your business.",
+    "author": {
+      "name": "Chidinma Nwosu",
+      "role": "Head of Corporate Services",
+      "initials": "CN",
+      "color": "#1A3A5C"
+    },
+    "date": "5 June 2025",
+    "readTime": "12 min read",
+    "views": "3,204",
+    "photo": "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=800&q=80",
+    "tags": [
+      "CAMA 2020",
+      "Compliance",
+      "Company Law",
+      "CAC"
+    ],
+    "body": [
+      {
+        "type": "para",
+        "text": "The Companies and Allied Matters Act 2020 — signed into law by President Muhammadu Buhari on 7 August 2020 — replaced the original CAMA enacted in 1990. The reform was long overdue: Nigeria's corporate legal framework had become outdated relative to regional peers and international best practice. Here are the changes that matter most for Nigerian business owners."
+      },
+      {
+        "type": "heading",
+        "text": "1. Single-Member Companies Are Now Permitted"
+      },
+      {
+        "type": "para",
+        "text": "Under the old CAMA, a minimum of two subscribers was required to incorporate a Private Limited Company. CAMA 2020 removed this requirement, allowing a single individual to form and own a private limited company entirely. This is a significant change for sole entrepreneurs who previously had to bring in a nominal second shareholder simply to satisfy the registration requirement."
+      },
+      {
+        "type": "heading",
+        "text": "2. The Common Seal Is No Longer Mandatory"
+      },
+      {
+        "type": "para",
+        "text": "CAMA 2020 makes the company seal optional for private limited companies. Documents that previously required a seal can now be executed by a director and the company secretary (or two directors) signing in their own names on behalf of the company. However, many Nigerian banks and government agencies continue to request sealed documents — so Formation still recommends procuring a seal as a matter of practical convenience."
+      },
+      {
+        "type": "heading",
+        "text": "3. Virtual AGMs Are Permitted"
+      },
+      {
+        "type": "para",
+        "text": "Shareholders' meetings, including Annual General Meetings, can now be held electronically under CAMA 2020 — by video conference, telephone, or any other electronic platform — provided all participants can hear one another simultaneously. This codifies what many companies were doing informally during the COVID-19 pandemic and makes physical AGMs optional for private companies."
+      },
+      {
+        "type": "heading",
+        "text": "4. Small Companies Are Exempt from Audits"
+      },
+      {
+        "type": "para",
+        "text": "Small companies — defined as those with annual turnover of not more than ₦120 million and a net asset value of not more than ₦60 million — are now exempt from the mandatory statutory audit requirement under certain conditions. This reduces the compliance burden for early-stage businesses, though companies seeking bank financing or investor funding will still typically need audited accounts."
+      },
+      {
+        "type": "heading",
+        "text": "5. NGO Registration Requirements Updated"
+      },
+      {
+        "type": "para",
+        "text": "CAMA 2020 made significant changes to the Incorporated Trustee framework governing NGOs, churches, mosques, and charitable organisations. Trustees are now required to disclose their beneficial ownership details to the CAC, and the Commission has enhanced powers to investigate and deregister organisations found to be operating contrary to their stated objects."
+      },
+      {
+        "type": "heading",
+        "text": "What This Means For You"
+      },
+      {
+        "type": "para",
+        "text": "If your company was incorporated before August 2020, you should review your existing MEMART and statutory registers against CAMA 2020's requirements. Many provisions of the old Act are superseded, and companies that fail to adapt risk non-compliance. Formation offers CAMA 2020 compliance audits that identify gaps and provide a structured remediation plan."
+      }
+    ]
+  }
+]

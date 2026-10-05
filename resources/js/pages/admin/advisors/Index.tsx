@@ -1,4 +1,5 @@
 import { Head, Link, router, useForm } from "@inertiajs/react";
+import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Modal from "@/components/admin/modal";
 import Pagination from "@/components/admin/pagination";
@@ -10,6 +11,24 @@ import { route } from "ziggy-js";
 
 const STATUS_OPTIONS = ["active", "inactive", "suspended"];
 const STATUS_COLOR = { active: "#373461", inactive: "rgba(10,31,28,0.5)", suspended: "#B3401F" };
+
+type VerificationStatus = "pending" | "verified" | "rejected";
+
+// Onboarding review status — mirrors the vendor onboarding workflow
+// (admin/vendors/Index.tsx): an invited advisor completes their own
+// profile at /admin/my-advisor-profile, and admin verifies/rejects it
+// here before they're treated as fully onboarded.
+const VERIFICATION_LABEL: Record<VerificationStatus, string> = {
+  pending: "Pending review",
+  verified: "Verified",
+  rejected: "Changes requested",
+};
+
+const VERIFICATION_COLOR: Record<VerificationStatus, string> = {
+  pending: "bg-[#C9A227]/10 text-[#8a6d16]",
+  verified: "bg-[#373461]/10 text-[#373461]",
+  rejected: "bg-[#B3401F]/10 text-[#B3401F]",
+};
 
 // Floating label field — shared across the create/edit forms so every input
 // gets the same "pull up" label behaviour (label sits inside the field until
@@ -59,6 +78,8 @@ function FloatingSelect({
   onChange,
   options,
   className = "",
+  placeholder,
+  required = false,
 }: {
   id: string;
   label: string;
@@ -66,15 +87,23 @@ function FloatingSelect({
   onChange: (value: string) => void;
   options: string[];
   className?: string;
+  placeholder?: string;
+  required?: boolean;
 }) {
   return (
     <div className={`relative ${className}`}>
       <select
         id={id}
         value={value}
+        required={required}
         onChange={(e) => onChange(e.target.value)}
         className="peer w-full rounded-lg border border-[#0A1F1C]/12 bg-white px-3 pb-2 pt-5 text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
       >
+        {placeholder && (
+          <option value="" disabled>
+            {placeholder}
+          </option>
+        )}
         {options.map((o) => (
           <option key={o} value={o}>
             {o}
@@ -93,9 +122,9 @@ function FloatingSelect({
 
 function statCard(label: string, value: string | number, accent?: string) {
   return (
-    <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white px-4 py-3.5">
-      <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">{label}</div>
-      <div className="mt-1 text-[22px] font-semibold" style={accent ? { color: accent } : undefined}>
+    <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white px-3 py-2.5 md:px-4 md:py-3.5">
+      <div className="text-[10px] uppercase tracking-wide text-[#0A1F1C]/40 md:text-[11px]">{label}</div>
+      <div className="mt-0.5 text-lg font-semibold md:mt-1 md:text-[22px]" style={accent ? { color: accent } : undefined}>
         {value}
       </div>
     </div>
@@ -156,7 +185,7 @@ function exportAdvisorsCsv(advisors: any[]) {
 
   const rows = advisors.map((a) => [
     a.reference,
-    a.name,
+    a.user?.name || "",
     a.title,
     a.department || "",
     a.location || "",
@@ -182,7 +211,7 @@ function exportAdvisorsPdf(advisors: any[], analytics: { total: number; active: 
   const headers = ["Reference", "Name", "Title", "Department", "Location", "Status", "Active Cases", "Max Cases"];
   const rows = advisors.map((a) => [
     a.reference,
-    a.name,
+    a.user?.name || "—",
     a.title,
     a.department || "—",
     a.location || "—",
@@ -219,12 +248,24 @@ function exportAdvisorsPdf(advisors: any[], analytics: { total: number; active: 
   doc.save(`advisors-${stamp}.pdf`);
 }
 
-export default function Index({ advisors }: { advisors: any }) {
+export default function Index({ advisors, jobTitles, departments }: { advisors: any; jobTitles: string[]; departments: string[] }) {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(null);
 
   const createForm = useForm({ name: "", email: "", title: "", department: "", location: "", max_cases: 20 });
   const editForm = useForm({ title: "", department: "", location: "", status: "active", max_cases: 20 });
+
+  function verifyAdvisor(advisor: any) {
+    router.patch(route("admin.advisors.verify", advisor.id), {}, { preserveScroll: true });
+  }
+
+  function rejectAdvisor(advisor: any) {
+    const verification_notes = window.prompt(
+      "What should this advisor fix before their profile is verified?"
+    );
+    if (!verification_notes) return;
+    router.patch(route("admin.advisors.reject", advisor.id), { verification_notes }, { preserveScroll: true });
+  }
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -252,7 +293,7 @@ export default function Index({ advisors }: { advisors: any }) {
     const active = list.filter((a: any) => a.status === "active").length;
     const inactive = list.filter((a: any) => a.status === "inactive").length;
     const suspended = list.filter((a: any) => a.status === "suspended").length;
-    const activeCases = list.reduce((sum: number, a: any) => sum + (a.active_engagements_count || 0), 0);
+    const activeCases = list.reduce((sum: number, a: any) => sum + (a.open_cases_count ?? a.active_engagements_count ?? 0), 0);
     const capacity = list.reduce((sum: number, a: any) => sum + (a.max_cases || 0), 0);
     const utilization = capacity > 0 ? Math.round((activeCases / capacity) * 100) : 0;
 
@@ -297,7 +338,14 @@ export default function Index({ advisors }: { advisors: any }) {
     <>
         <Head title="Advisors" />
 
-        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mb-3 md:mb-5">
+            <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">Advisors</h1>
+            <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">
+                Onboard, verify, and manage the advisors handling client cases and consultations.
+            </p>
+        </div>
+
+        <div className="mb-4 grid grid-cols-3 gap-2 md:mb-5 md:gap-3 lg:grid-cols-6">
             {statCard("Total advisors", analytics.total)}
             {statCard("Active", analytics.active, STATUS_COLOR.active)}
             {statCard("Inactive", analytics.inactive, STATUS_COLOR.inactive)}
@@ -306,18 +354,18 @@ export default function Index({ advisors }: { advisors: any }) {
             {statCard("Utilization", `${analytics.utilization}%`, "#373461")}
         </div>
 
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-1 flex-wrap items-center gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 md:mb-4 md:gap-3">
+            <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:flex-1">
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search name, reference, title, department…"
-                  className="w-full max-w-xs rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
+                  className="w-full rounded-xl border border-[#0A1F1C]/12 bg-white px-3 py-1.5 md:max-w-xs text-[12.5px] md:px-3.5 md:py-2 md:text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
                 />
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
+                  className="min-w-[8.5rem] flex-1 rounded-xl border border-[#0A1F1C]/12 bg-white px-2.5 py-1.5 text-[12.5px] text-[#0A1F1C] md:min-w-0 md:flex-none md:px-3.5 md:py-2 md:text-[13.5px] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
                 >
                   <option value="all">All statuses</option>
                   {STATUS_OPTIONS.map((s) => (
@@ -334,19 +382,19 @@ export default function Index({ advisors }: { advisors: any }) {
                 )}
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="order-first ml-auto flex items-center gap-2 md:order-none md:ml-0 md:gap-3">
                 <ExportMenu
                   onCsv={() => exportAdvisorsCsv(filteredAdvisors)}
                   onPdf={() => exportAdvisorsPdf(filteredAdvisors, analytics)}
                 />
-                <button onClick={() => setCreating(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
-                Add advisor
+                <button onClick={() => setCreating(true)} className="rounded-xl bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px]">
+                Invite advisor
                 </button>
             </div>
         </div>
 
         <div className="overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white">
-            <table className="w-full text-left text-[13.5px]">
+            <ResponsiveTable>
             <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
                 <tr>
                 <th className="px-4 py-3">Reference</th>
@@ -355,50 +403,86 @@ export default function Index({ advisors }: { advisors: any }) {
                 <th className="px-4 py-3">Department</th>
                 <th className="px-4 py-3">Caseload</th>
                 <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Onboarding</th>
                 <th className="px-4 py-3"></th>
                 </tr>
             </thead>
             <tbody>
                 {filteredAdvisors.length === 0 && (
                 <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-[#0A1F1C]/40">
+                    <td colSpan={8} className="px-4 py-8 text-center text-[#0A1F1C]/40">
                     No advisors match these filters.
                     </td>
                 </tr>
                 )}
                 {filteredAdvisors.map((a) => (
                 <tr key={a.id} className="border-b border-[#0A1F1C]/6 last:border-0">
-                    <td className="px-4 py-3 font-medium">{a.reference}</td>
-                    <td className="px-4 py-3">{a.name}</td>
-                    <td className="px-4 py-3">{a.title}</td>
-                    <td className="px-4 py-3">{a.department || "—"}</td>
-                    <td className="px-4 py-3">{a.active_engagements_count} / {a.max_cases}</td>
-                    <td className="px-4 py-3">
+                    <td data-cell="title" className="px-4 py-3 font-medium">{a.reference}</td>
+                    <td data-cell="meta" data-label="Name" className="px-4 py-3">{a.user?.name || "—"}</td>
+                    <td data-cell="meta" data-label="Title" className="px-4 py-3">{a.title}</td>
+                    <td data-cell="meta" data-label="Department" className="px-4 py-3">{a.department || "—"}</td>
+                    <td data-cell="meta" data-label="Caseload" className="px-4 py-3">{a.open_cases_count ?? a.active_engagements_count} / {a.max_cases}</td>
+                    <td data-cell="status" className="px-4 py-3">
                     <span className="text-[13px] font-semibold" style={{ color: STATUS_COLOR[a.status] }}>{a.status}</span>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                    <div className="flex justify-end gap-3">
-                        <button onClick={() => openEdit(a)} className="font-semibold text-[#0A1F1C]/60">Edit</button>
-                        <button onClick={() => destroy(a)} className="font-semibold text-[#B3401F]">Delete</button>
+                    <td data-cell="meta" data-label="Onboarding" className="px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-end gap-2 md:justify-start">
+                        <span
+                        className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium md:px-2.5 md:py-1 md:text-[11px] ${VERIFICATION_COLOR[a.verification_status as VerificationStatus]}`}
+                        title={a.verification_status === "rejected" ? a.verification_notes ?? undefined : undefined}
+                        >
+                        {VERIFICATION_LABEL[a.verification_status as VerificationStatus]}
+                        </span>
+                        {a.verification_status !== "verified" && (
+                        <button
+                            onClick={() => verifyAdvisor(a)}
+                            title="Verify"
+                            className="text-[11.5px] font-semibold text-[#373461] hover:underline"
+                        >
+                            Verify
+                        </button>
+                        )}
+                        {a.verification_status === "pending" && (
+                        <button
+                            onClick={() => rejectAdvisor(a)}
+                            title="Send back for changes"
+                            className="text-[11.5px] font-semibold text-[#B3401F] hover:underline"
+                        >
+                            Reject
+                        </button>
+                        )}
                     </div>
+                    </td>
+                    <td data-cell="actions" className="px-4 py-3 text-right">
+                    <RowActions
+                        label={`Actions for ${a.reference}`}
+                        actions={[
+                            { label: "Edit", onClick: () => openEdit(a) },
+                            { label: "Delete", tone: "danger", onClick: () => destroy(a) },
+                        ]}
+                    />
                     </td>
                 </tr>
                 ))}
             </tbody>
-            </table>
+            </ResponsiveTable>
         </div>
 
         {creating && (
-            <Modal title="Add advisor" onClose={() => setCreating(false)}>
+            <Modal title="Invite advisor" onClose={() => setCreating(false)}>
+            <p className="mb-3 text-[12.5px] text-[#0A1F1C]/50">
+                A password-setup email is sent right away. The advisor fills in the rest of their
+                profile (location, bio, photo) themselves, and it lands here for review once submitted.
+            </p>
             <form onSubmit={submitCreate} className="grid grid-cols-2 gap-3">
                 <FloatingField id="create-name" label="Full name" className="col-span-2" required value={createForm.data.name} onChange={(v) => createForm.setData("name", v)} />
                 <FloatingField id="create-email" label="Email" type="email" className="col-span-2" required value={createForm.data.email} onChange={(v) => createForm.setData("email", v)} />
-                <FloatingField id="create-title" label="Title" value={createForm.data.title} onChange={(v) => createForm.setData("title", v)} />
-                <FloatingField id="create-department" label="Department" value={createForm.data.department} onChange={(v) => createForm.setData("department", v)} />
+                <FloatingSelect id="create-title" label="Title" required placeholder="Select title…" options={jobTitles ?? []} value={createForm.data.title} onChange={(v) => createForm.setData("title", v)} />
+                <FloatingSelect id="create-department" label="Department" placeholder="Select department…" options={departments ?? []} value={createForm.data.department} onChange={(v) => createForm.setData("department", v)} />
                 <FloatingField id="create-location" label="Location" value={createForm.data.location} onChange={(v) => createForm.setData("location", v)} />
                 <FloatingField id="create-max-cases" label="Max cases" type="number" value={createForm.data.max_cases} onChange={(v) => createForm.setData("max_cases", v)} />
                 <button disabled={createForm.processing} className="col-span-2 rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
-                {createForm.processing ? "Saving…" : "Save advisor"}
+                {createForm.processing ? "Sending invite…" : "Send invite"}
                 </button>
             </form>
             </Modal>
@@ -407,12 +491,12 @@ export default function Index({ advisors }: { advisors: any }) {
         {editing && (
             <Modal title={`Edit ${editing.reference}`} onClose={() => setEditing(null)}>
             <form onSubmit={submitEdit} className="space-y-3">
-                <FloatingField id="edit-title" label="Title" value={editForm.data.title} onChange={(v) => editForm.setData("title", v)} />
-                <FloatingField id="edit-department" label="Department" value={editForm.data.department} onChange={(v) => editForm.setData("department", v)} />
+                <FloatingSelect id="edit-title" label="Title" placeholder="Select title…" options={jobTitles ?? []} value={editForm.data.title} onChange={(v) => editForm.setData("title", v)} />
+                <FloatingSelect id="edit-department" label="Department" placeholder="Select department…" options={departments ?? []} value={editForm.data.department} onChange={(v) => editForm.setData("department", v)} />
                 <FloatingField id="edit-location" label="Location" value={editForm.data.location} onChange={(v) => editForm.setData("location", v)} />
                 <FloatingSelect id="edit-status" label="Status" value={editForm.data.status} onChange={(v) => editForm.setData("status", v)} options={STATUS_OPTIONS} />
                 <FloatingField id="edit-max-cases" label="Max cases" type="number" value={editForm.data.max_cases} onChange={(v) => editForm.setData("max_cases", v)} />
-                <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+                <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50">
                 {editForm.processing ? "Saving…" : "Save changes"}
                 </button>
             </form>

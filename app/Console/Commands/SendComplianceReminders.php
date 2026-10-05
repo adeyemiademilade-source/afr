@@ -2,9 +2,13 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\UserRole;
 use App\Models\ComplianceObligation;
+use App\Models\User;
+use App\Notifications\ComplianceObligationAttentionNotification;
 use App\Notifications\ComplianceObligationDueNotification;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Notification;
 
 class SendComplianceReminders extends Command
 {
@@ -21,14 +25,21 @@ class SendComplianceReminders extends Command
             ->get()
             ->filter(fn (ComplianceObligation $obligation) => $this->shouldRemind($obligation));
 
+        // Admin/staff review side — see Admin\DashboardController::
+        // attention()'s 'compliance_overdue'/'compliance_due_soon' cards.
+        // Same throttle window as the client reminders below (reusing
+        // last_reminder_sent_at rather than adding a second tracking
+        // column), just a different audience and copy.
+        $reviewers = User::whereIn('role', [UserRole::Admin->value, UserRole::Staff->value])->get();
+
         foreach ($obligations as $obligation) {
             $user = $obligation->client?->user;
 
-            if (! $user) {
-                continue;
+            if ($user) {
+                $user->notify(new ComplianceObligationDueNotification($obligation));
             }
 
-            $user->notify(new ComplianceObligationDueNotification($obligation));
+            Notification::send($reviewers, new ComplianceObligationAttentionNotification($obligation));
 
             $obligation->increment('reminder_count');
             $obligation->update(['last_reminder_sent_at' => now()]);

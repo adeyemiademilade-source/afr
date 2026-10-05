@@ -1,6 +1,5 @@
 import type { PropsWithChildren } from 'react';
 import { usePage } from '@inertiajs/react';
-import Heading from '@/components/heading';
 import ChatWidget from '@/components/chat-widget';
 
 // Unlike AdminLayout, this doesn't need a secondary filtered nav:
@@ -16,12 +15,7 @@ export default function ClientLayout({ children, page }: PropsWithChildren<{ pag
 
     return (
         <div className="px-4 py-6 overflow-y-auto">
-            <Heading
-                title={page ? page.charAt(0).toUpperCase() + page.slice(1) : 'Portal'}
-                description={`Manage your ${page ? page.toLowerCase() : 'portal'} details`}
-            />
-
-            <section className="max-w-full space-y-12 overflow-y-auto">
+            <section className="w-full max-w-6xl mx-auto space-y-12 overflow-y-auto">
                 {children}
             </section>
 

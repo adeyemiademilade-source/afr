@@ -61,6 +61,25 @@ class PackageSeeder extends Seeder
                 'billing_cycle' => 'one_time',
                 'turnaround_estimate' => '5–7 working days',
                 'is_featured' => true,
+                // Sample page_extras — feeds package-detail.tsx's
+                // benefits grid / FAQ accordion for this package (the
+                // one the "Formation packages" nav's "Compare plans"
+                // group links to first, via header-3.jsx's
+                // withLivePricing). Other packages are left without
+                // page_extras; their detail pages simply skip those two
+                // sections, same fallback services without one already
+                // use.
+                'page_extras' => [
+                    'benefits' => [
+                        ['title' => 'Fully compliant filing', 'body' => 'Every document is prepared and filed by a qualified professional, checked against current CAC requirements before submission.'],
+                        ['title' => 'One flat price', 'body' => 'No hidden charges — statutory fees, filing, and delivery are all included in the price shown.'],
+                        ['title' => 'Lifetime business support', 'body' => 'Free ongoing support for this business even after registration is complete, not just during onboarding.'],
+                    ],
+                    'faqs' => [
+                        ['q' => 'How long does incorporation take?', 'a' => 'Most Private Limited Company incorporations complete within 5–7 working days of us receiving all required documents.'],
+                        ['q' => 'What if my chosen name is rejected?', 'a' => 'We rerun the CAC name search at no extra charge and file with your next preferred name.'],
+                    ],
+                ],
                 'features' => [
                     'CAC name search & reservation',
                     'Memorandum & Articles of Association',

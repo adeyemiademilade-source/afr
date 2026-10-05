@@ -12,6 +12,8 @@ import {
 import ScrollMeter from "@/components/ui/scroll-meter";
 import Header3 from "@/components/ui/header-3";
 import CTAFooter from '@/components/ui/cta-footer';
+import BookCallModal from "@/components/ui/book-call-modal";
+import OrderModal from "@/components/ui/order-modal";
 import { checkBusinessNameAvailability } from "../lib/checkBusinessName";
 
 /* ══════════════════════════════════════════════════════════
@@ -358,9 +360,16 @@ export const ENTITY_TYPES = [
 ];
 
 /* ══════════════════════════════════════════════════════════
-   REGISTRATION STEPS
+   REGISTRATION STEPS — fallback content, used only if this page
+   hasn't been seeded/edited in the pages module yet (see
+   PageContentSeeder / Admin > Website Pages > Business Registration).
 ══════════════════════════════════════════════════════════ */
-const STEPS = [
+const DEFAULT_HERO = {
+  eyebrow: "Business Registration",
+  title: "Register your business in Nigeria",
+};
+
+const DEFAULT_STEPS = [
   {
     number: "01",
     color: "#373461",
@@ -401,7 +410,7 @@ const STEPS = [
 /* ══════════════════════════════════════════════════════════
    COMPARISON TABLE DATA
 ══════════════════════════════════════════════════════════ */
-const COMPARE_ROWS = [
+const DEFAULT_COMPARE_ROWS = [
   { attribute: "Legal personality",     bn: "None",             ltd: "Separate entity",  llp: "Separate entity",  ngo: "Separate entity"  },
   { attribute: "Personal liability",    bn: "Unlimited",        ltd: "Limited",          llp: "Limited",          ngo: "Limited"          },
   { attribute: "Minimum members",       bn: "1",                ltd: "1 director",       llp: "2 partners",       ngo: "2 trustees"       },
@@ -783,7 +792,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 sm:p-6"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-4 sm:p-6"
       onMouseDown={onClose}
     >
       <div className="absolute inset-0 bg-[#0A1F1C]/60 backdrop-blur-sm" />
@@ -1052,7 +1061,10 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                         className="mt-0.5 h-4 w-4 rounded border-[#0A1F1C]/25"
                       />
                       <span>
-                        I agree to the Terms of Service and Privacy Policy.
+                        I agree to the{' '}
+                        <a href="/terms-of-service" onClick={(e) => e.stopPropagation()} className="font-medium underline hover:text-[#0A1F1C]">Terms of Service</a>{' '}
+                        and{' '}
+                        <a href="/privacy-policy" onClick={(e) => e.stopPropagation()} className="font-medium underline hover:text-[#0A1F1C]">Privacy Policy</a>.
                       </span>
                     </label>
                   </div>
@@ -1312,6 +1324,42 @@ function EntityDetail({ entity }: { entity: any }) {
    MAIN PAGE
 ══════════════════════════════════════════════════════════ */
 export default function RegisterBusinessPage() {
+  const { sections } = usePage().props as any;
+  const [bookCallOpen, setBookCallOpen] = useState(false);
+  // "Start your registration" (the how-it-works CTA pair, alongside
+  // "Speak to an advisor — free") opens the same OrderModal the header's
+  // "Order a service" button and the footer CTA mount. No
+  // initialSnapshot: this page sells every entity type, so the wizard
+  // starts at its own intro/catalog step rather than jumping into a
+  // pre-picked package the way pricing-section.jsx's per-card "Get
+  // started" does via buildPackageSnapshot().
+  const [orderModalOpen, setOrderModalOpen] = useState(false);
+
+  const HERO = sections?.hero?.title ? sections.hero : DEFAULT_HERO;
+  const STEPS = sections?.steps?.length ? sections.steps : DEFAULT_STEPS;
+  const COMPARE_ROWS = sections?.compare_rows?.length ? sections.compare_rows : DEFAULT_COMPARE_ROWS;
+
+  const DEFAULT_ENTITY_HEADING = {
+    eyebrow: 'Choose your entity type',
+    title: 'Which business structure is right for you?',
+    subtitle: "Select an entity type below to see a full description, what's included, and the registration process.",
+  };
+  const ENTITY_HEADING = sections?.entity_heading?.title ? sections.entity_heading : DEFAULT_ENTITY_HEADING;
+
+  const DEFAULT_STEPS_HEADING = {
+    eyebrow: 'How it works',
+    title: 'Five steps from search to certificate',
+    subtitle: "Every Formation engagement follows the same transparent process — no surprises, no delays that weren't caused by the CAC.",
+  };
+  const STEPS_HEADING = sections?.steps_heading?.title ? sections.steps_heading : DEFAULT_STEPS_HEADING;
+
+  const DEFAULT_COMPARE_HEADING = {
+    eyebrow: 'Compare structures',
+    title: 'Key differences at a glance',
+    subtitle: 'Comparing the four most commonly registered entity types in Nigeria.',
+  };
+  const COMPARE_HEADING = sections?.compare_heading?.title ? sections.compare_heading : DEFAULT_COMPARE_HEADING;
+
   const [activeEntity, setActiveEntity] = useState(() => {
     if (typeof window === "undefined") return "business-name";
     return new URLSearchParams(window.location.search).get("entity") || "business-name";
@@ -1334,10 +1382,10 @@ export default function RegisterBusinessPage() {
             <AnimateOnScroll animation="fade-up">
               <div className="flex items-center gap-2 mb-4 sm:mb-5">
                 <span className="h-px w-8 bg-white/60" />
-                <span className="text-xs font-semibold uppercase tracking-widest text-white/60">Business Registration</span>
+                <span className="text-xs font-semibold uppercase tracking-widest text-white/60">{HERO.eyebrow}</span>
               </div>
-              <h1 className="font-serif text-3xl sm:text-5xl lg:text-[3.75rem] leading-[1.12] sm:leading-[1.08] tracking-tight text-white max-w-3xl">
-                Register your business in Nigeria
+              <h1 className="font-serif text-[1.75rem] sm:text-5xl lg:text-[3.75rem] leading-[1.12] sm:leading-[1.08] tracking-tight text-white max-w-3xl font-bold sm:font-normal">
+                {HERO.title}
               </h1>   
             </AnimateOnScroll>
 
@@ -1353,12 +1401,12 @@ export default function RegisterBusinessPage() {
         {/* ENTITY TYPE SELECTOR */}
         <section className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16 lg:px-10 lg:py-20">
           <AnimateOnScroll animation="fade-up">
-            <SectionEyebrow label="Choose your entity type" />
-            <h2 className="mb-2 font-serif text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#0A1F1C]">
-              Which business structure is right for you?
+            <SectionEyebrow label={ENTITY_HEADING.eyebrow} />
+            <h2 className="mb-2 font-serif text-2xl sm:text-3xl lg:text-4xl text-[#0A1F1C] font-bold sm:font-semibold">
+              {ENTITY_HEADING.title}
             </h2>
             <p className="mb-8 sm:mb-10 max-w-xl text-sm sm:text-[15px] text-[#0A1F1C]/55">
-              Select an entity type below to see a full description, what's included, and the registration process.
+              {ENTITY_HEADING.subtitle}
             </p>
           </AnimateOnScroll>
 
@@ -1390,12 +1438,12 @@ export default function RegisterBusinessPage() {
         <section className="bg-gray-800">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16 lg:px-10 lg:py-20">
             <AnimateOnScroll animation="fade-up">
-              <SectionEyebrow light label="How it works" />
-              <h2 className="mb-3 font-serif text-2xl sm:text-3xl lg:text-4xl font-semibold text-white">
-                Five steps from search to certificate
+              <SectionEyebrow light label={STEPS_HEADING.eyebrow} />
+              <h2 className="mb-3 font-serif text-2xl sm:text-3xl lg:text-4xl text-white font-bold sm:font-semibold">
+                {STEPS_HEADING.title}
               </h2>
               <p className="mb-10 sm:mb-14 max-w-xl text-sm sm:text-[15px] text-white/55">
-                Every Formation engagement follows the same transparent process — no surprises, no delays that weren't caused by the CAC.
+                {STEPS_HEADING.subtitle}
               </p>
             </AnimateOnScroll>
 
@@ -1473,12 +1521,20 @@ export default function RegisterBusinessPage() {
 
             <AnimateOnScroll animation="zoom-in" delay={200}>
               <div className="mt-10 sm:mt-14 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
-                <a href="#" className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-blue-500 px-7 py-3.5 text-sm sm:text-[15px] font-semibold text-white hover:bg-blue-600 transition-colors">
+                <button
+                  type="button"
+                  onClick={() => setOrderModalOpen(true)}
+                  className="w-full sm:w-auto flex cursor-pointer items-center justify-center gap-2 rounded-full bg-blue-500 px-7 py-3.5 text-sm sm:text-[15px] font-semibold text-white hover:bg-blue-600 transition-colors"
+                >
                   Start your registration <ArrowRight size={15} />
-                </a>
-                <a href="#" className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full border border-white/20 px-7 py-3.5 text-sm sm:text-[15px] font-medium text-white hover:bg-white/10 transition-colors">
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBookCallOpen(true)}
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full border border-white/20 px-7 py-3.5 text-sm sm:text-[15px] font-medium text-white hover:bg-white/10 transition-colors"
+                >
                   <Phone size={15} /> Speak to an advisor — free
-                </a>
+                </button>
               </div>
             </AnimateOnScroll>
           </div>
@@ -1487,14 +1543,14 @@ export default function RegisterBusinessPage() {
         {/* COMPARISON TABLE */}
         <section className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16 lg:px-10 lg:py-20">
           <AnimateOnScroll animation="fade-up">
-            <SectionEyebrow label="Compare structures" />
+            <SectionEyebrow label={COMPARE_HEADING.eyebrow} />
             <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
-                <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#0A1F1C]">
-                  Key differences at a glance
+                <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl text-[#0A1F1C] font-bold sm:font-semibold">
+                  {COMPARE_HEADING.title}
                 </h2>
                 <p className="mt-2 text-sm sm:text-[15px] text-[#0A1F1C]/55">
-                  Comparing the four most commonly registered entity types in Nigeria.
+                  {COMPARE_HEADING.subtitle}
                 </p>
               </div>
               <button
@@ -1558,6 +1614,9 @@ export default function RegisterBusinessPage() {
       </div>
 
       <CTAFooter />
+
+      {bookCallOpen && <BookCallModal onClose={() => setBookCallOpen(false)} />}
+      {orderModalOpen && <OrderModal onClose={() => setOrderModalOpen(false)} />}
     </>
   );
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\GuardsVendorMutations;
 use App\Models\Client;
 use App\Models\Engagement;
 use App\Models\Location;
@@ -26,6 +27,8 @@ use Inertia\Response;
  */
 class VirtualAddressOrderController extends Controller
 {
+    use GuardsVendorMutations;
+
     private const TYPE_SLUG = 'virtual-address';
 
     public const SUB_STATUSES = ['active', 'expiring_soon', 'expired'];
@@ -66,6 +69,8 @@ class VirtualAddressOrderController extends Controller
 
     public function index(Request $request): Response
     {
+        $this->denyVendor();
+
         $orders = $this->baseQuery()
             ->with(['client:id,name', 'service:id,name,price'])
             ->when($request->filled('status'), function ($query) use ($request) {
@@ -114,6 +119,8 @@ class VirtualAddressOrderController extends Controller
 
     public function show(ServiceOrder $virtualAddressOrder): Response
     {
+        $this->assertVendorOwnsRecord($virtualAddressOrder);
+
         $virtualAddressOrder->load(['client', 'engagement', 'advisor', 'service']);
         $this->attachLocation($virtualAddressOrder);
 
@@ -124,6 +131,8 @@ class VirtualAddressOrderController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->denyVendor();
+
         $validated = $request->validate([
             'client_id' => ['required', 'exists:clients,id'],
             'engagement_id' => ['nullable', 'exists:engagements,id'],
@@ -166,6 +175,8 @@ class VirtualAddressOrderController extends Controller
 
     public function update(Request $request, ServiceOrder $virtualAddressOrder): RedirectResponse
     {
+        $this->assertVendorOwnsRecord($virtualAddressOrder);
+
         $validated = $request->validate([
             'status' => ['sometimes', 'required', 'in:pending_payment,' . implode(',', self::SUB_STATUSES) . ',cancelled'],
             'location_id' => ['nullable', 'exists:locations,id'],
@@ -198,6 +209,8 @@ class VirtualAddressOrderController extends Controller
 
     public function destroy(ServiceOrder $virtualAddressOrder): RedirectResponse
     {
+        $this->denyVendor();
+
         $virtualAddressOrder->delete();
 
         return back();
@@ -211,6 +224,8 @@ class VirtualAddressOrderController extends Controller
      */
     public function renew(ServiceOrder $virtualAddressOrder): RedirectResponse
     {
+        $this->assertVendorOwnsRecord($virtualAddressOrder);
+
         $details = $virtualAddressOrder->details ?? [];
         $months = $this->planMonths($details['plan'] ?? 'annual');
 

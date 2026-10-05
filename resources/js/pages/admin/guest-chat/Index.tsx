@@ -20,8 +20,11 @@ export default function GuestIndex({ conversations: initial, advisorId, isAdmin 
     <>
       <Head title="Website Visitor Chats" />
 
-      <div className="mb-4">
-        <h1 className="text-[16px] font-semibold">Website visitor chats</h1>
+      <div className="mb-3 md:mb-4">
+        <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">Website Visitor Chats</h1>
+        <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">
+          Live chats started by visitors on the marketing site.
+        </p>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white">
@@ -58,3 +61,9 @@ export default function GuestIndex({ conversations: initial, advisorId, isAdmin 
     </>
   );
 }
+
+GuestIndex.layout = {
+  breadcrumbs: [
+    { title: "Guest chat", href: "/admin/guest-chat" },
+  ],
+};

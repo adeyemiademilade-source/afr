@@ -7,12 +7,14 @@ use App\Http\Controllers\Controller;
 use App\Models\BrandingOrder;
 use App\Models\DigitalMarketingOrder;
 use App\Models\Engagement;
+use App\Support\SessionCart;
 use App\Models\Payment;
 use App\Models\VirtualAddressOrder;
 use App\Services\PaystackService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use App\Models\ServiceOrder;
+use Symfony\Component\HttpFoundation\Response;
 
 class PaystackPaymentController extends Controller
 {
@@ -26,7 +28,7 @@ class PaystackPaymentController extends Controller
      * virtual-address CTA modal goes through initializePaystackPayment()
      * directly from the relevant store() method instead of this action.
      */
-    public function initialize(Request $request, string $type, int $id): RedirectResponse
+    public function initialize(Request $request, string $type, int $id): Response
     {
         abort_unless(array_key_exists($type, Payment::PAYABLE_TYPES), 404);
 
@@ -58,13 +60,11 @@ class PaystackPaymentController extends Controller
                     ->withErrors(['payment' => 'Could not verify payment: ' . $e->getMessage()]);
             }
 
-            if ($data['status'] === 'success') {
-                $payment->update([
-                    'status' => 'success',
-                    'paid_at' => now(),
-                    'meta' => array_merge($payment->meta ?? [], ['gateway_response' => $data['gateway_response'] ?? null]),
-                ]);
-                $payment->payable?->update(['paid' => true]);
+            if (($data['status'] ?? null) === 'success') {
+                if (! $payment->markSuccessfulFromGateway($data)) {
+                    return redirect($this->returnRoute($payment))
+                        ->withErrors(['payment' => "We received your payment, but the amount didn't match this order, so it has been held for review. Please contact support quoting reference {$payment->transaction_ref}."]);
+                }
             } else {
                 $payment->update(['status' => 'failed']);
 
@@ -73,14 +73,35 @@ class PaystackPaymentController extends Controller
             }
         }
 
+        // A paid cart checkout empties what it bought from the session
+        // cart (anything left — e.g. a quote-only service — stays).
+        if ($payment->payable_type === Engagement::class && $payment->payable?->source === 'cart') {
+            SessionCart::forgetPurchased($payment->payable->loadMissing('serviceOrders'));
+        }
+
         return redirect($this->returnRoute($payment))->with('status', 'Payment confirmed.');
     }
 
     
+    /**
+     * An Engagement created from the public cart checkout (see
+     * CartController::checkout()) is routed to the post-payment intake
+     * step (CartController::intake()) instead of the business-
+     * registration show page, which assumes wizard-collected fields a
+     * cart Engagement never has yet.
+     *
+     * Identified by engagements.source === 'cart' — package_id alone no
+     * longer works, since a cart can now hold a package. The
+     * package_id === null fallback covers cart Engagements created
+     * before that column existed.
+     */
     protected function returnRoute(Payment $payment): string
     {
         return match ($payment->payable_type) {
-            Engagement::class => route('portal.business-registration.show', $payment->payable_id),
+            Engagement::class => $payment->payable
+                && ($payment->payable->source === 'cart' || $payment->payable->package_id === null)
+                ? route('portal.cart.intake', $payment->payable_id)
+                : route('portal.business-registration.show', $payment->payable_id),
             BrandingOrder::class => route('portal.branding-orders.show', $payment->payable_id),
             VirtualAddressOrder::class => route('portal.virtual-address.show', $payment->payable_id),
             DigitalMarketingOrder::class => route('portal.digital-marketing.show', $payment->payable_id),

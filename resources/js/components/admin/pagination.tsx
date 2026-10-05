@@ -21,7 +21,7 @@ export default function Pagination({ paginator }: { paginator?: Paginator | null
   if (!paginator || paginator.last_page <= 1) return null;
 
   return (
-    <div className="mt-4 flex items-center justify-between text-[13px] text-[#0A1F1C]/50">
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#0A1F1C]/50 md:mt-4 md:text-[13px]">
       <span>
         Showing {paginator.from}–{paginator.to} of {paginator.total}
       </span>
@@ -31,7 +31,7 @@ export default function Pagination({ paginator }: { paginator?: Paginator | null
             key={i}
             href={link.url || "#"}
             preserveScroll
-            className={`rounded-lg px-3 py-1.5 ${
+            className={`rounded-lg px-2.5 py-1 md:px-3 md:py-1.5 ${
               link.active
                 ? "bg-[#262444] text-white"
                 : link.url

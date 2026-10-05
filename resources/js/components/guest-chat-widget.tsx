@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { useEchoPublic } from "@laravel/echo-react";
+import BookCallModal from "@/components/ui/book-call-modal";
 
 const STORAGE_KEY = "guest_chat_session";
 const FAQ_URL = "/faq"; // adjust to your actual FAQ route
@@ -75,6 +76,7 @@ export default function GuestChatWidget() {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [advisorTyping, setAdvisorTyping] = useState(false);
+  const [bookCallOpen, setBookCallOpen] = useState(false);
   const openRef = useRef(open);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTypingSentRef = useRef(0);
@@ -256,8 +258,22 @@ export default function GuestChatWidget() {
     }
   }
 
+  // Mobile launcher is 44px (sm+: 56px). bottom-[7px] on mobile; bottom-5
+  // (20px) on sm+ is unchanged.
+  // Note: this moves the mobile launcher's centre to 29.5px from the bottom
+  // edge, so it's no longer level with ScrollMeter's back-to-top button
+  // (fixed at a 48px centre, bottom: 24px in scroll-meter.jsx) on mobile —
+  // only sm+ still lines up. Say the word if you'd like that re-synced.
+  //
+  // z-index: the closed launcher stays at z-50 (below the header, cookie
+  // banner and mobile nav). Once the chat box is open it is lifted to z-[75]
+  // so it floats above the sticky header (z-[70] in header-3.jsx) instead of
+  // sliding underneath it, while staying below the z-[80] modals/dropdowns.
   return (
-    <div className="fixed bottom-5 right-5 z-50" style={{ colorScheme: "light" }}>
+    <div
+      className={`fixed bottom-[7px] right-5 sm:bottom-5 ${open ? "z-[75]" : "z-50"}`}
+      style={{ colorScheme: "light" }}
+    >
       {session && (
         <GuestChannelListener
           conversationId={session.conversation_id}
@@ -267,26 +283,30 @@ export default function GuestChatWidget() {
       )}
 
       {!open ? (
-        <div className="flex items-center gap-3">
-          <span className="rounded-full bg-white px-3 py-1.5 text-[12.5px] font-semibold text-[#0A1F1C] shadow-lg">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => setBookCallOpen(true)}
+            className="rounded-full bg-white px-2.5 py-1 text-[11.5px] sm:px-3 sm:py-1.5 sm:text-[12.5px] font-semibold text-[#0A1F1C] shadow-lg transition hover:bg-white/90"
+          >
             Talk to an Advisor now!
-          </span>
+          </button>
           <button
             onClick={togglePanel}
-            className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#373461] text-white shadow-lg transition-transform hover:scale-105"
+            className="relative flex h-11 w-11 shrink-0 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-[#373461] text-white shadow-lg transition-transform hover:scale-105"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-6 w-6">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5 sm:h-6 sm:w-6">
               <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
             </svg>
             {unread > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#DC2626] px-1 text-[11px] font-semibold text-white">
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] sm:h-5 sm:min-w-[20px] sm:text-[11px] font-semibold text-white">
                 {unread}
               </span>
             )}
           </button>
         </div>
       ) : (
-        <div className="flex h-[420px] w-80 flex-col rounded-2xl border border-[#0A1F1C]/10 bg-white shadow-xl">
+        <div className="flex h-[380px] w-72 flex-col rounded-2xl border border-[#0A1F1C]/10 bg-white shadow-xl sm:h-[420px] sm:w-80 max-sm:fixed max-sm:inset-x-3 max-sm:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] max-sm:h-[min(78dvh,540px)] max-sm:w-auto max-sm:overflow-hidden">
           <div className="flex items-center justify-between border-b border-[#0A1F1C]/8 px-4 py-3">
             <span className="text-[13.5px] font-semibold text-[#0A1F1C]">Chat with us</span>
             <button
@@ -305,7 +325,7 @@ export default function GuestChatWidget() {
                 placeholder="Your name"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="rounded-lg border border-[#0A1F1C]/12 bg-white px-3 py-2 text-[13px] text-[#0A1F1C] outline-none focus:border-[#373461]"
+                className="rounded-lg border border-[#0A1F1C]/12 bg-white px-3 py-2 text-base text-[#0A1F1C] outline-none focus:border-[#373461] sm:text-[13px]"
                 required
               />
               <input
@@ -313,7 +333,7 @@ export default function GuestChatWidget() {
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="rounded-lg border border-[#0A1F1C]/12 bg-white px-3 py-2 text-[13px] text-[#0A1F1C] outline-none focus:border-[#373461]"
+                className="rounded-lg border border-[#0A1F1C]/12 bg-white px-3 py-2 text-base text-[#0A1F1C] outline-none focus:border-[#373461] sm:text-[13px]"
                 required
               />
               <textarea
@@ -321,7 +341,7 @@ export default function GuestChatWidget() {
                 value={form.body}
                 onChange={(e) => setForm({ ...form, body: e.target.value })}
                 rows={3}
-                className="rounded-lg border border-[#0A1F1C]/12 bg-white px-3 py-2 text-[13px] text-[#0A1F1C] outline-none focus:border-[#373461]"
+                className="rounded-lg border border-[#0A1F1C]/12 bg-white px-3 py-2 text-base text-[#0A1F1C] outline-none focus:border-[#373461] sm:text-[13px]"
                 required
               />
               <button
@@ -345,6 +365,7 @@ export default function GuestChatWidget() {
           )}
         </div>
       )}
+      {bookCallOpen && <BookCallModal onClose={() => setBookCallOpen(false)} />}
     </div>
   );
 }
@@ -420,7 +441,7 @@ function ActiveGuestChat({
 
   return (
     <>
-      <div className="flex-1 space-y-2 overflow-y-auto p-3">
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
         {groupMessagesByDate(messages).map((group) => (
           <div key={group.dateKey}>
             <div className="my-2 flex items-center justify-center">
@@ -442,7 +463,7 @@ function ActiveGuestChat({
                   )}
                   <div className={`flex flex-col ${m.sender_type === "visitor" ? "items-end" : "items-start"}`}>
                     <div
-                      className={`max-w-[80%] rounded-lg px-3 py-1.5 text-[12.5px] ${
+                      className={`max-w-[85%] break-words rounded-lg px-3 py-1.5 text-[12.5px] sm:max-w-[80%] ${
                         m.sender_type === "visitor"
                           ? "bg-[#373461] text-white"
                           : "bg-[#0A1F1C]/[0.05] text-[#0A1F1C]"
@@ -466,11 +487,11 @@ function ActiveGuestChat({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Type a message…"
-          className="flex-1 rounded-lg border border-[#0A1F1C]/12 bg-white px-3 py-1.5 text-[13px] text-[#0A1F1C] outline-none focus:border-[#373461]"
+          className="min-w-0 flex-1 rounded-lg border border-[#0A1F1C]/12 bg-white px-3 py-1.5 text-base text-[#0A1F1C] outline-none focus:border-[#373461] sm:text-[13px]"
         />
         <button
           disabled={sending || !draft.trim()}
-          className="rounded-lg bg-[#373461] px-3 py-1.5 text-[13px] font-semibold text-white transition-opacity disabled:opacity-50"
+          className="shrink-0 rounded-lg bg-[#373461] px-3 py-1.5 text-[13px] font-semibold text-white transition-opacity disabled:opacity-50"
         >
           Send
         </button>

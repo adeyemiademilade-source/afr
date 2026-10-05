@@ -1,7 +1,7 @@
 import { Head, Link, useForm } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import StatusBadge from "@/components/admin/status-badge";
-import { Download, Receipt, Save } from "lucide-react";
+import { ArrowLeft, CreditCard, Download, Landmark, Loader2, Receipt, Save } from "lucide-react";
 
 const STATUS_TONE: Record<string, string> = {
   pending_payment: "gold", onboarding: "blue", in_progress: "blue",
@@ -22,7 +22,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return (
     <div>
       <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">{label}</div>
-      <div className="mt-1 text-[14px] text-[#0A1F1C]">{children ?? "—"}</div>
+      <div className="mt-0.5 text-[13px] text-[#0A1F1C] md:mt-1 md:text-[14px]">{children ?? "—"}</div>
     </div>
   );
 }
@@ -46,16 +46,17 @@ export default function Show({ order }: { order: any }) {
       <Head title={`Digital Marketing — ${order.reference}`} />
 
       <div className="mb-4">
-        <Link href={route("portal.digital-marketing.index")} className="text-[13px] font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]">
-          ← Back to my digital marketing orders
+        <Link href={route("portal.digital-marketing.index")} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]">
+          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+          Back to my digital marketing orders
         </Link>
       </div>
 
-      <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-6">
-        <div className="mb-6 flex items-center justify-between">
+      <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-4 md:p-6">
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-2 md:mb-6">
           <div>
-            <div className="text-[20px] font-semibold text-[#0A1F1C]">{order.reference}</div>
-            <div className="text-[13px] text-[#0A1F1C]/50">Requested {formatDate(order.created_at)}</div>
+            <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">{order.reference}</h1>
+            <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">Requested {formatDate(order.created_at)}</p>
           </div>
           <StatusBadge label={order.status} tone={STATUS_TONE[order.status]} />
         </div>
@@ -81,7 +82,8 @@ export default function Show({ order }: { order: any }) {
 
                 <form method="POST" action={route("portal.payments.paystack.initialize", ["digital-marketing-order", order.id])}>
                   <input type="hidden" name="_token" value={(document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content} />
-                  <button type="submit" className="w-full rounded-xl bg-[#373461] py-2 text-[13.5px] font-semibold text-white">
+                  <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#373461] py-2 text-[13.5px] font-semibold text-white">
+                    <CreditCard className="h-4 w-4 shrink-0" aria-hidden="true" />
                     Pay with card
                   </button>
                 </form>
@@ -101,7 +103,12 @@ export default function Show({ order }: { order: any }) {
                   {payForm.errors.transaction_ref && (
                     <p className="text-[12px] text-[#B3401F]">{payForm.errors.transaction_ref}</p>
                   )}
-                  <button disabled={payForm.processing} className="w-full rounded-xl bg-[#0A1F1C]/8 py-2 text-[13.5px] font-semibold text-[#0A1F1C] disabled:opacity-50">
+                  <button disabled={payForm.processing} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0A1F1C]/8 py-2 text-[13.5px] font-semibold text-[#0A1F1C] disabled:opacity-50">
+                    {payForm.processing ? (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Landmark className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    )}
                     {payForm.processing ? "Submitting…" : "I've made the transfer"}
                   </button>
                 </form>
@@ -110,7 +117,7 @@ export default function Show({ order }: { order: any }) {
           </div>
         )}
 
-        <div className="mb-6 grid grid-cols-2 gap-6 border-t border-[#0A1F1C]/8 pt-6 sm:grid-cols-3">
+        <div className="mb-6 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[#0A1F1C]/8 pt-4 md:gap-6 md:pt-6 sm:grid-cols-3">
           <Field label="Package">{order.package?.name}</Field>
           <Field label="Billing cycle">
             <span className="capitalize">{order.package?.billing_cycle}</span>
@@ -118,7 +125,7 @@ export default function Show({ order }: { order: any }) {
           <Field label="Amount">₦{Number(order.amount).toLocaleString()}</Field>
         </div>
 
-        <div className="mb-6 grid grid-cols-2 gap-6 border-t border-[#0A1F1C]/8 pt-6 sm:grid-cols-3">
+        <div className="mb-6 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[#0A1F1C]/8 pt-4 md:gap-6 md:pt-6 sm:grid-cols-3">
           <Field label="Engagement">{order.engagement?.reference ?? "Standalone"}</Field>
           <Field label="Start date">{formatDate(order.start_date)}</Field>
           <Field label="End date">{formatDate(order.end_date)}</Field>
@@ -149,10 +156,17 @@ export default function Show({ order }: { order: any }) {
         {order.scope && (
           <div className="border-t border-[#0A1F1C]/8 pt-6">
             <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Scope</div>
-            <p className="mt-1 text-[14px] text-[#0A1F1C]/80">{order.scope}</p>
+            <p className="mt-1 text-[13px] text-[#0A1F1C]/80 md:text-[14px]">{order.scope}</p>
           </div>
         )}
       </div>
     </>
   );
 }
+
+Show.layout = {
+  breadcrumbs: [
+    { title: "My orders", href: "/portal/services/orders" },
+    { title: "Order details", href: "#" },
+  ],
+};

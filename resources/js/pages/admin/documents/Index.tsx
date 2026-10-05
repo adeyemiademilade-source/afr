@@ -1,5 +1,6 @@
 import { Head, router, useForm } from "@inertiajs/react";
-import React, { useState } from "react";
+import ResponsiveTable, { RowMenu } from "@/components/responsive-table";
+import React, { Fragment, useState } from "react";
 import Modal from "@/components/admin/modal";
 import Pagination from "@/components/admin/pagination";
 import { route } from "ziggy-js";
@@ -74,7 +75,14 @@ export default function Index({ documents, filters, clients, engagements, servic
     <>
         <Head title="Documents" />
 
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-3 md:mb-5">
+            <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">Documents</h1>
+            <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">
+                Documents uploaded for client engagements and service orders, awaiting review.
+            </p>
+        </div>
+
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 md:mb-4 md:gap-3">
             <div className="flex items-center gap-2">
               <select value={filters.status || ""} onChange={(e) => applyFilter({ status: e.target.value })} className="input w-auto">
               <option value="">All statuses</option>
@@ -85,13 +93,13 @@ export default function Index({ documents, filters, clients, engagements, servic
               {DOCUMENTABLE_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
-            <button onClick={() => setShowUpload(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
+            <button onClick={() => setShowUpload(true)} className="rounded-xl bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px]">
             Upload document
             </button>
         </div>
 
         <div className="overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white">
-            <table className="w-full text-left text-[13.5px]">
+            <ResponsiveTable>
             <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
                 <tr>
                 <th className="px-4 py-3">Reference</th>
@@ -107,10 +115,11 @@ export default function Index({ documents, filters, clients, engagements, servic
                 {documents?.data?.map((d: any) => {
                   const order: OrderSummary | null = d.order_summary;
                   return (
-                  <tr key={d.id} className="border-b border-[#0A1F1C]/6 last:border-0">
-                      <td className="px-4 py-3 font-medium">{d.reference}</td>
-                      <td className="px-4 py-3">{d.client?.name}</td>
-                      <td className="px-4 py-3">
+                  <Fragment key={d.id}>
+                  <tr className="border-b border-[#0A1F1C]/6 last:border-0">
+                      <td data-cell="title" className="px-4 py-3 font-medium">{d.reference}</td>
+                      <td data-cell="meta" data-label="Client" className="px-4 py-3">{d.client?.name}</td>
+                      <td data-cell="meta" data-label="Type" className="px-4 py-3">
                         <a
                           href={route("admin.documents.preview", d.id)}
                           target="_blank"
@@ -120,7 +129,7 @@ export default function Index({ documents, filters, clients, engagements, servic
                           {documentTypeLabel(d.type)}
                         </a>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-cell="meta" data-label="Order" className="px-4 py-3">
                         {order ? (
                           <>
                             <div className="font-medium">{order.reference}</div>
@@ -128,29 +137,42 @@ export default function Index({ documents, filters, clients, engagements, servic
                           </>
                         ) : "Standalone"}
                       </td>
-                      <td className="px-4 py-3 capitalize text-[#0A1F1C]/70">
+                      <td data-cell="meta" data-label="Order status" className="px-4 py-3 capitalize text-[#0A1F1C]/70">
                         {order ? order.status.replace(/_/g, " ") : "—"}
                       </td>
-                      <td className="px-4 py-3"><StatusBadge label={d.status} tone={STATUS_TONE[d.status]} /></td>
-                      <td className="px-4 py-3 text-right">
+                      <td data-cell="status" className="px-4 py-3"><StatusBadge label={d.status} tone={STATUS_TONE[d.status]} /></td>
+                      <td data-cell="actions" className="px-4 py-3 text-right">
                       {d.status === "pending" && (
-                          <div className="flex justify-end gap-2">
+                          <div className="hidden justify-end gap-2 md:flex">
                           <button onClick={() => approve(d)} className="rounded-lg bg-[#EAE9F4] px-2.5 py-1 text-[12px] font-semibold text-[#373461]">Approve</button>
                           <button onClick={() => setRejecting(rejecting === d.id ? null : d.id)} className="rounded-lg bg-[#FBEEE9] px-2.5 py-1 text-[12px] font-semibold text-[#B3401F]">Reject</button>
                           </div>
                       )}
-                      {rejecting === d.id && (
-                          <div className="mt-2 flex justify-end gap-2">
-                          <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Rejection reason" className="rounded-lg border border-[#0A1F1C]/12 px-2 py-1 text-[12px]" />
-                          <button onClick={() => submitReject(d)} disabled={!reason} className="rounded-lg bg-[#B3401F] px-2.5 py-1 text-[12px] font-semibold text-white disabled:opacity-40">Confirm</button>
-                          </div>
-                      )}
+                      {/* Phones: Approve / Reject live in the "⋯" menu. */}
+                      <RowMenu
+                          label={`Actions for ${d.reference}`}
+                          actions={[
+                              { label: "Approve", hidden: d.status !== "pending", onClick: () => approve(d) },
+                              { label: "Reject", tone: "danger", hidden: d.status !== "pending", onClick: () => setRejecting(rejecting === d.id ? null : d.id) },
+                          ]}
+                      />
                       </td>
                   </tr>
+                  {rejecting === d.id && (
+                  <tr data-rt-detail className="border-b border-[#0A1F1C]/6 bg-[#0A1F1C]/[0.02]">
+                      <td colSpan={7} className="px-4 py-3">
+                          <div className="flex flex-wrap justify-end gap-2">
+                          <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Rejection reason" className="min-w-0 flex-1 rounded-lg border border-[#0A1F1C]/12 px-2 py-1 text-[12px] md:max-w-xs" />
+                          <button onClick={() => submitReject(d)} disabled={!reason} className="rounded-lg bg-[#B3401F] px-2.5 py-1 text-[12px] font-semibold text-white disabled:opacity-40">Confirm</button>
+                          </div>
+                      </td>
+                  </tr>
+                  )}
+                  </Fragment>
                   );
                 })}
             </tbody>
-            </table>
+            </ResponsiveTable>
         </div>
 
         <Pagination paginator={documents} />
@@ -191,3 +213,9 @@ export default function Index({ documents, filters, clients, engagements, servic
     </>
   );
 }
+
+Index.layout = {
+  breadcrumbs: [
+    { title: "Documents", href: "/admin/documents" },
+  ],
+};

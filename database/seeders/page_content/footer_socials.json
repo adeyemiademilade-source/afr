@@ -1,0 +1,22 @@
+[
+  {
+    "icon": "Twitter",
+    "label": "X (Twitter)",
+    "href": "#"
+  },
+  {
+    "icon": "Linkedin",
+    "label": "LinkedIn",
+    "href": "#"
+  },
+  {
+    "icon": "Facebook",
+    "label": "Facebook",
+    "href": "#"
+  },
+  {
+    "icon": "Instagram",
+    "label": "Instagram",
+    "href": "#"
+  }
+]

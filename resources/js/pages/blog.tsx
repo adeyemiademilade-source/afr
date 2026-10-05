@@ -1,4 +1,4 @@
-import { Head } from "@inertiajs/react";
+import { Head, usePage } from "@inertiajs/react";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   Search, Clock, ArrowRight, BookOpen, Menu, X, Mail,
@@ -8,6 +8,11 @@ import {
 } from "lucide-react";
 import CTAFooter from "@/components/ui/cta-footer";
 import ScrollMeter from "@/components/ui/scroll-meter";
+import BookCallModal from "@/components/ui/book-call-modal";
+
+// Guide icons are stored as plain strings since JSON can't hold a
+// component reference — this maps that string back to the actual icon.
+const GUIDE_ICON_MAP = { Shield, Globe2, Building2, Receipt, BookOpen };
 import Header3 from "@/components/ui/header-3";
 
 /* ══════════════════════════════════════════════════════════
@@ -54,7 +59,7 @@ function FadeInOnScroll({ children, className = "", delay = 0 }) {
 /* ══════════════════════════════════════════════════════════
    CATEGORIES
 ══════════════════════════════════════════════════════════ */
-const CATEGORIES = [
+const DEFAULT_CATEGORIES = [
   { id: "all",         label: "All",                color: "#373461" },
   { id: "formation",   label: "Business Formation", color: "#373461" },
   { id: "compliance",  label: "Compliance & Law",   color: "#373461" },
@@ -63,13 +68,13 @@ const CATEGORIES = [
   { id: "operations",  label: "Operations & HR",    color: "#373461" },
   { id: "growth",      label: "Growth & Strategy",  color: "#373461" },
 ];
-function getCatColor(id) { return CATEGORIES.find(c => c.id === id)?.color ?? "#373461"; }
-function getCatLabel(id) { return CATEGORIES.find(c => c.id === id)?.label ?? id; }
+function getCatColor(id, categories = DEFAULT_CATEGORIES) { return categories.find(c => c.id === id)?.color ?? "#373461"; }
+function getCatLabel(id, categories = DEFAULT_CATEGORIES) { return categories.find(c => c.id === id)?.label ?? id; }
 
 /* ══════════════════════════════════════════════════════════
    ARTICLES
 ══════════════════════════════════════════════════════════ */
-const ARTICLES = [
+const DEFAULT_ARTICLES = [
   {
     id: 1,
     category: "formation",
@@ -210,7 +215,7 @@ const ARTICLES = [
 /* ══════════════════════════════════════════════════════════
    GUIDES
 ══════════════════════════════════════════════════════════ */
-const GUIDES = [
+const DEFAULT_GUIDES = [
   {
     id: "g1",
     icon: Building2,
@@ -234,9 +239,10 @@ const GUIDES = [
 /* ══════════════════════════════════════════════════════════
    ARTICLE MODAL
 ══════════════════════════════════════════════════════════ */
-function ArticleModal({ item, isGuide, onClose }) {
+function ArticleModal({ item, isGuide, onClose, categories = DEFAULT_CATEGORIES }) {
   const scrollRef = useRef(null);
-  const color = isGuide ? item.color : getCatColor(item.category);
+  const color = isGuide ? item.color : getCatColor(item.category, categories);
+  const [bookCallOpen, setBookCallOpen] = useState(false);
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === "Escape") onClose(); };
@@ -249,7 +255,7 @@ function ArticleModal({ item, isGuide, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4 md:p-6"
+      className="fixed inset-0 z-[80] flex items-end justify-center p-0 sm:items-center sm:p-4 md:p-6"
       style={{ background: "rgba(10,31,28,0.70)", backdropFilter: "blur(6px)" }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
@@ -295,7 +301,7 @@ function ArticleModal({ item, isGuide, onClose }) {
                 className="rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white"
                 style={{ background: color }}
               >
-                {getCatLabel(item.category)}
+                {getCatLabel(item.category, categories)}
               </span>
             )}
           </div>
@@ -305,7 +311,7 @@ function ArticleModal({ item, isGuide, onClose }) {
         <div className="flex-1 overflow-y-auto">
           {/* Header */}
           <div className="border-b border-[#0A1F1C]/8 px-4 py-5 sm:px-8 sm:py-6">
-            <h2 className="font-serif text-xl font-semibold leading-snug text-[#0A1F1C] sm:text-2xl md:text-3xl">
+            <h2 className="font-serif text-xl leading-snug text-[#0A1F1C] sm:text-2xl md:text-3xl font-bold sm:font-semibold">
               {item.title}
             </h2>
 
@@ -401,17 +407,19 @@ function ArticleModal({ item, isGuide, onClose }) {
                   <Share2 size={13} /> Share
                 </button>
               </div>
-              <a
-                href="#"
+              <button
+                type="button"
+                onClick={() => setBookCallOpen(true)}
                 className="flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
                 style={{ background: color }}
               >
                 Speak to an advisor <ArrowRight size={13} />
-              </a>
+              </button>
             </div>
           </div>
         </div>
       </div>
+      {bookCallOpen && <BookCallModal accent={color} onClose={() => setBookCallOpen(false)} />}
     </div>
   );
 }
@@ -440,8 +448,8 @@ function AuthorChip({ author, date, readTime, light }) {
 /* ══════════════════════════════════════════════════════════
    ARTICLE CARD
 ══════════════════════════════════════════════════════════ */
-function ArticleCard({ article, onTagClick, onOpen }) {
-  const color = getCatColor(article.category);
+function ArticleCard({ article, onTagClick, onOpen, categories = DEFAULT_CATEGORIES }) {
+  const color = getCatColor(article.category, categories);
   return (
     <article
       onClick={onOpen}
@@ -451,7 +459,7 @@ function ArticleCard({ article, onTagClick, onOpen }) {
         <img src={article.photo} alt={article.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0A1F1C]/60 to-transparent" />
         <span className="absolute left-4 top-4 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-white" style={{ background: color }}>
-          {getCatLabel(article.category)}
+          {getCatLabel(article.category, categories)}
         </span>
         <span className="absolute right-4 top-4 flex items-center gap-1 rounded-full bg-black/30 px-2.5 py-1 text-[10px] text-white/70 backdrop-blur-sm">
           <Eye size={10} /> {article.views}
@@ -485,6 +493,30 @@ function ArticleCard({ article, onTagClick, onOpen }) {
    MAIN PAGE
 ══════════════════════════════════════════════════════════ */
 export default function BlogPage() {
+  const { sections } = usePage().props as any;
+
+  const DEFAULT_HERO = {
+    eyebrow: 'Blog & Business Guides',
+    title: 'Practical guides for Nigerian',
+    title_emphasis: 'business builders.',
+    quick_searches: ['CAC Registration', 'CAMA 2020', 'Tax Clearance', 'Annual Returns'],
+  };
+  const HERO = sections?.hero?.title ? { ...DEFAULT_HERO, ...sections.hero } : DEFAULT_HERO;
+  const quickSearches = HERO.quick_searches?.length ? HERO.quick_searches : DEFAULT_HERO.quick_searches;
+
+  const DEFAULT_NEWSLETTER = {
+    eyebrow: 'Free weekly newsletter',
+    title: 'CAC updates, compliance guides, and business resources — weekly.',
+    subtext: 'Join 8,400+ Nigerian entrepreneurs. No spam. Unsubscribe at any time.',
+  };
+  const NEWSLETTER = sections?.newsletter?.title ? { ...DEFAULT_NEWSLETTER, ...sections.newsletter } : DEFAULT_NEWSLETTER;
+
+  const CATEGORIES = sections?.categories?.length ? sections.categories : DEFAULT_CATEGORIES;
+  const ARTICLES = sections?.articles?.length ? sections.articles : DEFAULT_ARTICLES;
+  const GUIDES = sections?.guides?.length
+    ? sections.guides.map((g) => ({ ...g, icon: GUIDE_ICON_MAP[g.icon] || BookOpen }))
+    : DEFAULT_GUIDES;
+
   const [activeCategory, setActiveCat] = useState("all");
   const [searchQuery, setSearch] = useState("");
   const [activeTag, setActiveTag] = useState(null);
@@ -517,14 +549,7 @@ export default function BlogPage() {
           rel="stylesheet"
         />
       </Head>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
-        * {
-          font-family: 'Poppins', sans-serif;
-        }
-      `}</style>
-
-      <div className="font-sans antialiased bg-white min-h-screen">
+      <div className="font-sans antialiased bg-white min-h-screen overflow-x-hidden">
         <ScrollMeter containerRef={null} />
         <Header3 />
 
@@ -534,15 +559,15 @@ export default function BlogPage() {
             <FadeInOnScroll>
               <div className="flex items-center gap-2 mb-5">
                 <span className="h-px w-8 bg-gray-500" />
-                <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">Blog & Business Guides</span>
+                <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">{HERO.eyebrow}</span>
               </div>
             </FadeInOnScroll>
             
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
               <FadeInOnScroll className="lg:col-span-7" delay={100}>
-                <h1 className="font-serif text-3xl leading-tight tracking-tight text-white sm:text-4xl md:text-5xl lg:text-[3.25rem]">
-                  Practical guides for Nigerian{" "}
-                  <span className="italic font-normal">business builders.</span>
+                <h1 className="font-serif text-[1.75rem] leading-tight tracking-tight text-white sm:text-4xl md:text-5xl lg:text-[3.25rem] font-bold sm:font-normal">
+                  {HERO.title}{" "}
+                  <span className="italic font-normal">{HERO.title_emphasis}</span>
                 </h1>
               </FadeInOnScroll>
               
@@ -563,7 +588,7 @@ export default function BlogPage() {
                   )}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {["CAC Registration","CAMA 2020","Tax Clearance","Annual Returns"].map(q => (
+                  {quickSearches.map(q => (
                     <button
                       key={q}
                       onClick={() => setSearch(q)}
@@ -594,7 +619,7 @@ export default function BlogPage() {
                   <img src={featuredArticle.photo} alt={featuredArticle.title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
                   <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#0A1F1C]/20" />
                   <span className="absolute left-4 top-4 sm:left-5 sm:top-5 rounded-full bg-[#373461] px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
-                    {getCatLabel(featuredArticle.category)}
+                    {getCatLabel(featuredArticle.category, CATEGORIES)}
                   </span>
                 </div>
                 <div className="flex flex-col p-6 sm:p-8 lg:col-span-5 lg:p-10">
@@ -602,7 +627,7 @@ export default function BlogPage() {
                     <TrendingUp size={14} className="text-[#D4A954]" />
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[#D4A954]">Most read this month</span>
                   </div>
-                  <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#0A1F1C] leading-snug group-hover:text-[#373461] transition-colors lg:text-3xl">
+                  <h2 className="font-serif text-xl sm:text-2xl text-[#0A1F1C] leading-snug group-hover:text-[#373461] transition-colors lg:text-3xl font-bold sm:font-semibold">
                     {featuredArticle.title}
                   </h2>
                   <p className="mt-3 flex-1 text-[13px] sm:text-[14px] leading-relaxed text-[#0A1F1C]/65 line-clamp-4 lg:line-clamp-none">
@@ -679,7 +704,7 @@ export default function BlogPage() {
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filteredArticles.map((article, index) => (
                 <FadeInOnScroll key={article.id} delay={(index % 3) * 100}>
-                  <ArticleCard article={article} onTagClick={handleTagClick} onOpen={() => openArticle(article)} />
+                  <ArticleCard article={article} onTagClick={handleTagClick} onOpen={() => openArticle(article)} categories={CATEGORIES} />
                 </FadeInOnScroll>
               ))}
             </div>
@@ -705,12 +730,12 @@ export default function BlogPage() {
             <FadeInOnScroll>
               <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-2">Free weekly newsletter</p>
-                  <h2 className="font-serif text-2xl font-semibold text-white sm:text-3xl leading-snug">
-                    CAC updates, compliance guides, and business resources — weekly.
+                  <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-2">{NEWSLETTER.eyebrow}</p>
+                  <h2 className="font-serif text-2xl text-white sm:text-3xl leading-snug font-bold sm:font-semibold">
+                    {NEWSLETTER.title}
                   </h2>
                   <p className="mt-3 text-[13px] sm:text-[14px] text-white/60">
-                    Join 8,400+ Nigerian entrepreneurs. No spam. Unsubscribe at any time.
+                    {NEWSLETTER.subtext}
                   </p>
                 </div>
                 <div>
@@ -745,7 +770,7 @@ export default function BlogPage() {
 
         {/* ════ ARTICLE / GUIDE MODAL ════ */}
         {openItem && (
-          <ArticleModal item={openItem.item} isGuide={openItem.isGuide} onClose={() => setOpenItem(null)} />
+          <ArticleModal item={openItem.item} isGuide={openItem.isGuide} onClose={() => setOpenItem(null)} categories={CATEGORIES} />
         )}
       </div>
 

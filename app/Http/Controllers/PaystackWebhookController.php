@@ -29,13 +29,9 @@ class PaystackWebhookController extends Controller
             $payment = Payment::where('transaction_ref', $data['reference'] ?? null)->first();
 
             if ($payment && $payment->status !== 'success') {
-                $payment->update([
-                    'status' => 'success',
-                    'paid_at' => now(),
-                    'meta' => array_merge($payment->meta ?? [], ['gateway_response' => $data['gateway_response'] ?? null]),
-                ]);
-
-                $payment->payable?->update(['paid' => true]);
+                // Amount/currency are checked inside; a mismatch is logged and
+                // left for review, and we still answer 200 so Paystack stops retrying.
+                $payment->markSuccessfulFromGateway($data);
             }
         }
 

@@ -1,4 +1,4 @@
-import { Head } from "@inertiajs/react";
+import { Head, usePage } from "@inertiajs/react";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   Search, Clock, ArrowRight, BookOpen, Menu, X, Mail,
@@ -9,6 +9,11 @@ import {
 import CTAFooter from "@/components/ui/cta-footer";
 import ScrollMeter from "@/components/ui/scroll-meter";
 import Header3 from "@/components/ui/header-3";
+import BookCallModal from "@/components/ui/book-call-modal";
+
+// Guide icons are stored as plain strings since JSON can't hold a
+// component reference — this maps that string back to the actual icon.
+const GUIDE_ICON_MAP = { Shield, Globe2, Building2, Receipt, BookOpen };
 
 /**
  * Formation — Blog & Business Guides Page
@@ -133,7 +138,7 @@ const ARTICLES = [
 /* ══════════════════════════════════════════════════════════
    GUIDES — with full body content
 ══════════════════════════════════════════════════════════ */
-const GUIDES = [
+const DEFAULT_GUIDES = [
   {
     id: "g1",
     icon: Building2,
@@ -269,6 +274,7 @@ const GUIDES = [
 function ArticleModal({ item, isGuide, onClose }) {
   const scrollRef = useRef(null);
   const color = isGuide ? item.color : getCatColor(item.category);
+  const [bookCallOpen, setBookCallOpen] = useState(false);
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === "Escape") onClose(); };
@@ -284,7 +290,7 @@ function ArticleModal({ item, isGuide, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4 md:p-6"
+      className="fixed inset-0 z-[80] flex items-end justify-center p-0 sm:items-center sm:p-4 md:p-6"
       style={{ background: "rgba(10,31,28,0.75)", backdropFilter: "blur(6px)" }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
@@ -339,7 +345,7 @@ function ArticleModal({ item, isGuide, onClose }) {
         <div className="flex-1 overflow-y-auto">
           {/* Header */}
           <div className="border-b border-[#0A1F1C]/8 px-4 py-5 sm:px-8 sm:py-6">
-            <h2 className="font-serif text-xl font-semibold leading-snug text-[#0A1F1C] sm:text-2xl md:text-3xl">
+            <h2 className="font-serif text-xl leading-snug text-[#0A1F1C] sm:text-2xl md:text-3xl font-bold sm:font-semibold">
               {item.title}
             </h2>
 
@@ -433,17 +439,19 @@ function ArticleModal({ item, isGuide, onClose }) {
                   <Share2 size={13} /> Share
                 </button>
               </div>
-              <a
-                href="#"
+              <button
+                type="button"
+                onClick={() => setBookCallOpen(true)}
                 className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
                 style={{ background: color }}
               >
                 Speak to an advisor <ArrowRight size={13} />
-              </a>
+              </button>
             </div>
           </div>
         </div>
       </div>
+      {bookCallOpen && <BookCallModal accent={color} onClose={() => setBookCallOpen(false)} />}
     </div>
   );
 }
@@ -495,10 +503,85 @@ function GuideCard({ guide, onOpen }) {
   );
 }
 
+/* Document-template article card — same "open in ArticleModal" flow as
+   GuideCard above, just reading the blog-article-shaped fields
+   (category/excerpt/readTime) instead of the guide-shaped ones. */
+function TemplateArticleCard({ item, onOpen }) {
+  const color = getCatColor(item.category);
+  return (
+    <div
+      onClick={onOpen}
+      className="group flex flex-col sm:flex-row overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white shadow-xs transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-[#0A1F1C]/10 cursor-pointer"
+    >
+      <div className="relative h-44 sm:h-auto sm:w-44 md:w-48 shrink-0 overflow-hidden">
+        <img
+          src={item.photo}
+          alt={item.title}
+          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t sm:bg-gradient-to-r from-transparent via-transparent to-[#373461]/30" />
+      </div>
+      <div className="flex flex-1 flex-col p-5">
+        <div className="mb-2 flex items-center gap-2">
+          <span
+            className="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-white"
+            style={{ background: color }}
+          >
+            {getCatLabel(item.category)}
+          </span>
+        </div>
+        <h3 className="font-serif text-base sm:text-lg font-semibold leading-snug text-[#0A1F1C] group-hover:text-[#373461] transition-colors line-clamp-2">
+          {item.title}
+        </h3>
+        <p className="mt-1.5 flex-1 text-[13px] leading-relaxed text-[#0A1F1C]/65 line-clamp-2">
+          {item.excerpt}
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-gray-100 pt-3">
+          <span className="flex items-center gap-1 text-[11px] text-[#0A1F1C]/50">
+            <Clock size={11} /> {item.readTime}
+          </span>
+        </div>
+        <div className="mt-3 flex items-center gap-1.5 text-[13px] font-semibold group-hover:gap-2 transition-all" style={{ color }}>
+          Read article <ChevronRight size={13} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ══════════════════════════════════════════════════════════
    MAIN PAGE
 ══════════════════════════════════════════════════════════ */
 export default function BlogPage() {
+  const { sections } = usePage().props as any;
+
+  const GUIDES = sections?.guides?.length
+    ? sections.guides.map((g) => ({ ...g, icon: GUIDE_ICON_MAP[g.icon] || BookOpen }))
+    : DEFAULT_GUIDES;
+
+  const DEFAULT_GUIDES_HEADING = {
+    eyebrow: 'Complete guides',
+    title: 'Deep-dive reference guides',
+    subtitle: 'Click any guide to read the full content — no signup required.',
+  };
+  const GUIDES_HEADING = sections?.guides_heading?.title ? sections.guides_heading : DEFAULT_GUIDES_HEADING;
+
+  const ARTICLES = sections?.articles?.length ? sections.articles : [];
+
+  const DEFAULT_ARTICLES_HEADING = {
+    eyebrow: 'Templates & articles',
+    title: 'Document guides and templates',
+    subtitle: 'In-depth articles on the documents, filings, and paperwork every Nigerian business needs.',
+  };
+  const ARTICLES_HEADING = sections?.articles_heading?.title ? sections.articles_heading : DEFAULT_ARTICLES_HEADING;
+
+  const DEFAULT_NEWSLETTER = {
+    eyebrow: 'Free weekly newsletter',
+    title: 'CAC updates, compliance guides, and business resources — weekly.',
+    subtext: 'Join 8,400+ Nigerian entrepreneurs. No spam. Unsubscribe at any time.',
+  };
+  const NEWSLETTER = sections?.newsletter?.title ? sections.newsletter : DEFAULT_NEWSLETTER;
+
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
   const [openItem, setOpenItem] = useState(null);   // { item, isGuide }
@@ -512,6 +595,10 @@ export default function BlogPage() {
     setOpenItem({ item: guide, isGuide: true }); 
   }
 
+  function openArticle(article) {
+    setOpenItem({ item: article, isGuide: false });
+  }
+
   return (
     <>
       <Head title="Blog & Business Guides - DAS Formation">
@@ -521,15 +608,7 @@ export default function BlogPage() {
           rel="stylesheet"
         />
       </Head>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
-    
-        * {
-          font-family: 'Poppins', sans-serif;
-        }
-      `}</style>
-
-      <div className="font-sans antialiased bg-white min-h-screen selection:bg-[#373461] selection:text-white">
+      <div className="font-sans antialiased bg-white min-h-screen overflow-x-hidden selection:bg-[#373461] selection:text-white">
         <ScrollMeter containerRef={null} />
         <Header3 />
 
@@ -539,7 +618,7 @@ export default function BlogPage() {
             <div className="flex items-center gap-2 mb-3">
               <span className="h-px w-8 bg-gray-400" />
               <span className="text-xs font-semibold uppercase tracking-widest text-gray-500">
-                Complete guides
+                {GUIDES_HEADING.eyebrow}
               </span>
             </div>
           </FadeInSection>
@@ -547,11 +626,11 @@ export default function BlogPage() {
           <FadeInSection delay={100}>
             <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#0A1F1C]">
-                  Deep-dive reference guides
+                <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl text-[#0A1F1C] font-bold sm:font-semibold">
+                  {GUIDES_HEADING.title}
                 </h2>
                 <p className="mt-2 text-sm sm:text-[15px] text-[#0A1F1C]/60 max-w-lg">
-                  Click any guide to read the full content — no signup required.
+                  {GUIDES_HEADING.subtitle}
                 </p>
               </div>
             </div>
@@ -567,6 +646,41 @@ export default function BlogPage() {
           </div>
         </section>
 
+        {/* ════ ARTICLES SECTION ════ */}
+        {ARTICLES.length > 0 && (
+          <section className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16 lg:px-10 lg:py-20">
+            <FadeInSection>
+              <div className="flex items-center gap-2 mb-3">
+                <span className="h-px w-8 bg-gray-400" />
+                <span className="text-xs font-semibold uppercase tracking-widest text-gray-500">
+                  {ARTICLES_HEADING.eyebrow}
+                </span>
+              </div>
+            </FadeInSection>
+
+            <FadeInSection delay={100}>
+              <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl text-[#0A1F1C] font-bold sm:font-semibold">
+                    {ARTICLES_HEADING.title}
+                  </h2>
+                  <p className="mt-2 text-sm sm:text-[15px] text-[#0A1F1C]/60 max-w-lg">
+                    {ARTICLES_HEADING.subtitle}
+                  </p>
+                </div>
+              </div>
+            </FadeInSection>
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {ARTICLES.map((item, idx) => (
+                <FadeInSection key={item.id} delay={150 * (idx + 1)}>
+                  <TemplateArticleCard item={item} onOpen={() => openArticle(item)} />
+                </FadeInSection>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* ════ NEWSLETTER SECTION ════ */}
         <section className="bg-gradient-to-r from-gray-900 via-slate-800 to-gray-900 py-12 sm:py-16">
           <FadeInSection>
@@ -574,13 +688,13 @@ export default function BlogPage() {
               <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-widest text-blue-400 mb-2">
-                    Free weekly newsletter
+                    {NEWSLETTER.eyebrow}
                   </p>
-                  <h2 className="font-serif text-xl sm:text-2xl lg:text-3xl font-semibold text-white leading-snug">
-                    CAC updates, compliance guides, and business resources — weekly.
+                  <h2 className="font-serif text-xl sm:text-2xl lg:text-3xl text-white leading-snug font-bold sm:font-semibold">
+                    {NEWSLETTER.title}
                   </h2>
                   <p className="mt-3 text-xs sm:text-sm text-white/70">
-                    Join 8,400+ Nigerian entrepreneurs. No spam. Unsubscribe at any time.
+                    {NEWSLETTER.subtext}
                   </p>
                 </div>
                 <div>

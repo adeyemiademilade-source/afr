@@ -1,0 +1,44 @@
+[
+  {
+    "id": "compliance",
+    "icon": "ShieldCheck",
+    "title": "Full Statutory Compliance",
+    "body": "Every filing is handled in strict accordance with the Companies and Allied Matters Act (CAMA 2020) and current CAC directives. ",
+    "highlight": true
+  },
+  {
+    "id": "speed",
+    "icon": "Zap",
+    "title": "Accelerated Processing Pipeline",
+    "body": "Our direct integration with CAC's e-filing portal removes manual queuing delays. Standard business name registrations are completed within 24–48 working hours.",
+    "highlight": false
+  },
+  {
+    "id": "advisory",
+    "icon": "HeadphonesIcon",
+    "title": "Dedicated Corporate Advisory",
+    "body": "Each client is assigned a named DAS Formation advisor — a qualified corporate services professional who provides structured guidance on entity type selection, post-incorporation obligations, and growth-stage restructuring considerations.",
+    "highlight": false
+  },
+  {
+    "id": "documents",
+    "icon": "FileCheck2",
+    "title": "Certified Document Management",
+    "body": "All statutory instruments — including Memoranda and Articles of Association, CAC certificates, and board resolutions — are securely stored in your Formation vault and retrievable on demand, eliminating costly certified-copy requests.",
+    "highlight": false
+  },
+  {
+    "id": "pan-nigeria",
+    "icon": "Globe2",
+    "title": "Pan-Nigeria Registered Coverage",
+    "body": "Operational presence across Lagos, Abuja, Port Harcourt, Kano, and Enugu enables us to serve enterprises in every geopolitical zone and provide regionally compliant registered office addresses where required.",
+    "highlight": false
+  },
+  {
+    "id": "privacy",
+    "icon": "Lock",
+    "title": "Principal Privacy & Data Sovereignty",
+    "body": "Director and shareholder information submitted through Formation is managed under a strict data governance policy. Your personal address never appears on public CAC records — our registered office infrastructure ensures complete principal privacy.",
+    "highlight": false
+  }
+]

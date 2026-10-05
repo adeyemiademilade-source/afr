@@ -17,6 +17,7 @@ use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 
 use App\Http\Responses\LoginResponse;
+use App\Support\AuthPageContent;
 use App\Http\Responses\InlineAwareRegisterResponse;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
 use Laravel\Fortify\Contracts\RegisterResponse as RegisterResponseContract;
@@ -84,30 +85,41 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureViews(): void
     {
-        Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
-            'canResetPassword' => Features::enabled(Features::resetPasswords()),
-            'canRegister' => Features::enabled(Features::registration()),
-            'status' => $request->session()->get('status'),
-        ]));
+        // Login/register copy is admin-editable (Admin > Website Pages >
+        // "Log in" / "Register"); AuthPageContent overlays the edited
+        // sections on built-in defaults so the pages always render.
+        Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', array_merge(
+            AuthPageContent::props('login'),
+            [
+                'canResetPassword' => Features::enabled(Features::resetPasswords()),
+                'canRegister' => Features::enabled(Features::registration()),
+                'status' => $request->session()->get('status'),
+            ],
+        )));
 
-        Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', [
-            'email' => $request->email,
-            'token' => $request->route('token'),
-        ]));
+        Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', array_merge(
+            AuthPageContent::props('reset-password'),
+            [
+                'email' => $request->email,
+                'token' => $request->route('token'),
+            ],
+        )));
 
-        Fortify::requestPasswordResetLinkView(fn (Request $request) => Inertia::render('auth/forgot-password', [
-            'status' => $request->session()->get('status'),
-        ]));
+        Fortify::requestPasswordResetLinkView(fn (Request $request) => Inertia::render('auth/forgot-password', array_merge(
+            AuthPageContent::props('forgot-password'),
+            ['status' => $request->session()->get('status')],
+        )));
 
-        Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
-            'status' => $request->session()->get('status'),
-        ]));
+        Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', array_merge(
+            AuthPageContent::props('verify-email'),
+            ['status' => $request->session()->get('status')],
+        )));
 
-        Fortify::registerView(fn () => Inertia::render('auth/register'));
+        Fortify::registerView(fn () => Inertia::render('auth/register', AuthPageContent::props('register')));
 
-        Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
+        Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge', AuthPageContent::props('two-factor-challenge')));
 
-        Fortify::confirmPasswordView(fn () => Inertia::render('auth/confirm-password'));
+        Fortify::confirmPasswordView(fn () => Inertia::render('auth/confirm-password', AuthPageContent::props('confirm-password')));
     }
 
     /**

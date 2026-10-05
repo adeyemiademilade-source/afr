@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Contracts\DomainNameSearchProvider;
 use App\Models\DomainNameSearch;
+use App\Models\DomainNameSearchSetting;
 use App\Models\DomainTldPrice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -162,6 +163,13 @@ class DomainNameSearchController extends Controller
      * null if neither has an answer (e.g. the TLD isn't in the catalog
      * yet) — callers already treat a null price as "quote after
      * assessment", which is the honest answer in that case too.
+     *
+     * A premium quote is converted USD -> NGN here, at the point the
+     * price first enters the system, rather than left raw and converted
+     * wherever it's displayed — every consumer (this response, the order
+     * wizard, the admin table) then just shows a Naira amount like every
+     * other price on the platform, with no risk of one of them forgetting
+     * to convert and quoting a client in USD by mistake.
      */
     private function resolvePrice(string $domain, ?array $result): ?float
     {
@@ -170,7 +178,9 @@ class DomainNameSearchController extends Controller
         }
 
         if (! empty($result['premium'])) {
-            return $result['price'] ?? null;
+            return isset($result['price'])
+                ? round($result['price'] * (float) DomainNameSearchSetting::current()->usd_to_ngn_rate, 2)
+                : null;
         }
 
         return DomainTldPrice::priceFor($domain);

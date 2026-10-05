@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DomainNameSearch;
 use App\Models\DomainNameSearchSetting;
 use App\Models\DomainTldPrice;
+use App\Services\IpLocationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -26,7 +27,7 @@ use Inertia\Response;
  */
 class DomainNameSearchController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, IpLocationService $ipLocation): Response
     {
         $filters = $request->validate([
             'domain' => ['nullable', 'string', 'max:255'],
@@ -62,7 +63,26 @@ class DomainNameSearchController extends Controller
             $query->whereDate('created_at', '<=', $filters['to']);
         }
 
-        $searches = $query->paginate(20)->withQueryString();
+        // ->through() maps each row after pagination without disturbing
+        // the paginator's own meta (current_page/last_page/total stay
+        // correct) — location is resolved per row here rather than on
+        // the model itself so DomainNameSearch stays a plain log of what
+        // the provider returned, with no runtime HTTP lookup baked in.
+        $searches = $query->paginate(20)->withQueryString()->through(
+            fn (DomainNameSearch $search) => [
+                'id' => $search->id,
+                'domain' => $search->domain,
+                'available' => $search->available,
+                'premium' => $search->premium,
+                'price' => $search->price,
+                'succeeded' => $search->succeeded,
+                'provider' => $search->provider,
+                'ip_address' => $search->ip_address,
+                'location' => $ipLocation->locate($search->ip_address),
+                'created_at' => $search->created_at,
+                'user' => $search->user,
+            ]
+        );
 
         // Reliability summary over the last 30 days, independent of the
         // filters above — this is meant to answer "is Namecheap healthy
@@ -87,6 +107,13 @@ class DomainNameSearchController extends Controller
                     ->groupBy('provider')
                     ->get(),
             ],
+            // Rate used to convert Namecheap's premium-domain USD quotes
+            // to Naira (see DomainNameSearchController::resolvePrice() —
+            // the public/guest controller, not this one). Cast to float
+            // since the model casts it 'decimal:2', which Inertia would
+            // otherwise serialize as a string and break the number input
+            // on the frontend.
+            'exchangeRate' => (float) DomainNameSearchSetting::current()->usd_to_ngn_rate,
             // Powers the "Extension pricing" panel on the same page —
             // the standard (non-premium) registration price per TLD that
             // DomainNameSearchController::checkExtensions() reads from at
@@ -113,6 +140,26 @@ class DomainNameSearchController extends Controller
         ]);
 
         DomainNameSearchSetting::current()->update(['driver' => $validated['driver']]);
+
+        return back();
+    }
+
+    /**
+     * Updates the USD -> NGN rate used to convert Namecheap's
+     * premium-domain quotes (see the public/guest
+     * DomainNameSearchController::resolvePrice()) — takes effect on the
+     * very next domain check, same "no deploy" behaviour as
+     * updateProvider() above. Only affects new checks going forward;
+     * price on already-logged rows in this table isn't retroactively
+     * recalculated.
+     */
+    public function updateExchangeRate(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'usd_to_ngn_rate' => ['required', 'numeric', 'min:0.01'],
+        ]);
+
+        DomainNameSearchSetting::current()->update(['usd_to_ngn_rate' => $validated['usd_to_ngn_rate']]);
 
         return back();
     }

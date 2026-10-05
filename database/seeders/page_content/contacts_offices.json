@@ -1,0 +1,22 @@
+[
+  {
+    "city": "Abuja",
+    "flag": "🏛️",
+    "color": "#34325d",
+    "address": "Plot 1234, Aguiyi Ironsi Street, Maitama, FCT",
+    "phone": "+234 9 876 5432",
+    "email": "info@dasformation.com",
+    "hours": "Mon – Fri  ·  8:00 am – 6:00 pm WAT",
+    "mapUrl": "#"
+  },
+  {
+    "city": "Wolverhampton",
+    "flag": "⚓",
+    "color": "#34325d",
+    "address": "UK Address",
+    "phone": "+234 84 321 0000",
+    "email": "info@dasformation.co.uk",
+    "hours": "Mon – Fri  ·  8:00 am – 5:00 pm WAT",
+    "mapUrl": "#"
+  }
+]

@@ -28,6 +28,9 @@ class Engagement extends Model
      */
     protected $fillable = [
         'reference', 'client_id', 'advisor_id', 'package_id',
+        // 'cart' when created by CartController::checkout() — see the
+        // add_source_to_engagements_table migration. Null otherwise.
+        'source',
         'sla_status', 'notes', 'completed_at',
         // Set once, at store() time, from the confirmed CAC name-search
         // step in the order wizard — see EngagementController::store().
@@ -216,6 +219,12 @@ class Engagement extends Model
         return $this->belongsTo(DomainNameSearch::class);
     }
 
+    /** "Please send us X" asks an advisor made of the client for the case as a whole. */
+    public function documentRequests(): \Illuminate\Database\Eloquent\Relations\MorphMany
+    {
+        return $this->morphMany(DocumentRequest::class, 'documentable');
+    }
+
     /**
      * Kept for any case-level document that isn't tied to one specific
      * filing. New document uploads for a given service now go against
@@ -234,6 +243,34 @@ class Engagement extends Model
     public function complianceObligations(): HasMany
     {
         return $this->hasMany(ComplianceObligation::class);
+    }
+
+    /**
+     * The advisor's own working log for this case — see CaseNote /
+     * AdvisorCaseController::addNote().
+     */
+    /**
+     * Comment threads the client and staff keep on this order's
+     * documents and intake answers — see OrderComment.
+     */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(OrderComment::class);
+    }
+
+    /**
+     * Whether the client can still change their own answers/documents —
+     * closed once the whole order is completed or cancelled. Mirrors
+     * ServiceOrder::isClientEditable(), off the rolled-up status.
+     */
+    public function isClientEditable(): bool
+    {
+        return ! in_array($this->status, ['completed', 'cancelled'], true);
+    }
+
+    public function caseNotes(): HasMany
+    {
+        return $this->hasMany(CaseNote::class)->latest();
     }
 
     /**

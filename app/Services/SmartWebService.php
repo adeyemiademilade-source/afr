@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Contracts\DomainNameSearchProvider;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -25,10 +27,17 @@ use Throwable;
  * Found" in the response as the "available" signal — see
  * config('services.smartweb').
  *
+ * Raw WHOIS (port 43) is tried first since it's free and needs no API
+ * key, but many shared hosts block outbound port 43 entirely. When the
+ * socket call fails for any reason (blocked port, timeout, NiRA outage),
+ * this falls through to an HTTPS-based WHOIS API (WhoisXML API by
+ * default — see whois_api_* in config('services.smartweb')) so a hosting
+ * firewall doesn't take the whole .ng search path down. The fallback is
+ * skipped automatically if whois_api_key isn't configured, so this is a
+ * no-op change until you opt in.
+ *
  * If SmartWeb later publishes a real HTTP check-availability endpoint,
- * swap the body of checkDomain() for an Http::get() call the same way
- * NamecheapService does it — the public interface here won't need to
- * change.
+ * this fallback can simply be pointed at it instead.
  */
 class SmartWebService implements DomainNameSearchProvider
 {
@@ -36,6 +45,9 @@ class SmartWebService implements DomainNameSearchProvider
     private int $whoisPort;
     private int $timeout;
     private string $notFoundNeedle;
+    private string $whoisApiUrl;
+    private ?string $whoisApiKey;
+    private int $whoisApiTimeout;
 
     public function __construct()
     {
@@ -43,6 +55,10 @@ class SmartWebService implements DomainNameSearchProvider
         $this->whoisPort = (int) config('services.smartweb.whois_port', 43);
         $this->timeout = (int) config('services.smartweb.timeout', 10);
         $this->notFoundNeedle = (string) config('services.smartweb.not_found_needle', 'No Object Found');
+
+        $this->whoisApiUrl = (string) config('services.smartweb.whois_api_url', 'https://www.whoisxmlapi.com/whoisserver/WhoisService');
+        $this->whoisApiKey = config('services.smartweb.whois_api_key') ?: null;
+        $this->whoisApiTimeout = (int) config('services.smartweb.whois_api_timeout', 8);
     }
 
     /**
@@ -62,6 +78,29 @@ class SmartWebService implements DomainNameSearchProvider
             return null;
         }
 
+        $result = $this->checkViaRawWhois($domain);
+
+        if ($result !== null) {
+            return $result;
+        }
+
+        if ($this->whoisApiKey === null) {
+            // No fallback configured — behave exactly as before.
+            return null;
+        }
+
+        Log::info('SmartWeb (NiRA) raw WHOIS failed, trying HTTPS WHOIS API fallback', ['domain' => $domain]);
+
+        return $this->checkViaHttpFallback($domain);
+    }
+
+    /**
+     * Original port-43 socket path. Returns null on any failure so the
+     * caller can decide whether to fall through to the HTTP API — this
+     * method never talks to the network beyond the raw WHOIS socket.
+     */
+    private function checkViaRawWhois(string $domain): ?array
+    {
         try {
             $connection = @fsockopen($this->whoisHost, $this->whoisPort, $errno, $errstr, $this->timeout);
 
@@ -98,6 +137,86 @@ class SmartWebService implements DomainNameSearchProvider
             return $this->parseAvailability($domain, $response);
         } catch (Throwable $e) {
             Log::warning('SmartWeb (NiRA) WHOIS lookup error', [
+                'domain' => $domain,
+                'message' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+
+    /**
+     * HTTPS fallback via WhoisXML API (or a compatible WHOIS-as-a-service
+     * provider) for when raw port-43 WHOIS is blocked or unreachable —
+     * e.g. most shared hosting. Swap the query params / response parsing
+     * here if you use a different provider; the rest of the class is
+     * provider-agnostic.
+     *
+     * WhoisXML API's WhoisService returns JSON shaped roughly like:
+     * {"WhoisRecord": {"dataError": "MISSING_WHOIS_DATA", ...}} for an
+     * available domain, or {"WhoisRecord": {"domainName": "...", ...}}
+     * for a registered one. "MISSING_WHOIS_DATA" is their equivalent of
+     * NiRA's "No Object Found".
+     */
+    private function checkViaHttpFallback(string $domain): ?array
+    {
+        try {
+            $response = Http::timeout($this->whoisApiTimeout)->get($this->whoisApiUrl, [
+                'apiKey' => $this->whoisApiKey,
+                'domainName' => $domain,
+                'outputFormat' => 'JSON',
+            ]);
+
+            if (! $response->successful()) {
+                Log::warning('SmartWeb WHOIS API fallback failed', [
+                    'domain' => $domain,
+                    'status' => $response->status(),
+                    'body' => Str::limit($response->body(), 500),
+                ]);
+
+                return null;
+            }
+
+            $payload = $response->json();
+            $record = $payload['WhoisRecord'] ?? null;
+
+            if (! is_array($record)) {
+                Log::warning('SmartWeb WHOIS API fallback returned an unexpected shape', [
+                    'domain' => $domain,
+                    'body' => Str::limit($response->body(), 500),
+                ]);
+
+                return null;
+            }
+
+            $dataError = (string) ($record['dataError'] ?? '');
+
+            if ($dataError === 'MISSING_WHOIS_DATA') {
+                return [
+                    'available' => true,
+                    'premium' => false,
+                    'price' => null,
+                    'provider' => 'smartweb',
+                ];
+            }
+
+            if (! empty($record['domainName'])) {
+                return [
+                    'available' => false,
+                    'premium' => false,
+                    'price' => null,
+                    'provider' => 'smartweb',
+                ];
+            }
+
+            Log::warning('SmartWeb WHOIS API fallback returned an unrecognized record shape', [
+                'domain' => $domain,
+                'body' => Str::limit($response->body(), 500),
+            ]);
+
+            return null;
+        } catch (ConnectionException $e) {
+            Log::warning('SmartWeb WHOIS API fallback connection error', [
                 'domain' => $domain,
                 'message' => $e->getMessage(),
             ]);

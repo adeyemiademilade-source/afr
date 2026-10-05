@@ -1,18 +1,28 @@
 <?php
 
 use App\Http\Controllers\Admin\AdvisorController;
+use App\Http\Controllers\Admin\AdvisorDashboardController;
+use App\Http\Controllers\Admin\AdvisorCaseController;
+use App\Http\Controllers\Admin\AdvisorCallController;
+use App\Http\Controllers\Admin\AdvisorProfileController;
 use App\Http\Controllers\Admin\BrandingOrderController;
+use App\Http\Controllers\Admin\BusinessEnquiryController;
 use App\Http\Controllers\Admin\CacNameSearchController;
+use App\Http\Controllers\Admin\CallBookingController;
+use App\Http\Controllers\Admin\NewsletterSubscriberController;
 use App\Http\Controllers\Admin\ClientController;
 use App\Http\Controllers\Admin\ComplianceObligationController;
 use App\Http\Controllers\Admin\DigitalMarketingOrderController;
 use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Admin\DomainNameSearchController;
 use App\Http\Controllers\Admin\EngagementController;
+use App\Http\Controllers\Admin\HostingServiceController;
 use App\Http\Controllers\Admin\LocationController;
 use App\Http\Controllers\Admin\PackageController;
 use App\Http\Controllers\Admin\PackageServiceController;
+use App\Http\Controllers\Admin\OrderCommentController;
 use App\Http\Controllers\Admin\PaymentController;
+use App\Http\Controllers\Admin\QuoteRequestController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\ServiceTypeController;
 use App\Http\Controllers\Admin\ModulePermissionController;
@@ -21,14 +31,21 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VendorController;
 use App\Http\Controllers\Admin\JobAssignmentController;
 use App\Http\Controllers\Admin\VendorJobController;
+use App\Http\Controllers\Admin\VendorProfileController;
+use App\Http\Controllers\Admin\VendorPaymentController;
+use App\Http\Controllers\Admin\VendorChatController;
 use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\ServiceOrderController;
 use App\Http\Controllers\Admin\AdvisorHeartbeatController;
 use App\Http\Controllers\Admin\GuestChatController;
+use App\Http\Controllers\Admin\PageController;
+use App\Http\Controllers\Admin\PageSectionController;
+use App\Http\Controllers\Admin\ArticleController;
 use App\Models\Module;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\Admin\AdvisorChatController;
+use App\Http\Controllers\Admin\DashboardController;
 
 /*
 |--------------------------------------------------------------------------
@@ -53,10 +70,10 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
     ->name('admin.')
     ->group(function () {
 
-        // Single-page admin dashboard (admin-layout.tsx), which switches
-        // between modules client-side. Admin-only — staff/agent/vendor
-        // land on their own dashboards below instead.
-        Route::get('/', fn () => Inertia::render('admin/dashboard'))
+        // Admin overview — revenue, orders, compliance and vendor health
+        // rolled up across modules. Admin-only — staff/agent/vendor land
+        // on their own lighter dashboards below instead.
+        Route::get('/', [DashboardController::class, 'index'])
             ->middleware('role:admin')
             ->name('dashboard');
 
@@ -83,11 +100,15 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
             ])->values(),
         ]))->middleware('role:staff')->name('staff.dashboard'); 
 
-        Route::get('agent', fn () => Inertia::render('admin/dashboards/agent', [
-            'modules' => Module::accessibleTo('agent')->map(fn (Module $m) => [
-                'label' => $m->label, 'description' => $m->description, 'route' => $m->route_name,
-            ])->values(),
-        ]))->middleware('role:agent')->name('advisor.dashboard');
+        // Advisor's portal home — mirrors the vendor dashboard just
+        // below: an always-on link to the advisor's own work queue
+        // (My Cases) plus whatever modules admin has granted the agent
+        // role (now just the communication tools — see ModuleSeeder).
+        // Renders admin/dashboards/advisor (previously an unused
+        // duplicate of admin/dashboards/agent — repurposed here rather
+        // than left dead).
+        Route::get('agent', [AdvisorDashboardController::class, 'index'])
+            ->middleware('role:agent')->name('advisor.dashboard');
 
         Route::get('vendor', fn () => Inertia::render('admin/dashboards/vendor', [
             'modules' => Module::accessibleTo('vendor')->map(fn (Module $m) => [
@@ -105,20 +126,42 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
             ->middleware('module:clients')
             ->name('clients.assign-advisor');
 
-        // Advisors
+        // Advisors — onboarding mirrors Vendors below: store() invites
+        // (creates the login + a pending Advisor record), the advisor
+        // completes the rest of their own profile at
+        // /admin/my-advisor-profile (AdvisorProfileController), and
+        // verify()/reject() here are admin's review step.
         Route::resource('advisors', AdvisorController::class)
             ->only(['index', 'store', 'update', 'destroy'])
             ->middleware('module:advisors');
+        Route::patch('advisors/{advisor}/verify', [AdvisorController::class, 'verify'])
+            ->middleware('module:advisors')
+            ->name('advisors.verify');
+        Route::patch('advisors/{advisor}/reject', [AdvisorController::class, 'reject'])
+            ->middleware('module:advisors')
+            ->name('advisors.reject');
 
         // Vendors — a distinct business entity (vendor company/contact
         // records) from the 'vendor' UserRole (renamed from 'advisor');
         // gated by its own 'vendors' module, not tied to that role.
         Route::resource('vendors', VendorController::class)
-            ->only(['index', 'store', 'update', 'destroy'])
+            ->only(['index', 'show', 'store', 'update', 'destroy'])
             ->middleware('module:vendors');
         Route::post('vendors/{vendor}/create-login', [VendorController::class, 'createLogin'])
             ->middleware('module:vendors')
             ->name('vendors.create-login');
+        Route::patch('vendors/{vendor}/status', [VendorController::class, 'toggleStatus'])
+            ->middleware('module:vendors')
+            ->name('vendors.toggleStatus');
+        Route::get('vendors/{vendor}/document', [VendorController::class, 'document'])
+            ->middleware('module:vendors')
+            ->name('vendors.document');
+        Route::patch('vendors/{vendor}/verify', [VendorController::class, 'verify'])
+            ->middleware('module:vendors')
+            ->name('vendors.verify');
+        Route::patch('vendors/{vendor}/reject', [VendorController::class, 'reject'])
+            ->middleware('module:vendors')
+            ->name('vendors.reject');
 
         // Packages (the catalog)
         Route::resource('packages', PackageController::class)
@@ -147,6 +190,42 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
             ->parameters(['service-types' => 'serviceType'])
             ->only(['index', 'store', 'update', 'destroy'])
             ->middleware('module:service-types');
+
+        // Pages — the unified content module for every marketing page
+        // (home, about, services, packages, team, blog, faqs, contacts,
+        // business-registration, document-templates). 'create'/'show'
+        // aren't separate screens: a new page is created inline from the
+        // index list, and 'edit' (the section editor) doubles as the
+        // detail view.
+        Route::resource('pages', PageController::class)
+            ->only(['index', 'store', 'edit', 'update', 'destroy'])
+            ->middleware('module:pages');
+
+        Route::post('pages/{page}/sections', [PageSectionController::class, 'store'])
+            ->name('pages.sections.store')
+            ->middleware('module:pages');
+        Route::put('pages/{page}/sections/{section}', [PageSectionController::class, 'update'])
+            ->name('pages.sections.update')
+            ->middleware('module:pages');
+        Route::delete('pages/{page}/sections/{section}', [PageSectionController::class, 'destroy'])
+            ->name('pages.sections.destroy')
+            ->middleware('module:pages');
+        Route::post('pages/{page}/sections/reorder', [PageSectionController::class, 'reorder'])
+            ->name('pages.sections.reorder')
+            ->middleware('module:pages');
+        Route::post('pages/images', [PageSectionController::class, 'uploadImage'])
+            ->name('pages.images.upload')
+            ->middleware('module:pages');
+
+        // Articles — blog posts, business guides, and document template
+        // articles (see Article model docblock). Grouped under the same
+        // "Website Pages" sidebar section as Pages, since both are
+        // marketing-site content, but its own module/permission so it can
+        // be granted independently (e.g. to a content writer who
+        // shouldn't touch page layout/SEO settings).
+        Route::resource('articles', ArticleController::class)
+            ->except(['show', 'create', 'edit'])
+            ->middleware('module:articles');
         Route::patch('service-types/{serviceType}/restore', [ServiceTypeController::class, 'restore'])
             ->name('service-types.restore')
             ->middleware('module:service-types');
@@ -169,11 +248,14 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
 
         // Engagements
         Route::resource('engagements', EngagementController::class)
-            ->only(['index', 'store', 'update', 'destroy'])
+            ->only(['index', 'show', 'store', 'update', 'destroy'])
             ->middleware('module:engagements');
         Route::patch('engagements/{engagement}/assign-advisor', [EngagementController::class, 'assignAdvisor'])
             ->middleware('module:engagements')
             ->name('engagements.assign-advisor');
+        Route::post('engagements/{engagement}/notes', [EngagementController::class, 'addNote'])
+            ->middleware('module:engagements')
+            ->name('engagements.notes.store');
 
         // Documents
         Route::resource('documents', DocumentController::class)
@@ -243,6 +325,12 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
             ->middleware('module:domain-name-searches')
             ->name('domain-name-searches.update-provider');
 
+        // USD -> NGN rate for converting Namecheap's premium-domain price
+        // quotes — see DomainNameSearchController::updateExchangeRate().
+        Route::patch('domain-name-searches-settings/exchange-rate', [DomainNameSearchController::class, 'updateExchangeRate'])
+            ->middleware('module:domain-name-searches')
+            ->name('domain-name-searches.update-exchange-rate');
+
         // Per-TLD registration pricing catalog — powers the client-facing
         // extension picker (DomainNameSearchController::checkExtensions)
         // and the price shown for a single-domain check. Same module gate
@@ -257,6 +345,71 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::delete('domain-name-searches-settings/tld-prices/{tldPrice}', [DomainNameSearchController::class, 'destroyTldPrice'])
             ->middleware('module:domain-name-searches')
             ->name('domain-name-searches.tld-prices.destroy');
+
+        // Custom-quote requests submitted from the Services marketplace
+        // section of /packages — read/update only: that table is only
+        // ever written by the public QuoteRequestController, staff just
+        // review it and update its status as they work it (see
+        // Admin\QuoteRequestController's doc comment).
+        Route::get('quote-requests', [QuoteRequestController::class, 'index'])
+            ->middleware('module:quote-requests')
+            ->name('quote-requests.index');
+        Route::patch('quote-requests/{quoteRequest}', [QuoteRequestController::class, 'updateStatus'])
+            ->middleware('module:quote-requests')
+            ->name('quote-requests.update-status');
+
+        // "Book a call" / "Speak to an advisor" requests submitted from
+        // the marketing site -- see CallBookingController's doc comment for
+        // the full list of CTAs. assign() is the main write action (pick an
+        // advisor + confirm a time); updateStatus() is a quick status-only
+        // flip (e.g. marking a booking completed/cancelled).
+        Route::get('call-bookings', [CallBookingController::class, 'index'])
+            ->middleware('module:call-bookings')
+            ->name('call-bookings.index');
+        Route::patch('call-bookings/{callBooking}/assign', [CallBookingController::class, 'assign'])
+            ->middleware('module:call-bookings')
+            ->name('call-bookings.assign');
+        Route::patch('call-bookings/{callBooking}', [CallBookingController::class, 'updateStatus'])
+            ->middleware('module:call-bookings')
+            ->name('call-bookings.update-status');
+
+        // Newsletter signups from the footer's "Get business tips in
+        // your inbox" card -- see NewsletterSubscriptionController's doc
+        // comment. Read-only over how a row is created; updateStatus()
+        // just lets staff unsubscribe/resubscribe an address on request.
+        Route::get('newsletter-subscribers', [NewsletterSubscriberController::class, 'index'])
+            ->middleware('module:newsletter-subscribers')
+            ->name('newsletter-subscribers.index');
+        Route::patch('newsletter-subscribers/{newsletterSubscriber}', [NewsletterSubscriberController::class, 'updateStatus'])
+            ->middleware('module:newsletter-subscribers')
+            ->name('newsletter-subscribers.update-status');
+
+        // General enquiries submitted from the "Tell us about your
+        // business" form on /contacts -- see BusinessEnquiryController's
+        // doc comment. Read-only over how a row is created; updateStatus()
+        // is the same follow-up tracking staff already get on
+        // quote-requests.
+        Route::get('business-enquiries', [BusinessEnquiryController::class, 'index'])
+            ->middleware('module:business-enquiries')
+            ->name('business-enquiries.index');
+        Route::patch('business-enquiries/{businessEnquiry}', [BusinessEnquiryController::class, 'updateStatus'])
+            ->middleware('module:business-enquiries')
+            ->name('business-enquiries.update-status');
+
+        // Hosting service management — same centralized ServiceOrder
+        // pattern as branding-orders (see Admin\HostingServiceController's
+        // doc comment): no dedicated table, this is ServiceOrder scoped
+        // to the hosting Service rows. Sits under the same nav section as
+        // domain-name-searches (see mock-data.jsx's ADMIN_SIDE_NAV_ITEMS)
+        // since a hosting order is placed right alongside a domain check
+        // in the order wizard, but it's its own module gate.
+        Route::resource('hosting-services', HostingServiceController::class)
+            ->parameters(['hosting-services' => 'hostingService'])
+            ->only(['index', 'store', 'update', 'destroy'])
+            ->middleware('module:hosting-services');
+        Route::patch('hosting-services/{hostingService}/renew', [HostingServiceController::class, 'renew'])
+            ->middleware('module:hosting-services')
+            ->name('hosting-services.renew');
 
         // Compliance obligations
         // Controller argument is $obligation, not the resource default
@@ -314,6 +467,15 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
             ->only(['index', 'show', 'store', 'update', 'destroy'])
             ->middleware('module:service-orders');
 
+        // Staff replies in the comment threads a client started on an
+        // order's documents/answers (Client\OrderCommentController).
+        Route::post('service-orders/{serviceOrder}/comments', [OrderCommentController::class, 'store'])
+            ->middleware('module:service-orders')
+            ->name('service-orders.comments.store');
+        Route::post('engagements/{engagement}/comments', [OrderCommentController::class, 'storeForEngagement'])
+            ->middleware('module:engagements')
+            ->name('engagements.comments.store');
+
         Route::resource('users', UserController::class)
             ->except(['create', 'edit'])
             ->middleware('module:users');
@@ -339,6 +501,50 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::patch('job-assignments/{jobAssignment}/status', [JobAssignmentController::class, 'updateStatus'])
             ->middleware('role:admin,staff')
             ->name('job-assignments.update-status');
+        // Admin review of a vendor's submitted invoice (line-item quote)
+        // — approve locks it in and counts it toward that vendor's
+        // disbursement total; return sends it back with feedback for
+        // the vendor to fix and resubmit. Surfaced from the service
+        // order show page (admin/service-orders/Show.tsx).
+        Route::patch('job-assignments/{jobAssignment}/quote/approve', [JobAssignmentController::class, 'approveQuote'])
+            ->middleware('role:admin,staff')
+            ->name('job-assignments.quote.approve');
+        Route::patch('job-assignments/{jobAssignment}/quote/return', [JobAssignmentController::class, 'returnQuote'])
+            ->middleware('role:admin,staff')
+            ->name('job-assignments.quote.return');
+
+        // Paying a vendor for an APPROVED invoice, plus the payment
+        // certificate/receipt the vendor confirms. Recorded from the
+        // vendor page (admin/vendors/Show.tsx); the vendor sees and
+        // confirms it on their own job detail page
+        // (admin/dashboards/vendor-job-show.tsx). Part-payments are
+        // allowed, so this is a POST per payment rather than an update
+        // of a single field on the assignment.
+        Route::post('job-assignments/{jobAssignment}/payments', [VendorPaymentController::class, 'store'])
+            ->middleware('role:admin,staff')
+            ->name('vendor-payments.store');
+        Route::post('vendor-payments/{vendorPayment}/receipt', [VendorPaymentController::class, 'update'])
+            ->middleware('role:admin,staff')
+            ->name('vendor-payments.receipt.store');
+        Route::delete('vendor-payments/{vendorPayment}', [VendorPaymentController::class, 'destroy'])
+            ->middleware('role:admin,staff')
+            ->name('vendor-payments.destroy');
+        // Deliberately no role middleware — this one route is shared by
+        // admin/staff and the vendor the payment belongs to. The
+        // controller does the check itself (see receipt()); a role
+        // filter here would have to name both sides and still couldn't
+        // stop one vendor fetching another's receipt.
+        Route::get('vendor-payments/{vendorPayment}/receipt', [VendorPaymentController::class, 'receipt'])
+            ->name('vendor-payments.receipt');
+        // Vendor's own acknowledgement that the money landed (or
+        // didn't). role:vendor only — ownership is re-checked in the
+        // controller, same as the my-jobs routes below.
+        Route::patch('vendor-payments/{vendorPayment}/confirm', [VendorPaymentController::class, 'confirm'])
+            ->middleware('role:vendor')
+            ->name('vendor-payments.confirm');
+        Route::patch('vendor-payments/{vendorPayment}/dispute', [VendorPaymentController::class, 'dispute'])
+            ->middleware('role:vendor')
+            ->name('vendor-payments.dispute');
 
         // Vendor's own view of assigned jobs + progress recording.
         // Deliberately role:vendor ONLY — unlike the shared vendor
@@ -347,14 +553,164 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::get('my-jobs', [VendorJobController::class, 'index'])
             ->middleware('role:vendor')
             ->name('vendor.jobs.index');
+        Route::get('my-jobs/{jobAssignment}', [VendorJobController::class, 'show'])
+            ->middleware('role:vendor')
+            ->name('vendor.jobs.show');
         Route::patch('my-jobs/{jobAssignment}/progress', [VendorJobController::class, 'updateProgress'])
             ->middleware('role:vendor')
             ->name('vendor.jobs.update-progress');
+        Route::post('my-jobs/{jobAssignment}/files', [VendorJobController::class, 'uploadFile'])
+            ->middleware('role:vendor')
+            ->name('vendor.jobs.files.store');
+        Route::get('my-jobs/{jobAssignment}/files/{file}', [VendorJobController::class, 'downloadFile'])
+            ->middleware('role:vendor')
+            ->name('vendor.jobs.files.show');
+        Route::post('my-jobs/{jobAssignment}/reports', [VendorJobController::class, 'submitReport'])
+            ->middleware('role:vendor')
+            ->name('vendor.jobs.reports.store');
+        Route::patch('my-jobs/{jobAssignment}/quote', [VendorJobController::class, 'submitQuote'])
+            ->middleware('role:vendor')
+            ->name('vendor.jobs.quote');
+        // Read-only view of a document the CLIENT uploaded against this
+        // exact job — deliberately not routed through module:documents
+        // (vendor no longer has that module at all); ownership + same-
+        // record checks live in the controller itself.
+        Route::get('my-jobs/{jobAssignment}/client-documents/{document}', [VendorJobController::class, 'previewClientDocument'])
+            ->middleware('role:vendor')
+            ->name('vendor.jobs.client-documents.show');
+
+        // Advisor's own view of assigned cases + case-resolution tools —
+        // the direct mirror of My Jobs above. Deliberately role:agent
+        // ONLY: an advisor never browses/self-assigns a case, they only
+        // ever work cases admin put in their queue (see
+        // ClientController::assignAdvisor / EngagementController::
+        // assignAdvisor, both admin-only and gated on verification).
+        Route::get('my-cases', [AdvisorCaseController::class, 'index'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.index');
+        Route::get('my-cases/{engagement}', [AdvisorCaseController::class, 'show'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.show');
+        // Standalone service orders assigned straight to the advisor (no
+        // engagement) — the single-order equivalent of the routes above.
+        Route::get('my-cases/orders/{serviceOrder}', [AdvisorCaseController::class, 'showOrder'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.orders.show');
+        Route::patch('my-cases/orders/{serviceOrder}', [AdvisorCaseController::class, 'updateOrder'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.orders.update');
+        Route::patch('my-cases/orders/{serviceOrder}/resolve', [AdvisorCaseController::class, 'resolveOrder'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.orders.resolve');
+        Route::patch('my-cases/{engagement}/service-orders/{serviceOrder}', [AdvisorCaseController::class, 'updateServiceOrder'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.service-orders.update');
+        Route::patch('my-cases/{engagement}/resolve', [AdvisorCaseController::class, 'resolve'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.resolve');
+        Route::post('my-cases/{engagement}/notes', [AdvisorCaseController::class, 'addNote'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.notes.store');
+        Route::patch('my-cases/documents/{document}/approve', [AdvisorCaseController::class, 'approveDocument'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.documents.approve');
+        Route::patch('my-cases/documents/{document}/reject', [AdvisorCaseController::class, 'rejectDocument'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.documents.reject');
+        Route::get('my-cases/documents/{document}/preview', [AdvisorCaseController::class, 'previewDocument'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.documents.preview');
+        // Document review beyond approve/reject: reopen, bulk approve, and
+        // asking the client for one more document.
+        Route::patch('my-cases/documents/{document}/reopen', [AdvisorCaseController::class, 'reopenDocument'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.documents.reopen');
+        Route::patch('my-cases/{engagement}/documents/approve-pending', [AdvisorCaseController::class, 'approvePending'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.documents.approve-pending');
+        Route::patch('my-cases/orders/{serviceOrder}/documents/approve-pending', [AdvisorCaseController::class, 'approvePendingOrder'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.orders.documents.approve-pending');
+        Route::post('my-cases/{engagement}/document-requests', [AdvisorCaseController::class, 'requestDocument'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.document-requests.store');
+        Route::post('my-cases/orders/{serviceOrder}/document-requests', [AdvisorCaseController::class, 'requestDocumentForOrder'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.orders.document-requests.store');
+        Route::delete('my-cases/document-requests/{documentRequest}', [AdvisorCaseController::class, 'cancelDocumentRequest'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.document-requests.destroy');
+
+        // Advisor's own view of the "Book a call" requests admin assigned
+        // to them (see AdvisorCallController). Deliberately role:agent
+        // ONLY, like My Cases: /admin/call-bookings is a staff module, so
+        // without this the advisor's "call assigned" notification ended
+        // in a 403 and there was nowhere to mark a call done.
+        Route::get('my-calls', [AdvisorCallController::class, 'index'])
+            ->middleware('role:agent')
+            ->name('advisor.calls.index');
+        Route::patch('my-calls/{callBooking}', [AdvisorCallController::class, 'update'])
+            ->middleware('role:agent')
+            ->name('advisor.calls.update');
+
+        // Vendor's own profile — business name, contact details,
+        // address, phone, CV/certification. Self-service completion
+        // instead of admin entering it on their behalf; saving a change
+        // to contact_name/email/phone/address or the CV/certification
+        // resets verification_status to 'pending' for admin to review
+        // at /admin/vendors before this vendor can be assigned work
+        // (see JobAssignmentController::store). Deliberately role:vendor
+        // ONLY, same reasoning as My Jobs above.
+        Route::get('my-profile', [VendorProfileController::class, 'edit'])
+            ->middleware('role:vendor')
+            ->name('vendor.profile.edit');
+        Route::post('my-profile', [VendorProfileController::class, 'update'])
+            ->middleware('role:vendor')
+            ->name('vendor.profile.update');
+
+        // Advisor's own profile — title, department, location, bio,
+        // photo. Self-service completion after admin invites them (see
+        // AdvisorController::store), same reasoning as the vendor
+        // profile routes above: saving a change to a verification-
+        // sensitive field resets verification_status to 'pending' for
+        // admin to review at /admin/advisors. Deliberately role:agent
+        // ONLY.
+        Route::get('my-advisor-profile', [AdvisorProfileController::class, 'edit'])
+            ->middleware('role:agent')
+            ->name('advisor.profile.edit');
+        Route::post('my-advisor-profile', [AdvisorProfileController::class, 'update'])
+            ->middleware('role:agent')
+            ->name('advisor.profile.update');
+
+        // Vendor <-> admin/staff negotiation chat — lets a vendor and
+        // the internal team talk through pricing/scope outside the
+        // formal invoice flow (see JobAssignmentController::
+        // approveQuote()/returnQuote()). Deliberately role:admin,staff
+        // (not agent/vendor) on the inbox side — staff gets the same
+        // access as admin here, unlike the client-facing advisor chat
+        // below which is agent-only.
+        Route::middleware('role:admin,staff')->prefix('vendor-chat')->name('vendor-chat.')->group(function () {
+            Route::get('/', [VendorChatController::class, 'index'])->name('index');
+            Route::get('{vendor}', [VendorChatController::class, 'show'])->name('show');
+            Route::post('{vendor}/messages', [VendorChatController::class, 'store'])->name('messages.store');
+        });
+
+        // Vendor's own side of the same thread — always their own
+        // linked Vendor record (see VendorChatController::mine()),
+        // same role:vendor-only pattern as My Jobs/My Profile above.
+        Route::get('my-messages', [VendorChatController::class, 'mine'])
+            ->middleware('role:vendor')
+            ->name('vendor.messages.index');
+        Route::post('my-messages', [VendorChatController::class, 'storeMine'])
+            ->middleware('role:vendor')
+            ->name('vendor.messages.store');
 
        Route::middleware('role:agent,admin')->prefix('advisor-chat')->name('advisor-chat.')->group(function () {
             Route::get('/', [AdvisorChatController::class, 'index'])->name('index');
             Route::get('{client}', [AdvisorChatController::class, 'show'])->name('show');
             Route::post('{client}/messages', [AdvisorChatController::class, 'store'])->name('messages.store');
+            Route::post('{client}/close', [AdvisorChatController::class, 'close'])->name('close');
+            Route::post('{client}/reopen', [AdvisorChatController::class, 'reopen'])->name('reopen');
         });
 
         Route::middleware('role:agent,admin')->prefix('guest-chat')->name('guest-chat.')->group(function () {

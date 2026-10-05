@@ -1,4 +1,5 @@
 import { Head, router, useForm } from "@inertiajs/react";
+import ResponsiveTable, { RowMenu } from "@/components/responsive-table";
 import React, { useState } from "react";
 import Modal from "@/components/admin/modal";
 import Pagination from "@/components/admin/pagination";
@@ -70,7 +71,14 @@ export default function Index({ payments, filters, stats, clients, engagements, 
     <>
       <Head title="Payments" />
 
-      <div className="mb-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="mb-3 md:mb-5">
+        <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">Payments</h1>
+        <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">
+          All client payments, refunds, and invoices across every order type.
+        </p>
+      </div>
+
+      <div className="mb-4 grid grid-cols-2 gap-2 md:mb-5 md:gap-3 md:grid-cols-4">
         <StatCard label="Total revenue" value={`₦${Number(stats.total_revenue).toLocaleString()}`} />
         <StatCard label="Successful" value={stats.successful} />
         <StatCard label="Pending" value={stats.pending} />
@@ -78,17 +86,17 @@ export default function Index({ payments, filters, stats, clients, engagements, 
       </div>
 
       <div className="mb-4 flex items-center justify-between gap-3">
-        <select value={filters.status || ""} onChange={(e) => applyFilter(e.target.value)} className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3 py-2 text-[13.5px]">
+        <select value={filters.status || ""} onChange={(e) => applyFilter(e.target.value)} className="min-w-[8.5rem] flex-1 rounded-xl border border-[#0A1F1C]/12 bg-white px-2.5 py-1.5 text-[12.5px] text-[#0A1F1C] md:min-w-0 md:flex-none md:px-3.5 md:py-2 md:text-[13.5px] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20">
           <option value="">All statuses</option>
           {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
+        <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px]">
           Record payment
         </button>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white">
-        <table className="w-full text-left text-[13.5px]">
+        <ResponsiveTable>
           <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
             <tr>
               <th className="px-4 py-3">Reference</th>
@@ -103,14 +111,14 @@ export default function Index({ payments, filters, stats, clients, engagements, 
           <tbody>
             {payments?.data.map((p: any) => (
               <tr key={p.id} className="border-b border-[#0A1F1C]/6 last:border-0">
-                <td className="px-4 py-3 font-medium">{p.reference}</td>
-                <td className="px-4 py-3">{p.client?.name}</td>
-                <td className="px-4 py-3 text-[#0A1F1C]/60">{p.payable?.reference || "—"}</td>
-                <td className="px-4 py-3">₦{Number(p.amount).toLocaleString()}</td>
-                <td className="px-4 py-3 capitalize">{p.provider.replace("_", " ")}</td>
-                <td className="px-4 py-3"><StatusBadge label={p.status} tone={STATUS_TONE[p.status]} /></td>
-                <td className="px-4 py-3 text-right">
-                  <div className="flex justify-end gap-3">
+                <td data-cell="title" className="px-4 py-3 font-medium">{p.reference}</td>
+                <td data-cell="meta" data-label="Client" className="px-4 py-3">{p.client?.name}</td>
+                <td data-cell="meta" data-label="For" className="px-4 py-3 text-[#0A1F1C]/60">{p.payable?.reference || "—"}</td>
+                <td data-cell="meta" data-label="Amount" className="px-4 py-3">₦{Number(p.amount).toLocaleString()}</td>
+                <td data-cell="meta" data-label="Provider" className="px-4 py-3 capitalize">{p.provider.replace("_", " ")}</td>
+                <td data-cell="status" className="px-4 py-3"><StatusBadge label={p.status} tone={STATUS_TONE[p.status]} /></td>
+                <td data-cell="actions" className="px-4 py-3 text-right">
+                  <div className="hidden justify-end gap-3 md:flex">
                     {p.status === "success" && (
                       <>
                         <a href={route("admin.payments.invoice.preview", p.id)} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]" title="Preview Invoice">
@@ -131,11 +139,28 @@ export default function Index({ payments, filters, stats, clients, engagements, 
                     )}
                     
                   </div>
+                  {/* Phones: every action lives in the "⋯" menu. */}
+                  <RowMenu
+                    label={`Actions for ${p.reference}`}
+                    actions={[
+                      {
+                        label: "Preview invoice",
+                        hidden: p.status !== "success",
+                        onClick: () => window.open(route("admin.payments.invoice.preview", p.id), "_blank", "noopener,noreferrer"),
+                      },
+                      { label: "Edit", onClick: () => openEdit(p) },
+                      {
+                        label: "Confirm payment",
+                        hidden: !(p.provider === "bank_transfer" && p.status === "pending"),
+                        onClick: () => confirm(p),
+                      },
+                    ]}
+                  />
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </ResponsiveTable>
       </div>
 
       <Pagination paginator={payments} />
@@ -190,7 +215,7 @@ export default function Index({ payments, filters, stats, clients, engagements, 
               {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
 
-            <button disabled={createForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={createForm.processing} className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50">
               {createForm.processing ? "Recording…" : "Record payment"}
             </button>
           </form>
@@ -210,7 +235,7 @@ export default function Index({ payments, filters, stats, clients, engagements, 
             <select value={editForm.data.status} onChange={(e) => editForm.setData("status", e.target.value)} className={fieldClass}>
               {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
-            <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50">
               {editForm.processing ? "Saving…" : "Save changes"}
             </button>
           </form>
@@ -222,9 +247,15 @@ export default function Index({ payments, filters, stats, clients, engagements, 
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-4">
-      <p className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">{label}</p>
-      <p className="mt-1 font-serif text-xl font-semibold">{value}</p>
+    <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white px-3 py-2.5 md:p-4">
+      <p className="text-[10px] uppercase tracking-wide text-[#0A1F1C]/40 md:text-[11px]">{label}</p>
+      <p className="mt-0.5 truncate font-serif text-base font-semibold md:mt-1 md:text-xl">{value}</p>
     </div>
   );
 }
+
+Index.layout = {
+  breadcrumbs: [
+    { title: "Payments", href: "/admin/payments" },
+  ],
+};

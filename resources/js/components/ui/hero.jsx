@@ -22,13 +22,16 @@ const NAV_LINKS = [
   { label: "About us", hasMenu: false },
 ];
 
-const TRUST_POINTS = [
+// Fallback trust points, used only if this page hasn't been
+// seeded/edited in the pages module yet (see PageContentSeeder /
+// Admin > Website Pages > Home).
+const DEFAULT_TRUST_POINTS = [
   "Instant CAC name availability check",
   "We handle all CAC paperwork for you",
   "Lifetime free business support, not just on day one",
 ];
 
-export default function FormationHero() {
+export default function FormationHero({ content = {} }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [businessName, setBusinessName] = useState("");
   const [checkState, setCheckState] = useState("idle"); // idle | checking | available | taken | error
@@ -116,6 +119,16 @@ export default function FormationHero() {
     debounceRef.current = window.setTimeout(() => runCheck(value), 450);
   }
 
+  const title = content.title ?? "Register your business name in Nigeria, the easy way";
+  const subtitle = content.subtitle ?? "Search CAC records instantly, lock in your name, and let our team handle the registration, from start to certificate.";
+  const searchLabel = content.searchLabel ?? "Check if your business name is available";
+  const trustPoints = content.trustPoints?.length ? content.trustPoints : DEFAULT_TRUST_POINTS;
+  const rating = content.rating ?? "4.9/5";
+  const reviewText = content.reviewText ?? "2,300+ businesses registered across Nigeria";
+  const verifiedBadge = content.verifiedBadge ?? { title: "CAC Verified", subtitle: "Accredited agent" };
+  const activityBadge = content.activityBadge ?? { title: "Registered this week", subtitle: "147 new businesses" };
+  const heroImage = content.heroImage || ImgSided;
+
   return (
     <>
     <div className="bg-[#ececfc] font-sans antialiased">
@@ -134,7 +147,7 @@ export default function FormationHero() {
           }}
         />
 
-        <div className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-12 px-6 py-14 lg:grid-cols-2 lg:gap-10 lg:px-10 lg:py-20">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-8 px-4 pb-12 pt-5 sm:gap-12 sm:px-6 sm:py-14 lg:grid-cols-2 lg:gap-10 lg:px-10 lg:py-20">
           {/* ----- LEFT: copy + search ----- */}
           <motion.div
             initial={{ opacity: 0, y: 24 }}
@@ -143,24 +156,23 @@ export default function FormationHero() {
             className="relative z-10 max-w-xl"
           >
 
-            <h1 className="mt-5 font-serif text-[2.5rem] leading-[1.08] tracking-tight text-[#0A1F1C] sm:text-5xl lg:text-[3.25rem]">
-              Register your business name in Nigeria, the easy way
+            <h1 className="font-serif text-[1.75rem] font-bold leading-[1.15] tracking-tight text-[#0A1F1C] sm:mt-5 sm:text-5xl sm:leading-[1.08] lg:text-[3.25rem]">
+              {title}
             </h1>
 
-            <p className="mt-5 text-lg leading-relaxed text-[#0A1F1C]/70">
-              Search CAC records instantly, lock in your name, and let our
-              team handle the registration, from start to certificate.
+            <p className="mt-2.5 text-[14.5px] leading-snug text-[#0A1F1C]/70 sm:mt-5 sm:text-lg sm:leading-relaxed">
+              {subtitle}
             </p>
 
             {/* Business name search — signature element */}
-            <div className="mt-8">
+            <div className="mt-4 sm:mt-8">
               <label
                 htmlFor="business-name"
-                className="mb-2 block text-sm font-semibold text-[#0A1F1C]"
+                className="mb-1.5 block text-[13px] font-semibold text-[#0A1F1C] sm:mb-2 sm:text-sm"
               >
-                Check if your business name is available
+                {searchLabel}
               </label>
-              <div className="flex flex-col gap-3 sm:flex-row">
+              <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
                 <div className="relative flex-1">
                   <Search
                     size={18}
@@ -172,22 +184,22 @@ export default function FormationHero() {
                     value={businessName}
                     onChange={handleNameChange}
                     placeholder="e.g. Adaeze Foods Limited"
-                    className="w-full rounded-xl border border-[#0A1F1C]/15 bg-white py-3.5 pl-11 pr-4 text-[15px] text-[#0A1F1C] placeholder:text-[#0A1F1C]/35 shadow-sm outline-none transition-shadow focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15"
+                    className="w-full rounded-xl border border-[#0A1F1C]/15 bg-white py-3 pl-10 pr-3 text-base text-[#0A1F1C] sm:py-3.5 sm:pl-11 sm:pr-4 sm:text-[15px] placeholder:text-[#0A1F1C]/35 shadow-sm outline-none transition-shadow focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15"
                   />
                 </div>
                 <button
                   onClick={handleCheckName}
-                  className="shrink-0 rounded-xl bg-blue-500 px-6 py-3.5 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/15"
+                  className="w-full shrink-0 whitespace-nowrap rounded-xl bg-blue-500 px-4 py-3 text-sm font-semibold sm:w-auto sm:px-6 sm:py-3.5 sm:text-[15px] text-white shadow-sm transition-colors hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/15"
                 >
                   Check name
                 </button>
               </div>
 
               {/* Live status row */}
-              <div className="mt-3 min-h-[24px]">
+              <div className="mt-2 min-h-[20px] sm:mt-3 sm:min-h-[24px]">
                 {statusCopy && (
                   <p
-                    className={`flex items-center gap-2 text-sm font-medium ${
+                    className={`flex items-center gap-2 text-[13px] font-medium sm:text-sm ${
                       statusCopy.tone === "available"
                         ? "text-[#373461]"
                         : statusCopy.tone === "taken"
@@ -219,9 +231,9 @@ export default function FormationHero() {
             </div>
 
             {/* Trust points */}
-            <ul className="mt-8 space-y-3">
-              {TRUST_POINTS.map((point) => (
-                <li key={point} className="flex items-start gap-2.5 text-[15px] text-[#0A1F1C]/75">
+            <ul className="mt-4 space-y-2 sm:mt-8 sm:space-y-3">
+              {trustPoints.map((point) => (
+                <li key={point} className="flex items-start gap-2.5 text-sm text-[#0A1F1C]/75 sm:text-[15px]">
                   <BadgeCheck size={18} className="mt-0.5 shrink-0 text-blue-500" />
                   {point}
                 </li>
@@ -229,17 +241,17 @@ export default function FormationHero() {
             </ul>
 
             {/* Reviews strip */}
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-[#0A1F1C]/10 pt-6">
+            <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[#0A1F1C]/10 pt-4 sm:mt-8 sm:gap-y-3 sm:pt-6">
               <div className="flex items-center gap-1.5">
                 <div className="flex">
                   {[...Array(5)].map((_, i) => (
                     <Star key={i} size={15} className="fill-[#D4A954] text-[#D4A954]" />
                   ))}
                 </div>
-                <span className="text-sm font-semibold text-[#0A1F1C]">4.9/5</span>
+                <span className="text-sm font-semibold text-[#0A1F1C]">{rating}</span>
               </div>
               <span className="text-sm text-[#0A1F1C]/55">
-                2,300+ businesses registered across Nigeria
+                {reviewText}
               </span>
             </div>
           </motion.div>
@@ -254,40 +266,41 @@ export default function FormationHero() {
             <div className="relative mx-auto max-w-md lg:max-w-none">
               <div className="overflow-hidden flex  ">
                 <img
-                  src={ImgSided}
+                  src={heroImage}
                   alt="Nigerian entrepreneur working at his business"
                   className="w-full object-cover "
                 />
               </div>
 
               {/* Floating badge — top right */}
-              <div className="absolute -top-5 right-4 flex items-center gap-2 rounded-2xl bg-white px-4 py-3 shadow-lg shadow-[#0A1F1C]/10 sm:right-8">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-500/10">
-                  <ShieldCheck size={18} className="text-blue-500" />
+              <div className="absolute -top-3 right-2 flex items-center gap-1.5 rounded-xl bg-white px-2.5 py-2 shadow-lg shadow-[#0A1F1C]/10 sm:-top-5 sm:right-8 sm:gap-2 sm:rounded-2xl sm:px-4 sm:py-3">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-500/10 sm:h-9 sm:w-9">
+                  <ShieldCheck size={13} className="text-blue-500 sm:hidden" />
+                  <ShieldCheck size={18} className="hidden text-blue-500 sm:block" />
                 </span>
                 <div className="leading-tight">
-                  <p className="text-sm font-semibold text-[#0A1F1C]">CAC Verified</p>
-                  <p className="text-xs text-[#0A1F1C]/55">Accredited agent</p>
+                  <p className="text-[11px] font-semibold text-[#0A1F1C] sm:text-sm">{verifiedBadge.title}</p>
+                  <p className="text-[10px] text-[#0A1F1C]/55 sm:text-xs">{verifiedBadge.subtitle}</p>
                 </div>
               </div>
 
               {/* Floating card — bottom left, overlapping */}
-              <div className="absolute -bottom-7 left-4 w-[88%] max-w-xs rounded-2xl bg-white p-4 shadow-lg shadow-[#0A1F1C]/10 sm:left-[-1.5rem] sm:w-auto">
-                <div className="flex items-center gap-3">
+              <div className="absolute -bottom-4 left-2 w-[80%] max-w-xs rounded-xl bg-white p-2.5 shadow-lg shadow-[#0A1F1C]/10 sm:-bottom-7 sm:left-[-1.5rem] sm:w-auto sm:rounded-2xl sm:p-4">
+                <div className="flex items-center gap-2 sm:gap-3">
                   <div className="flex -space-x-2">
                     {["#373461", "#D4A954", "#0A1F1C"].map((c, i) => (
                       <span
                         key={i}
-                        className="h-8 w-8 rounded-full border-2 border-white"
+                        className="h-5 w-5 rounded-full border-2 border-white sm:h-8 sm:w-8"
                         style={{ backgroundColor: c }}
                       />
                     ))}
                   </div>
                   <div className="leading-tight">
-                    <p className="text-sm font-semibold text-[#0A1F1C]">
-                      Registered this week
+                    <p className="text-[11px] font-semibold text-[#0A1F1C] sm:text-sm">
+                      {activityBadge.title}
                     </p>
-                    <p className="text-xs text-[#0A1F1C]/55">147 new businesses</p>
+                    <p className="text-[10px] text-[#0A1F1C]/55 sm:text-xs">{activityBadge.subtitle}</p>
                   </div>
                 </div>
               </div>

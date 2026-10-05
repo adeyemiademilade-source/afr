@@ -28,7 +28,7 @@ export function UserMenuContent({ user }: Props) {
     return (
         <>
             <DropdownMenuLabel className="p-0 font-normal">
-                <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+                <div className="flex items-center gap-2 px-1 py-1.5 text-left text-[13px] md:text-sm">
                     <UserInfo user={user} showRole={true} />
                 </div>
             </DropdownMenuLabel>
@@ -36,12 +36,12 @@ export function UserMenuContent({ user }: Props) {
             <DropdownMenuGroup className="">
                 <DropdownMenuItem className="" asChild>
                     <Link
-                        className="block w-full text-neutral-300 cursor-pointer"
+                        className="block w-full cursor-pointer text-[13px] text-neutral-300 md:text-sm"
                         href={edit()}
                         prefetch
                         onClick={cleanup}
                     >
-                        <Settings className="mr-2" />
+                        <Settings className="mr-2 size-3.5 md:size-4" />
                         Settings
                     </Link>
                 </DropdownMenuItem>
@@ -49,25 +49,25 @@ export function UserMenuContent({ user }: Props) {
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
                 <Link
-                    className="block w-full text-neutral-300 cursor-pointer"
+                    className="block w-full cursor-pointer text-[13px] text-neutral-300 md:text-sm"
                     href={getDashboardHref(user.role)}
                     as="button"
                     data-test="logout-button"
                 >
-                    <Grid2X2 className="mr-2" />
+                    <Grid2X2 className="mr-2 size-3.5 md:size-4" />
                     Dashboard
                 </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
                 <Link
-                    className="block w-full text-neutral-300 cursor-pointer"
+                    className="block w-full cursor-pointer text-[13px] text-neutral-300 md:text-sm"
                     href={logout()}
                     as="button"
                     onClick={handleLogout}
                     data-test="logout-button"
                 >
-                    <LogOut className="mr-2" />
+                    <LogOut className="mr-2 size-3.5 md:size-4" />
                     Log out
                 </Link>
             </DropdownMenuItem>

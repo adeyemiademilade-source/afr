@@ -1,6 +1,6 @@
 import { Link } from "@inertiajs/react";
 import { useState } from "react";
-import { route } from "ziggy-js";
+import { route } from "@/lib/route";
 import { useEcho } from "@laravel/echo-react";
 
 type ClientRow = {
@@ -61,13 +61,13 @@ export default function AdminChatWidget({
   const totalUnread = clients.reduce((sum, c) => sum + (c.unread_count ?? 0), 0);
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+    <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-50 flex flex-col items-end sm:bottom-6 sm:right-6">
       {clients.map((c) => (
         <ClientChannelListener key={c.id} clientId={c.id} onMessage={handleMessage} />
       ))}
 
       {open && (
-        <div className="mb-3 flex max-h-[480px] w-[320px] flex-col overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white shadow-xl">
+        <div className="mb-3 flex max-h-[480px] w-[320px] flex-col overflow-hidden rounded-2xl max-sm:fixed max-sm:inset-x-3 max-sm:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] max-sm:mb-0 max-sm:max-h-[min(72dvh,480px)] max-sm:w-auto border border-[#0A1F1C]/8 bg-white shadow-xl">
           <div className="flex items-center justify-between border-b border-[#0A1F1C]/8 px-4 py-3">
             <div className="text-[14px] font-semibold">Client messages</div>
             <button
@@ -94,7 +94,7 @@ export default function AdminChatWidget({
                     <div className="min-w-0">
                       <div className="text-[13.5px] font-semibold text-[#0A1F1C]">{c.name}</div>
                       {c.latest_message ? (
-                        <div className="mt-0.5 max-w-[220px] truncate text-[12px] text-[#0A1F1C]/50">
+                        <div className="mt-0.5 max-w-[220px] truncate text-[12px] text-[#0A1F1C]/50 max-sm:max-w-[60vw]">
                           {c.latest_message.body}
                         </div>
                       ) : (
@@ -117,7 +117,7 @@ export default function AdminChatWidget({
       <button
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Close messages" : "Open messages"}
-        className="relative flex h-14 w-14 items-center justify-center rounded-full bg-[#373461] text-white shadow-lg transition-transform hover:scale-105"
+        className="relative flex h-12 w-12 items-center justify-center rounded-full sm:h-14 sm:w-14 bg-[#373461] text-white shadow-lg transition-transform hover:scale-105"
       >
         {open ? (
           <span className="text-[20px]">✕</span>

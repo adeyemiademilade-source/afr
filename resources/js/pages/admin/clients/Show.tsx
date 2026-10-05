@@ -13,7 +13,12 @@ export default function Show({ client } : { client: any }) {
     <>
       <Head title={client.name} />
 
-      <div className="mb-6 grid grid-cols-1 gap-4 rounded-2xl border border-[#0A1F1C]/8 bg-white p-6 sm:grid-cols-4">
+      <div className="mb-3 md:mb-4">
+        <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">{client.name}</h1>
+        <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">Client profile and KYC status.</p>
+      </div>
+
+      <div className="mb-4 grid grid-cols-2 gap-3 rounded-2xl border border-[#0A1F1C]/8 bg-white p-4 md:mb-6 md:gap-4 md:p-6 sm:grid-cols-4">
         <div>
           <p className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Reference</p>
           <p className="font-semibold">{client.reference}</p>

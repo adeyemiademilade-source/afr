@@ -1,0 +1,299 @@
+[
+  {
+    "id": "g1",
+    "icon": "Building2",
+    "color": "#373461",
+    "title": "The Complete Guide to Registering a Business in Nigeria",
+    "description": "A comprehensive, step-by-step walkthrough of every business registration type in Nigeria — from business names to private limited companies, NGOs, and LLPs. Covers documents, costs, timelines, and post-registration obligations.",
+    "chapters": 9,
+    "readTime": "35 min read",
+    "photo": "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=700&q=80",
+    "tags": [
+      "CAC",
+      "Company Registration",
+      "Business Name",
+      "MEMART"
+    ],
+    "body": [
+      {
+        "type": "para",
+        "text": "Registering a business in Nigeria is managed by the Corporate Affairs Commission (CAC) under the Companies and Allied Matters Act (CAMA) 2020. Nigeria offers five main business registration structures, each suited to different business models, risk profiles, and growth ambitions. This guide walks through each in detail."
+      },
+      {
+        "type": "heading",
+        "text": "Chapter 1: Business Name Registration"
+      },
+      {
+        "type": "para",
+        "text": "A business name registration is suitable for sole traders and partnerships of up to 20 persons. It does not create a separate legal entity, and the owner remains personally liable for all business obligations. It is the fastest and most affordable registration type — typically completed in 24–48 hours through Formation."
+      },
+      {
+        "type": "heading",
+        "text": "Chapter 2: Private Limited Company (Ltd)"
+      },
+      {
+        "type": "para",
+        "text": "A Private Limited Company is the most popular business structure for Nigerian SMEs. It creates a separate legal entity, limits the liability of directors and shareholders, and is required for raising investment or tendering for government contracts. Incorporation takes 5–7 working days."
+      },
+      {
+        "type": "heading",
+        "text": "Chapter 3: Public Limited Company (Plc)"
+      },
+      {
+        "type": "para",
+        "text": "A Public Limited Company can offer its shares to the general public and is subject to SEC oversight. It requires a minimum of two directors, a company secretary, and annual audited accounts. PLCs are typically used for large established businesses or those seeking public market listings."
+      },
+      {
+        "type": "heading",
+        "text": "Chapter 4: Limited Liability Partnership (LLP)"
+      },
+      {
+        "type": "para",
+        "text": "The LLP structure — introduced under CAMA 2020 — provides the liability protection of a company with the tax treatment of a partnership. It is particularly suited to professional service firms: law firms, accounting practices, and consulting businesses."
+      },
+      {
+        "type": "heading",
+        "text": "Chapter 5: Incorporated Trustee (NGO)"
+      },
+      {
+        "type": "para",
+        "text": "Incorporated Trustees is the correct legal structure for non-profits, religious organisations, and community associations. Registration involves a mandatory 28-day newspaper publication period and takes approximately 30–45 days in total."
+      },
+      {
+        "type": "heading",
+        "text": "Chapter 6: Documents Required"
+      },
+      {
+        "type": "list",
+        "items": [
+          "Valid government-issued ID for all directors and shareholders",
+          "Utility bill not older than 3 months for all directors",
+          "Company name reservation confirmation",
+          "MEMART (for Ltd and Plc) or Constitution (for Incorporated Trustees)",
+          "CAC prescribed forms (varies by entity type)",
+          "Prescribed CAC registration fees"
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "Chapter 7: Post-Registration Obligations"
+      },
+      {
+        "type": "para",
+        "text": "Registration is the beginning, not the end. After incorporation, you must obtain a TIN, register for VAT if your turnover exceeds ₦25 million, file annual returns each year, and maintain up-to-date statutory registers. Formation provides a post-registration compliance brief with every engagement."
+      },
+      {
+        "type": "cta",
+        "text": "Formation handles all entity types. Our packages start from ₦15,000 for a business name to ₦280,000 for the full Launch package including branding and website."
+      }
+    ]
+  },
+  {
+    "id": "g2",
+    "icon": "Shield",
+    "color": "#373461",
+    "title": "Nigerian Business Compliance Calendar: Every Deadline You Need to Know",
+    "description": "A month-by-month compliance calendar covering CAC annual returns, FIRS tax filing deadlines, PAYE remittance dates, VAT filing windows, pension contribution deadlines, and NHF obligations for Nigerian companies.",
+    "chapters": 12,
+    "readTime": "28 min read",
+    "photo": "https://images.unsplash.com/photo-1568992688065-536aad8a12f6?auto=format&fit=crop&w=700&q=80",
+    "tags": [
+      "Compliance",
+      "Annual Returns",
+      "Tax",
+      "PAYE"
+    ],
+    "body": [
+      {
+        "type": "para",
+        "text": "Nigerian businesses face a complex web of recurring compliance obligations across multiple regulatory agencies. Missing a deadline is costly — penalties accumulate monthly and some obligations, if ignored long enough, can result in the freezing of bank accounts or cancellation of licences. This guide organises every major obligation into a structured calendar."
+      },
+      {
+        "type": "heading",
+        "text": "Monthly Obligations (Due Every Month)"
+      },
+      {
+        "type": "list",
+        "items": [
+          "PAYE remittance: Due to the State IRS by the 10th of each month for the preceding month",
+          "VAT returns and remittance: Due to FIRS by the 21st of each month",
+          "Pension contributions: Due to PFAs within 7 working days of salary payment",
+          "NHF contributions: Due to FMBN by the end of each month",
+          "NSITF contributions: Due by the end of each month"
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "Annual Obligations"
+      },
+      {
+        "type": "list",
+        "items": [
+          "CAC Annual Returns: Due within 42 days of AGM (typically mid-year for calendar-year companies)",
+          "Company Income Tax (CIT) return: Due within 6 months of financial year end",
+          "Employment Tax (Employer's Annual Return): Due 31 January for the preceding year",
+          "WHT Annual Return: Filed with annual CIT return",
+          "Audited financial statements: Must be attached to CIT return"
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "Event-Driven Obligations"
+      },
+      {
+        "type": "list",
+        "items": [
+          "Change of directors: CAC filing within 15 days of appointment or resignation",
+          "Change of registered address: CAC filing within 14 days of change",
+          "Share transfer or allotment: CAC filing within 15 days",
+          "VAT registration: Required once ₦25m turnover threshold is crossed",
+          "Data breach: NDPC notification within 72 hours of discovery"
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "Sector-Specific Obligations"
+      },
+      {
+        "type": "para",
+        "text": "Businesses in regulated sectors have additional obligations beyond those listed above. Financial institutions file returns with the CBN. Insurance companies file with NAICOM. Capital market operators file with SEC. Healthcare businesses comply with NAFDAC and state health authorities. Food manufacturers comply with NAFDAC's product registration requirements. Formation's compliance team identifies and manages sector-specific obligations for each client."
+      },
+      {
+        "type": "cta",
+        "text": "Formation's compliance calendar service tracks every obligation for your business and ensures filings are never missed. Contact us to set up your compliance schedule."
+      }
+    ]
+  },
+  {
+    "id": "g3",
+    "icon": "Receipt",
+    "color": "#373461",
+    "title": "Nigerian Tax Guide for Small Businesses and Startups",
+    "description": "Everything Nigerian SMEs need to understand about their tax obligations — from TIN registration and VAT to Company Income Tax, Withholding Tax, and Finance Act provisions that apply to businesses below ₦100 million in turnover.",
+    "chapters": 8,
+    "readTime": "40 min read",
+    "photo": "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=700&q=80",
+    "tags": [
+      "Tax",
+      "FIRS",
+      "VAT",
+      "Company Income Tax"
+    ],
+    "body": [
+      {
+        "type": "para",
+        "text": "Nigerian businesses face several distinct tax obligations, administered by the Federal Inland Revenue Service (FIRS) at the federal level and State Internal Revenue Services (SIRS) at the state level. Understanding the full picture early — before liabilities accumulate — is one of the most valuable investments an entrepreneur can make."
+      },
+      {
+        "type": "heading",
+        "text": "Tax Identification Number (TIN)"
+      },
+      {
+        "type": "para",
+        "text": "Every business and individual in Nigeria must register with the FIRS to obtain a Tax Identification Number. The TIN is your primary identifier across all federal tax systems and is required for: opening a corporate bank account, filing any federal tax return, applying for a Tax Clearance Certificate, and tendering for government contracts."
+      },
+      {
+        "type": "heading",
+        "text": "Value Added Tax (VAT)"
+      },
+      {
+        "type": "para",
+        "text": "VAT at 7.5% applies to most goods and services supplied in Nigeria, with specific exemptions for basic food items, medical products, and educational materials. Businesses with annual turnover exceeding ₦25 million must register for VAT, file monthly returns, and remit net VAT (output minus input) to the FIRS by the 21st of each month."
+      },
+      {
+        "type": "heading",
+        "text": "Company Income Tax (CIT)"
+      },
+      {
+        "type": "para",
+        "text": "Company Income Tax is levied on the profits of Nigerian companies. The standard rate is 30%. However, under the Finance Act 2020, companies with annual turnover below ₦25 million (small companies) pay CIT at 0%, companies between ₦25 million and ₦100 million (medium companies) pay at 20%, and large companies pay at 30%."
+      },
+      {
+        "type": "heading",
+        "text": "Withholding Tax (WHT)"
+      },
+      {
+        "type": "para",
+        "text": "Withholding Tax is a deduction mechanism — not a separate tax. When you pay for certain services (consulting, rent, professional fees, construction), you deduct WHT at the applicable rate (5% or 10% depending on the payment type) and remit it to the FIRS on the payee's behalf. The payee claims the WHT as a credit against their own CIT liability."
+      },
+      {
+        "type": "heading",
+        "text": "Education Tax (ET)"
+      },
+      {
+        "type": "para",
+        "text": "Every Nigerian company is liable for Education Tax at 2.5% of assessable profits. This is in addition to Company Income Tax and is remitted to the Tertiary Education Trust Fund (TETFund)."
+      },
+      {
+        "type": "cta",
+        "text": "Formation's tax advisory team registers your business for all applicable taxes, files returns, and ensures your business remains fully compliant with FIRS."
+      }
+    ]
+  },
+  {
+    "id": "g4",
+    "icon": "Globe2",
+    "color": "#373461",
+    "title": "Building Your Brand in Nigeria: From Logo to Website to Brochure",
+    "description": "A practical guide to building a professional brand identity for a Nigerian business — covering logo design briefs, domain registration, Google Workspace setup, website content strategy, and business brochure structure.",
+    "chapters": 7,
+    "readTime": "25 min read",
+    "photo": "https://images.unsplash.com/photo-1626785774573-4b799315345d?auto=format&fit=crop&w=700&q=80",
+    "tags": [
+      "Branding",
+      "Logo",
+      "Website",
+      "Digital Identity"
+    ],
+    "body": [
+      {
+        "type": "para",
+        "text": "Building a professional brand identity is not a luxury reserved for large companies. In the Nigerian market — where trust is hard-won and personal referrals remain the dominant sales channel — a credible, consistent visual identity gives your business a significant advantage over competitors who present themselves less professionally."
+      },
+      {
+        "type": "heading",
+        "text": "Step 1: Define Your Brand Before You Design It"
+      },
+      {
+        "type": "para",
+        "text": "Brand identity design starts with strategic clarity, not with a designer's software. Before commissioning a logo, be clear about: your target audience and what they value, your principal competitors and how you differentiate from them, the three words that best describe your business, and the emotional tone you want to project (formal/authoritative vs. accessible/friendly)."
+      },
+      {
+        "type": "heading",
+        "text": "Step 2: Logo Design"
+      },
+      {
+        "type": "para",
+        "text": "Your logo is the cornerstone of your visual identity. Commission a bespoke design — not a template. A professional logo for a Nigerian business should cost between ₦80,000 and ₦250,000, depending on the studio and the complexity of the brief. Expect to see 2–3 initial concepts and go through at least one round of revisions before arriving at the final mark."
+      },
+      {
+        "type": "heading",
+        "text": "Step 3: Domain Name and Email"
+      },
+      {
+        "type": "para",
+        "text": "Register your company domain name (.com.ng or .ng for Nigerian businesses, .com as a complement for international reach). Set up professional email through Google Workspace or Microsoft 365 — yourname@yourcompany.ng is the standard. Avoid using Gmail, Yahoo, or Hotmail for business correspondence."
+      },
+      {
+        "type": "heading",
+        "text": "Step 4: Website"
+      },
+      {
+        "type": "para",
+        "text": "Your website needs to answer four questions for every visitor within 5 seconds: who you are, what you do, who you serve, and how to contact you. Keep the structure simple: Home, About, Services (or Products), and Contact — plus any additional pages specific to your business. A Nigerian business website should load in under 3 seconds on a mobile connection."
+      },
+      {
+        "type": "heading",
+        "text": "Step 5: Business Stationery and Collateral"
+      },
+      {
+        "type": "para",
+        "text": "Your letterhead, business cards, email signature, and company profile brochure should all carry your logo and follow the same colour and typography system. Consistency is what makes a brand feel established and trustworthy. Commission these alongside your website so that everything is designed together by the same team."
+      },
+      {
+        "type": "cta",
+        "text": "Formation's brand bundle — logo, website, and brochure — starts at ₦225,000 and saves 30% versus commissioning each service individually."
+      }
+    ]
+  }
+]

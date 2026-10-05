@@ -1,0 +1,72 @@
+[
+  {
+    "attribute": "Legal personality",
+    "bn": "None",
+    "ltd": "Separate entity",
+    "llp": "Separate entity",
+    "ngo": "Separate entity"
+  },
+  {
+    "attribute": "Personal liability",
+    "bn": "Unlimited",
+    "ltd": "Limited",
+    "llp": "Limited",
+    "ngo": "Limited"
+  },
+  {
+    "attribute": "Minimum members",
+    "bn": "1",
+    "ltd": "1 director",
+    "llp": "2 partners",
+    "ngo": "2 trustees"
+  },
+  {
+    "attribute": "Share capital",
+    "bn": "None required",
+    "ltd": "None (any amount)",
+    "llp": "None required",
+    "ngo": "Not applicable"
+  },
+  {
+    "attribute": "Tax treatment",
+    "bn": "Personal income",
+    "ltd": "Company Income Tax",
+    "llp": "Personal income",
+    "ngo": "Exempt (if registered)"
+  },
+  {
+    "attribute": "Public disclosure",
+    "bn": "Minimal",
+    "ltd": "Annual returns",
+    "llp": "Annual returns",
+    "ngo": "Annual reports"
+  },
+  {
+    "attribute": "Bank account",
+    "bn": "✓ Yes",
+    "ltd": "✓ Yes",
+    "llp": "✓ Yes",
+    "ngo": "✓ Yes"
+  },
+  {
+    "attribute": "Raise investment",
+    "bn": "✗ No",
+    "ltd": "✓ Yes",
+    "llp": "✓ Limited",
+    "ngo": "✗ Grants only"
+  },
+  {
+    "attribute": "CAC registration time",
+    "bn": "24–48 hrs",
+    "ltd": "5–7 days",
+    "llp": "7–10 days",
+    "ngo": "14–21 days"
+  },
+  {
+    "attribute": "Formation price",
+    "bn": "₦15,000",
+    "ltd": "₦65,000",
+    "llp": "₦85,000",
+    "ngo": "₦90,000"
+  }
+]

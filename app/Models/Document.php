@@ -18,6 +18,7 @@ class Document extends Model
         'reference', 'client_id', 'documentable_type', 'documentable_id', 'type', 'description', 'file_path',
         'original_filename', 'mime_type', 'size_bytes', 'status',
         'rejection_reason', 'reviewed_by', 'reviewed_at', 'uploaded_by',
+        'uploaded_by_user_id',
     ];
 
     protected $casts = [
@@ -63,13 +64,16 @@ class Document extends Model
     /**
      * Replaces the earlier frontend heuristic ("type doesn't match a
      * known client checklist slug = probably staff") with a real fact:
-     * uploaded_by is set only when a staff member uploaded this via the
-     * admin document module.
+     * a staff upload through the admin document module sets uploaded_by
+     * (the advisor record) and/or uploaded_by_user_id (the staff user).
+     * Both are checked because an admin with no advisor record can only
+     * ever set the second one — checking uploaded_by alone read their
+     * uploads as client uploads.
      */
     protected function source(): Attribute
     {
         return Attribute::make(
-            get: fn () => $this->uploaded_by ? 'staff' : 'client',
+            get: fn () => ($this->uploaded_by || $this->uploaded_by_user_id) ? 'staff' : 'client',
         );
     }
 
@@ -95,5 +99,10 @@ class Document extends Model
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(Advisor::class, 'uploaded_by');
+    }
+
+    public function uploadedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'uploaded_by_user_id');
     }
 }

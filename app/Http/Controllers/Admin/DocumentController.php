@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\GuardsVendorMutations;
 use App\Models\Client;
 use App\Models\Document;
 use App\Models\Engagement;
@@ -25,8 +26,12 @@ use Inertia\Response;
  */
 class DocumentController extends Controller
 {
+    use GuardsVendorMutations;
+
     public function index(Request $request): Response
     {
+        $this->denyVendor();
+
         $documents = Document::query()
             ->with(['client:id,name', 'documentable'])
             ->when($request->string('status')->toString(), fn ($q, $status) =>
@@ -65,6 +70,8 @@ class DocumentController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->denyVendor();
+
         $validated = $request->validate([
             'client_id' => ['required', 'exists:clients,id'],
             'documentable_type' => ['required', 'string', 'in:' . implode(',', array_keys(Document::DOCUMENTABLE_TYPES))],
@@ -94,6 +101,9 @@ class DocumentController extends Controller
             'size_bytes' => $request->file('file')->getSize(),
             'status' => 'pending',
             'uploaded_by' => $this->currentAdvisorId(),
+            // Set for every staff upload, including an admin with no
+            // advisor record — see Document::source().
+            'uploaded_by_user_id' => Auth::id(),
         ]);
 
         return back()->with('status', 'Document uploaded.');
@@ -101,6 +111,17 @@ class DocumentController extends Controller
 
     public function preview(Document $document)
     {
+        // Document itself is never the assignable — JobAssignment links
+        // to the Engagement/ServiceOrder it belongs to. Check ownership
+        // against that underlying record; a document with no
+        // documentable (shouldn't normally happen) is denied outright
+        // for a vendor rather than defaulting to allowed.
+        if ($this->isVendor()) {
+            $documentable = $document->documentable;
+            abort_if(! $documentable, 403);
+            $this->assertVendorOwnsRecord($documentable);
+        }
+
         return Storage::disk('local')->response(
             $document->file_path,
             $document->original_filename,
@@ -110,6 +131,8 @@ class DocumentController extends Controller
 
     public function approve(Document $document): RedirectResponse
     {
+        $this->denyVendor();
+
         $document->update([
             'status' => 'approved',
             'rejection_reason' => null,
@@ -124,6 +147,8 @@ class DocumentController extends Controller
 
     public function reject(Request $request, Document $document): RedirectResponse
     {
+        $this->denyVendor();
+
         $validated = $request->validate([
             'rejection_reason' => ['required', 'string', 'max:500'],
         ]);
@@ -146,6 +171,8 @@ class DocumentController extends Controller
 
     public function destroy(Document $document): RedirectResponse
     {
+        $this->denyVendor();
+
         if ($document->status === 'approved') {
             $this->adjustEngagementCounter($document, -1);
         }

@@ -1,0 +1,122 @@
+<?php
+
+use App\Http\Controllers\Client\DashboardController;
+use App\Http\Controllers\Client\EngagementController as BusinessRegistrationController;
+use App\Http\Controllers\Client\PaymentController;
+use App\Http\Controllers\Client\PaystackPaymentController;
+use App\Http\Controllers\Client\InvoiceController;
+use App\Http\Controllers\Client\ServiceOrderController;
+use App\Http\Controllers\Client\OrderWizardController;
+use App\Http\Controllers\Client\DocumentController;
+use App\Http\Controllers\Client\AdvisorController;
+use App\Http\Controllers\Client\MessageController;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+
+Route::middleware(['auth', 'verified', 'role:client'])
+    ->prefix('portal')
+    ->name('portal.')
+    ->group(function () {
+
+        Route::get('/', [DashboardController::class, 'index'])
+            ->name('dashboard');
+
+        // --- Retired: virtual-address, branding-orders, digital-marketing
+        // resource routes. Client\VirtualAddressOrderController /
+        // Client\BrandingOrderController / Client\DigitalMarketingOrderController
+        // and their imports above are removed along with these — every
+        // service type is ordered through the unified
+        // orders/new wizard + services.store now (see the service-order
+        // unification design doc). index/show are redirected to the
+        // client's unified order history for anyone with an old
+        // bookmark/link; store and virtual-address's request-renewal
+        // aren't redirected — nothing client-side posts to them anymore,
+        // so there's no form left that needs a target to fall back to.
+        Route::redirect('virtual-address', 'portal/services/orders')->name('virtual-address.index');
+        Route::redirect('virtual-address/{virtualAddressOrder}', 'portal/services/orders')->name('virtual-address.show');
+
+        Route::redirect('branding-orders', 'portal/services/orders')->name('branding-orders.index');
+        Route::redirect('branding-orders/{brandingOrder}', 'portal/services/orders')->name('branding-orders.show');
+
+        Route::redirect('digital-marketing', 'portal/services/orders')->name('digital-marketing.index');
+        Route::redirect('digital-marketing/{digitalMarketingOrder}', 'portal/services/orders')->name('digital-marketing.show');
+
+        // business-registration's own index page is retired the same way
+        // as the three redirects above — ServiceOrderController::index
+        // ("My Orders") now lists business-registration orders (rolled up
+        // one row per Engagement) alongside every other order type, so a
+        // separate listing page here would just be a second, narrower
+        // copy of that same list. show/store/destroy stay: engagement
+        // detail, creation, and self-service cancel are still their own
+        // flows, just no longer with their own index route.
+        //
+        // NOT Route::redirect() here, unlike the three above — that
+        // helper registers on every HTTP verb (Route::any() under the
+        // hood), and this URI also carries the resource's POST store
+        // route. Registered first, an `any()` redirect would swallow
+        // new business-registration order submissions along with GETs.
+        // This is GET-only, so store keeps working.
+        Route::get('business-registration', fn () => redirect()->route('portal.services.index'))
+            ->name('business-registration.index');
+
+        Route::resource('business-registration', BusinessRegistrationController::class)
+            ->parameters(['business-registration' => 'engagement'])
+            ->only(['show', 'store', 'destroy']);
+
+        Route::post('payments/{type}/{id}', [PaymentController::class, 'store'])
+            ->name('payments.store');
+
+        Route::post('payments/{type}/{id}/paystack', [PaystackPaymentController::class, 'initialize'])
+            ->name('payments.paystack.initialize');
+
+        Route::get('payments/paystack/callback', [PaystackPaymentController::class, 'callback'])
+            ->name('payments.paystack.callback');
+       
+
+        Route::get('payments/{payment}/invoice', [InvoiceController::class, 'download'])
+            ->name('payments.invoice.download');
+
+        Route::get('payments/{payment}/invoice/preview', [InvoiceController::class, 'preview'])
+            ->name('payments.invoice.preview');
+
+        // Single guided entry point for both business-registration
+        // packages and a-la-carte services. Submission still goes
+        // through the existing business-registration/services store
+        // routes below — this only renders the step-by-step UI.
+        Route::get('orders/new', [OrderWizardController::class, 'create'])
+            ->name('orders.new');
+
+        // Domain-availability check moved to the public domain-name-search
+        // route in web.php (guest-accessible, same as cac-name-search) —
+        // the wizard's domain-search step just calls that shared route
+        // now instead of a portal-only duplicate.
+
+        // Documents — a client uploads supporting docs against their own
+        // engagement OR a standalone service order (documentable is now
+        // polymorphic — see Document::DOCUMENTABLE_TYPES). Deliberately
+        // no index/update here: clients see their docs inline on the
+        // relevant order's own Show page, and can only replace a
+        // rejected/missing doc by re-posting store(), not edit an
+        // existing row.
+        Route::post('documents', [DocumentController::class, 'store'])
+            ->name('documents.store');
+        Route::get('documents/{document}/preview', [DocumentController::class, 'preview'])
+            ->name('documents.preview');
+        Route::delete('documents/{document}', [DocumentController::class, 'destroy'])
+            ->name('documents.destroy');
+
+        Route::get('services', [ServiceOrderController::class, 'browse'])
+            ->name('services.browse');
+        Route::post('services', [ServiceOrderController::class, 'store'])
+            ->name('services.store');
+        Route::get('services/orders', [ServiceOrderController::class, 'index'])
+            ->name('services.index');
+        Route::get('services/orders/{serviceOrder}', [ServiceOrderController::class, 'show'])
+            ->name('services.show');
+
+        Route::get('advisor', [AdvisorController::class, 'show'])
+            ->name('advisor.show');
+        Route::post('advisor/messages', [MessageController::class, 'store'])
+            ->name('advisor.messages.store');
+
+    });

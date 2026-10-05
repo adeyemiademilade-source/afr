@@ -15,11 +15,12 @@ class Client extends Model
 
     protected $fillable = [
         'reference', 'user_id', 'advisor_id', 'name', 'email', 'phone',
-        'location', 'kyc_status', 'lifetime_value',
+        'location', 'kyc_status', 'lifetime_value', 'chat_closed_at',
     ];
 
     protected $casts = [
         'lifetime_value' => 'decimal:2',
+        'chat_closed_at' => 'datetime',
     ];
 
     protected static function referencePrefix(): string
@@ -66,6 +67,15 @@ class Client extends Model
     public function advisor(): BelongsTo 
     { 
         return $this->belongsTo(Advisor::class); 
+    }
+
+    /**
+     * Custom-quote requests this client has submitted from the Services
+     * marketplace on /packages — see QuoteRequest's doc comment.
+     */
+    public function quoteRequests(): HasMany
+    {
+        return $this->hasMany(QuoteRequest::class);
     }
 
     public function messages(): HasMany 

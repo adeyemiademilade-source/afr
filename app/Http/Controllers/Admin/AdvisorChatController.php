@@ -6,8 +6,8 @@ use App\Events\MessageSent;
 use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\Message;
+use App\Support\AdvisorClients;
 use Illuminate\Http\Request;
-use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -16,38 +16,23 @@ class AdvisorChatController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $advisor = $user->advisor;
 
-        abort_unless($advisor || $user->hasRole(\App\Enums\UserRole::Admin->value), 403, 'No advisor profile found for this account.');
-
-        $clients = Client::query()
-            ->when(! $user->hasRole(\App\Enums\UserRole::Admin->value), fn ($q) => $q->where('advisor_id', $advisor->id))
-            ->with(['messages' => fn ($q) => $q->latest()->limit(1)])
-            ->get(['id', 'name', 'advisor_id'])
-            ->map(function ($client) use ($request) {
-                $client->latest_message = $client->messages->first();
-                $client->unread_count = $client->messages()->whereNull('read_at')
-                    ->where('sender_id', '!=', $request->user()->id)
-                    ->count();
-                unset($client->messages);
-                return $client;
-            });
+        abort_unless(
+            $user->advisor || AdvisorClients::isAdmin($user),
+            403,
+            'No advisor profile found for this account.'
+        );
 
         return Inertia::render('admin/chat/Index', [
-            'clients' => $clients,
+            'clients' => AdvisorClients::inbox($user),
         ]);
     }
 
     public function show(Request $request, Client $client): Response
     {
         $user = $request->user();
-        $isAdmin = $user->hasRole(\App\Enums\UserRole::Admin->value);
-        $advisor = $user->advisor;
 
-        abort_unless(
-            $isAdmin || ($advisor && $client->advisor_id === $advisor->id),
-            403
-        );
+        abort_unless(AdvisorClients::canChat($user, $client), 403);
 
         $messages = $client->messages()
             ->with('sender:id,name')
@@ -60,7 +45,7 @@ class AdvisorChatController extends Controller
             ->update(['read_at' => now()]);
 
         return Inertia::render('admin/chat/Show', [
-            'client' => $client->only(['id', 'name', 'advisor_id']),
+            'client' => $client->only(['id', 'name', 'advisor_id', 'chat_closed_at']),
             'messages' => $messages,
         ]);
     }
@@ -68,13 +53,12 @@ class AdvisorChatController extends Controller
     public function store(Request $request, Client $client): \Illuminate\Http\JsonResponse
     {
         $user = $request->user();
-        $isAdmin = $user->hasRole(\App\Enums\UserRole::Admin->value);
-        $advisor = $user->advisor;
 
-        abort_unless(
-            $isAdmin || ($advisor && $client->advisor_id === $advisor->id),
-            403
-        );
+        abort_unless(AdvisorClients::canChat($user, $client), 403);
+
+        if ($client->chat_closed_at) {
+            return response()->json(['message' => 'This chat session is closed.', 'closed' => true], 423);
+        }
 
         $validated = $request->validate(['body' => ['required', 'string', 'max:2000']]);
 
@@ -89,27 +73,22 @@ class AdvisorChatController extends Controller
         return response()->json($message);
     }
 
-    // public function store(Request $request, Client $client): RedirectResponse
-    // {
-    //     $user = $request->user();
-    //     $isAdmin = $user->hasRole(\App\Enums\UserRole::Admin->value);
-    //     $advisor = $user->advisor;
+    /** End the session — the client can no longer post until it is reopened. */
+    public function close(Request $request, Client $client): \Illuminate\Http\JsonResponse
+    {
+        abort_unless(AdvisorClients::canChat($request->user(), $client), 403);
 
-    //     abort_unless(
-    //         $isAdmin || ($advisor && $client->advisor_id === $advisor->id),
-    //         403
-    //     );
+        $client->forceFill(['chat_closed_at' => now()])->save();
 
-    //     $validated = $request->validate(['body' => ['required', 'string', 'max:2000']]);
+        return response()->json(['closed' => true]);
+    }
 
-    //     $message = Message::create([
-    //         'client_id' => $client->id,
-    //         'sender_id' => $user->id,
-    //         'body' => $validated['body'],
-    //     ]);
+    public function reopen(Request $request, Client $client): \Illuminate\Http\JsonResponse
+    {
+        abort_unless(AdvisorClients::canChat($request->user(), $client), 403);
 
-    //     broadcast(new MessageSent($message))->toOthers();
+        $client->forceFill(['chat_closed_at' => null])->save();
 
-    //     return back();
-    // }
+        return response()->json(['closed' => false]);
+    }
 }

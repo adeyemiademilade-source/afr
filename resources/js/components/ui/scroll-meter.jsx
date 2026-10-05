@@ -73,14 +73,24 @@ export default function ScrollMeter({ containerRef = null }) {
         }}
       />
 
-      {/* ── Back to top button ── */}
+      {/* ── Back to top button ──
+          Pinned to the left (GuestChatWidget owns bottom-right, see
+          guest-chat-widget.tsx's `fixed bottom-5 right-5`) so the two
+          floating widgets never stack on top of each other.
+          Vertically centred on the chat launcher (bottom-5 + half its
+          h-14 = 48px from the bottom edge): the ring is 48px tall, so
+          `bottom: 24px` puts both centres on the same horizontal line.
+          The % label is absolutely positioned under the ring so it
+          doesn't shift that centre.
+          z-index 65: below the mobile nav (z-[70] in header-3.jsx) so an
+          open menu is never covered by this button. */}
       <div
         aria-hidden={!visible}
         style={{
           position: "fixed",
-          bottom: "2rem",
-          right: "2rem",
-          zIndex: 9998,
+          bottom: "24px",
+          left: "2rem",
+          zIndex: 65,
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
@@ -166,6 +176,9 @@ export default function ScrollMeter({ containerRef = null }) {
         {/* Percentage label */}
         <span
           style={{
+            position: "absolute",
+            top: "100%",
+            marginTop: "6px",
             fontSize: "11px",
             fontWeight: 600,
             color: "rgba(10,31,28,0.45)",

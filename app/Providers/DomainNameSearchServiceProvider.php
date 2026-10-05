@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Contracts\DomainNameSearchProvider;
 use App\Models\DomainNameSearchSetting;
+use App\Services\CachingDomainNameSearchProvider;
 use App\Services\CombinedDomainNameSearchService;
 use App\Services\NamecheapService;
 use App\Services\SmartWebService;
@@ -21,17 +22,25 @@ use Throwable;
  *  - 'smartweb'  — SmartWeb (NiRA WHOIS) only, regardless of TLD.
  *  - 'both'      — CombinedDomainNameSearchService auto-routes each search
  *    to whichever of the two actually covers that TLD.
+ *
+ * Whichever driver is chosen is wrapped in CachingDomainNameSearchProvider
+ * so repeated checks of the same domain within a short window (typos,
+ * double submits, the extension-picker's one-call-per-TLD fan-out) don't
+ * each cost a fresh provider call. See cache_ttl in
+ * config('services.domain_name_search') — set to 0 to disable.
  */
 class DomainNameSearchServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
         $this->app->bind(DomainNameSearchProvider::class, function ($app) {
-            return match ($this->activeDriver()) {
+            $provider = match ($this->activeDriver()) {
                 'namecheap' => $app->make(NamecheapService::class),
                 'smartweb' => $app->make(SmartWebService::class),
                 default => $app->make(CombinedDomainNameSearchService::class),
             };
+
+            return new CachingDomainNameSearchProvider($provider);
         });
     }
 

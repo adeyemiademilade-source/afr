@@ -132,6 +132,7 @@ class PackageController extends Controller
         $validated['is_active'] = $request->boolean('is_active', true);
         $validated['is_featured'] = $request->boolean('is_featured', false);
         $validated['sort_order'] = $request->integer('sort_order', 0);
+        $validated['page_extras'] = $this->decodeJsonField($validated['page_extras'] ?? null);
 
         Package::create($validated);
 
@@ -153,6 +154,7 @@ class PackageController extends Controller
             'price' => ['required', 'numeric', 'min:0'],
             'billing_cycle' => ['required', Rule::in($this->billingCycles)],
             'turnaround_estimate' => ['nullable', 'string', 'max:255'],
+            'page_extras' => ['nullable', 'string', $this->validJsonRule()],
         ]);
 
         if ($validated['name'] !== $package->name) {
@@ -162,6 +164,10 @@ class PackageController extends Controller
         $validated['is_active'] = $request->boolean('is_active', $package->is_active);
         $validated['is_featured'] = $request->boolean('is_featured', $package->is_featured);
         $validated['sort_order'] = $request->integer('sort_order', $package->sort_order);
+
+        if (array_key_exists('page_extras', $validated)) {
+            $validated['page_extras'] = $this->decodeJsonField($validated['page_extras']);
+        }
 
         $package->update($validated);
 
@@ -197,7 +203,50 @@ class PackageController extends Controller
             'price' => ['required', 'numeric', 'min:0'],
             'billing_cycle' => ['required', Rule::in($this->billingCycles)],
             'turnaround_estimate' => ['nullable', 'string', 'max:255'],
+            // Raw-JSON-textarea, {"benefits": [...], "faqs": [...]} — same
+            // "only validate that it parses" convention as Admin\
+            // ServiceController::validJsonRule(), for the public package-
+            // detail page's benefits grid / FAQ accordion sections.
+            'page_extras' => ['nullable', 'string', $this->validJsonRule()],
         ]);
+    }
+
+    /**
+     * Same contract as Admin\ServiceController::validJsonRule() — only
+     * checks the admin's raw JSON textarea parses, not the
+     * {benefits, faqs} shape itself. package-detail.tsx falls back to an
+     * empty list for either key if missing or malformed, so a
+     * malformed shape degrades gracefully rather than breaking anything
+     * downstream.
+     */
+    private function validJsonRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) {
+            if ($value === null || trim($value) === '') {
+                return;
+            }
+
+            json_decode($value, true);
+
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                $fail('The page extras must be valid JSON.');
+            }
+        };
+    }
+
+    /**
+     * Converts the validated raw JSON string into the array the
+     * page_extras cast expects, or null for a blank textarea. Assigning
+     * the raw string directly would double-encode it (the array cast
+     * json_encodes whatever it's given on save).
+     */
+    private function decodeJsonField(?string $raw): ?array
+    {
+        if ($raw === null || trim($raw) === '') {
+            return null;
+        }
+
+        return json_decode($raw, true);
     }
 
     /**

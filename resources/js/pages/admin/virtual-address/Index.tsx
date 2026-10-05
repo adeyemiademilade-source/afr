@@ -1,4 +1,5 @@
 import { Head, router, useForm } from "@inertiajs/react";
+import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 import { useState } from "react";
 
 import Modal from "@/components/admin/modal";
@@ -33,6 +34,15 @@ export default function Index({ orders, filters, clients, engagements, services,
     if (!vendorId) return;
     // "service-order" — not "digital-marketing-order" — every order
     // type now creates a ServiceOrder row.
+    router.post(
+      route("admin.job-assignments.store"),
+      { vendor_id: vendorId, assignable_type: "service-order", assignable_id: order.id },
+      { preserveScroll: true }
+    );
+  }
+
+  // Phone-menu version of assignVendor(): the vendor is picked from a sub-menu, so no vendorPick state.
+  function assignVendorTo(order: any, vendorId: string | number) {
     router.post(
       route("admin.job-assignments.store"),
       { vendor_id: vendorId, assignable_type: "service-order", assignable_id: order.id },
@@ -78,13 +88,13 @@ export default function Index({ orders, filters, clients, engagements, services,
             <option value="">All statuses</option>
             {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
-            <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
+            <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px]">
             New marketing order
             </button>
         </div>
 
         <div className="overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white">
-            <table className="w-full text-left text-[13.5px]">
+            <ResponsiveTable>
             <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
                 <tr>
                 <th className="px-4 py-3">Reference</th>
@@ -99,27 +109,31 @@ export default function Index({ orders, filters, clients, engagements, services,
             <tbody>
                 {orders?.data.map((o: any) => (
                 <tr key={o.id} className="border-b border-[#0A1F1C]/6 last:border-0">
-                    <td className="px-4 py-3 font-medium">{o.reference}</td>
-                    <td className="px-4 py-3">{o.client?.name}</td>
-                    <td className="px-4 py-3">{o.service?.name}</td>
-                    <td className="px-4 py-3 text-[#0A1F1C]/50">{o.details?.billing_cycle}</td>
-                    <td className="px-4 py-3">
+                    <td data-cell="title" className="px-4 py-3 font-medium">{o.reference}</td>
+                    <td data-cell="meta" data-label="Client" className="px-4 py-3">{o.client?.name}</td>
+                    <td data-cell="meta" data-label="Service" className="px-4 py-3">{o.service?.name}</td>
+                    <td data-cell="meta" data-label="Cycle" className="px-4 py-3 text-[#0A1F1C]/50">{o.details?.billing_cycle}</td>
+                    <td data-cell="status" className="px-4 py-3">
                     <select
                         value={o.details?.sub_status ?? o.status}
                         onChange={(e) => updateStatus(o, e.target.value)}
-                        className="rounded-lg border-none bg-transparent text-[13px] font-semibold"
+                        className="hidden rounded-lg border-none bg-transparent text-[13px] font-semibold md:block"
                     >
                         {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
+                    {/* Phones show the status read-only; it is changed from the "⋯" menu. */}
+                    <span className="font-semibold capitalize md:hidden">{(o.details?.sub_status ?? o.status).replace(/_/g, " ")}</span>
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-cell="meta" data-label="Vendor" className="px-4 py-3">
                     {o.vendor_assignment ? (
                         <span className="text-[12.5px] text-[#0A1F1C]/70">
                         {o.vendor_assignment.vendor?.name}
                         <span className="ml-1 text-[#0A1F1C]/40">({o.vendor_assignment.status})</span>
                         </span>
                     ) : (
-                        <div className="flex items-center gap-1.5">
+                        <>
+                        <span className="text-[12.5px] text-[#0A1F1C]/40 md:hidden">Not assigned</span>
+                        <div className="hidden items-center gap-1.5 md:flex">
                         <select
                             value={vendorPick[o.id] || ""}
                             onChange={(e) => setVendorPick({ ...vendorPick, [o.id]: e.target.value })}
@@ -136,15 +150,39 @@ export default function Index({ orders, filters, clients, engagements, services,
                             Go
                         </button>
                         </div>
+                        </>
                     )}
                     </td>
-                    <td className="px-4 py-3 text-right">
-                    <button onClick={() => openEdit(o)} className="font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]">Edit</button>
+                    <td data-cell="actions" className="px-4 py-3 text-right">
+                    <RowActions
+                        label={`Actions for ${o.reference}`}
+                        actions={[
+                            { label: "Edit", onClick: () => openEdit(o) },
+                            {
+                                label: "Change status",
+                                only: "mobile",
+                                children: STATUS_OPTIONS.map((st) => ({
+                                    label: st.replace(/_/g, " "),
+                                    disabled: st === (o.details?.sub_status ?? o.status),
+                                    onClick: () => updateStatus(o, st),
+                                })),
+                            },
+                            {
+                                label: "Assign vendor",
+                                only: "mobile",
+                                hidden: !!o.vendor_assignment || !vendors?.length,
+                                children: (vendors ?? []).map((v: any) => ({
+                                    label: v.name,
+                                    onClick: () => assignVendorTo(o, v.id),
+                                })),
+                            },
+                        ]}
+                    />
                     </td>
                 </tr>
                 ))}
             </tbody>
-            </table>
+            </ResponsiveTable>
         </div>
 
         <Pagination paginator={orders} />
@@ -192,3 +230,9 @@ export default function Index({ orders, filters, clients, engagements, services,
     </>
   );
 }
+
+Index.layout = {
+  breadcrumbs: [
+    { title: "Virtual address", href: "/admin/virtual-address" },
+  ],
+};

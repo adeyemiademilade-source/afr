@@ -1,9 +1,10 @@
 import React, { useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { usePage } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import {
   Check, X, Star, ChevronDown, ArrowRight, Phone, HelpCircle, Clock,
 } from "lucide-react";
+import BookCallModal from "@/components/ui/book-call-modal";
 import {
   accentForIndex,
   iconForFeature,
@@ -11,6 +12,7 @@ import {
   ctaForPackage,
   formatNaira,
   buildComparisonGroups,
+  packageServiceLabels,
 } from "@/lib/package-display";
 
 /* ─── Scroll-reveal helper ─────────────────────────────────────────── */
@@ -75,7 +77,7 @@ function FAQItem({ faq, index }) {
   );
 }
 
-function PackageCard({ pkg, index }) {
+function PackageCard({ pkg, index, onGetStarted }) {
   const isFeatured = pkg.is_featured;
   const color = accentForIndex(index);
 
@@ -121,7 +123,7 @@ function PackageCard({ pkg, index }) {
           <p className="text-[11px] font-bold uppercase tracking-widest mb-1" style={{ color: isFeatured ? "#999999" : color + "99" }}>
             Package {String(index + 1).padStart(2, "0")}
           </p>
-          <h3 className="font-serif text-2xl font-semibold leading-tight" style={{ color: isFeatured ? "#ffffff" : "#373461" }}>
+          <h3 className="font-serif text-xl font-semibold leading-tight sm:text-2xl" style={{ color: isFeatured ? "#ffffff" : "#373461" }}>
             {pkg.name}
           </h3>
           {pkg.tagline && (
@@ -132,7 +134,7 @@ function PackageCard({ pkg, index }) {
         </div>
 
         <div className="mb-2 flex items-end gap-2">
-          <span className="font-serif text-4xl font-bold leading-none" style={{ color: isFeatured ? "#ffffff" : "#373461" }}>
+          <span className="font-serif text-3xl font-bold leading-none sm:text-4xl" style={{ color: isFeatured ? "#ffffff" : "#373461" }}>
             {fmt(pkg.price)}
           </span>
           <p className="mb-1 text-[11px]" style={{ color: isFeatured ? "rgba(255,255,255,0.35)" : "rgba(10,31,28,0.35)" }}>
@@ -158,7 +160,7 @@ function PackageCard({ pkg, index }) {
             What's included
           </p>
           <ul className="space-y-2.5">
-            {(pkg.features ?? []).slice(0, 6).map((label) => {
+            {packageServiceLabels(pkg).slice(0, 6).map((label) => {
               const Icon = iconForFeature(label);
               return (
                 <li key={label} className="flex items-center gap-2.5">
@@ -174,14 +176,14 @@ function PackageCard({ pkg, index }) {
           </ul>
         </div>
 
-        <a
-          href="/packages"
-          className="flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-[15px] font-semibold transition-all hover:opacity-90 active:scale-[0.98]"
+        <button
+          onClick={() => onGetStarted(pkg)}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-[15px] font-semibold transition-all hover:opacity-90 active:scale-[0.98] cursor-pointer"
           style={isFeatured ? { background: "transparent", color: "#ffffff", border: "1px solid #ffffff" } : { background: color, color: "#ffffff" }}
         >
           {ctaForPackage(pkg)}
           <ArrowRight size={15} />
-        </a>
+        </button>
       </div>
     </motion.div>
   );
@@ -195,6 +197,13 @@ export default function PricingSection({ packages: packagesProp, services: servi
   const [openGroups, setOpenGroups] = useState({});
   const [showComparison, setShowComparison] = useState(false);
   const comparisonRef = useRef(null);
+
+  const [bookCallOpen, setBookCallOpen] = useState(false);
+
+  // "Get started" on a card goes to that package's own detail page.
+  function startPackageOrder(pkg) {
+    router.visit(pkg.slug ? "/packages/" + pkg.slug : "/packages");
+  }
 
   // Homepage teaser only shows up to 3 cards — full catalog lives on /packages.
   const featuredPackages = useMemo(() => {
@@ -228,15 +237,15 @@ export default function PricingSection({ packages: packagesProp, services: servi
               className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full opacity-10"
               style={{ background: "radial-gradient(circle, transparent 0%, transparent 55%, #D4A954 56%, #D4A954 58%, transparent 59%)" }}
             />
-            <h1 className="text-2xl relative block py-8 px-6 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white">
+            <h1 className="text-xl sm:text-2xl relative block py-5 px-5 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white">
               Pricing & Plans
             </h1>
           </div>
           <div>
-            <h2 className="font-serif text-[1.9rem] leading-[1.15] tracking-tight text-[#0A1F1C] sm:text-4xl lg:text-5xl">
+            <h2 className="font-serif text-[1.6rem] font-bold sm:font-normal leading-[1.15] tracking-tight text-[#0A1F1C] sm:text-4xl lg:text-5xl">
               Simple, all-inclusive plans. <span className="italic">No hidden charges.</span>
             </h2>
-            <p className="mx-auto mt-4 text-[16px] leading-relaxed text-[#0A1F1C]/60">
+            <p className="mx-auto mt-3 text-[15px] leading-relaxed sm:mt-4 sm:text-[16px] text-[#0A1F1C]/60">
               All statutory fees, professional service charges, and document delivery costs are included. What you see is exactly what you pay.
             </p>
           </div>
@@ -248,7 +257,7 @@ export default function PricingSection({ packages: packagesProp, services: servi
         <section className="mx-auto max-w-7xl px-6 py-16 lg:px-10 lg:py-20">
           <div className="grid grid-cols-1 gap-6 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
             {featuredPackages.map((pkg, i) => (
-              <PackageCard key={pkg.id} pkg={pkg} index={i} />
+              <PackageCard key={pkg.id} pkg={pkg} index={i} onGetStarted={startPackageOrder} />
             ))}
           </div>
         </section>
@@ -371,7 +380,7 @@ export default function PricingSection({ packages: packagesProp, services: servi
                 className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full opacity-10"
                 style={{ background: "radial-gradient(circle, transparent 0%, transparent 55%, #D4A954 56%, #D4A954 58%, transparent 59%)" }}
               />
-              <h1 className="text-2xl relative block py-8 px-6 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white">
+              <h1 className="text-xl sm:text-2xl relative block py-5 px-5 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white">
                 Frequently asked questions
               </h1>
             </div>
@@ -400,11 +409,15 @@ export default function PricingSection({ packages: packagesProp, services: servi
             Our corporate services team will assess your business structure, sector, and growth stage and recommend the most cost-effective path to full legal and commercial readiness.
           </p>
           <div className="relative mt-8 flex flex-wrap items-center justify-center gap-4">
-            <button className="group flex items-center gap-2 rounded-full bg-blue-500 px-6 py-3.5 text-[15px] font-semibold text-white shadow-lg shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20">
+            <button
+              type="button"
+              onClick={() => setBookCallOpen(true)}
+              className="group flex items-center gap-2 rounded-full bg-blue-500 px-5 py-3 text-sm font-semibold text-white shadow-lg sm:px-6 sm:py-3.5 sm:text-[15px] shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20"
+            >
               <Phone size={16} />
               Book a free 15-min call
             </button>
-            <a href="/packages" className="flex items-center gap-2 rounded-full border border-white/15 px-7 py-3.5 text-[15px] font-medium text-white/70 transition-all hover:border-white/30 hover:text-white">
+            <a href="/faqs" className="flex items-center gap-2 rounded-full border border-white/15 px-7 py-3.5 text-[15px] font-medium text-white/70 transition-all hover:border-white/30 hover:text-white">
               <HelpCircle size={16} />
               See full documentation
             </a>
@@ -413,6 +426,8 @@ export default function PricingSection({ packages: packagesProp, services: servi
       </div>
 
       <div className="h-px bg-linear-to-r from-transparent via-[#0A1F1C]/10 to-transparent" />
+
+      {bookCallOpen && <BookCallModal onClose={() => setBookCallOpen(false)} />}
     </section>
   );
 }

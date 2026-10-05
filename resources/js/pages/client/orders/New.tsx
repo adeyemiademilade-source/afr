@@ -68,7 +68,19 @@ export default function New({ packages, services, engagements, preselect }: NewO
   return (
     <>
       <Head title="New Order" />
+
+      <div className="mb-3 md:mb-4">
+        <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">New Order</h1>
+        <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">Start a new service order in a few quick steps.</p>
+      </div>
+
       <OrderWizard packages={packages} services={services} engagements={engagements} preselect={preselect} />
     </>
   );
 }
+
+New.layout = {
+  breadcrumbs: [
+    { title: "New order", href: "/portal/orders/new" },
+  ],
+};

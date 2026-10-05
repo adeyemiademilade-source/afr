@@ -1,9 +1,9 @@
 import { router, useForm } from "@inertiajs/react";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, ReactNode, useMemo, useState } from "react";
 import { route } from "ziggy-js";
 import * as Icons from "lucide-react";
-import { Package as PackageIcon, LucideIcon, Building2, ListChecks, Palette, MapPin, Megaphone, Check, Globe } from "lucide-react";
-import DomainExtensionPicker, { DomainSearchResult } from "@/components/client/domain-extension-picker";
+import { Package as PackageIcon, LucideIcon, Building2, ListChecks, Palette, MapPin, Megaphone, Check, Globe, Server, Zap, Crown } from "lucide-react";
+import DomainSearchField, { DomainSearchResult } from "@/components/client/domain-search-field";
 import CacNameSearchField, { CacNameSearchResult } from "@/components/client/cac-name-search-field";
 
 /**
@@ -96,7 +96,7 @@ interface ServiceTypeInfo {
   intake_required_documents?: IntakeRequiredDocument[];
 }
 
-interface CatalogItem {
+export interface CatalogItem {
   id: number;
   name: string;
   description?: string | null;
@@ -174,14 +174,66 @@ interface EngagementOption {
   reference: string;
 }
 
+/**
+ * A JSON-serializable snapshot of everything a client has entered into
+ * the wizard so far — everything EXCEPT any attached File objects,
+ * which can't survive being serialized (browsers don't expose a file's
+ * bytes to JS in a form you can round-trip through JSON/sessionStorage).
+ * Used by order-modal.tsx's guardSubmit to let a guest browse the whole
+ * wizard and only gate right at the final submit: when that happens,
+ * the modal captures one of these, sends the guest to sign in/up (a
+ * real page navigation — see order-modal.tsx's doc comment on why),
+ * and hands it back as `resumeSnapshot` once they're back, so the
+ * wizard re-hydrates exactly where they left off instead of starting
+ * over. `documents` keeps each slot's metadata (so required-document
+ * prompts still show correctly) plus `hadFile`, which the resume logic
+ * uses to route back to the questions step instead of straight to
+ * "review" whenever something needs re-attaching.
+ */
+export interface OrderWizardSnapshot {
+  track: Track | null;
+  packageCategory: PackageCategory;
+  step: StepKey;
+  businessType: string;
+  selectedId: number | null;
+  answers: Record<string, string>;
+  documents: Array<Omit<DocumentEntry, "file"> & { hadFile: boolean }>;
+  nameSearchChoice: "own" | "search" | null;
+  proposedName: string;
+  proposedDomain: string;
+  cacResult: CacNameSearchResult | null;
+  domainResult: DomainSearchResult | null;
+  notes: string;
+  engagementId: string;
+}
+
 interface OrderWizardProps {
   packages: CatalogItem[];
   services: CatalogItem[];
   engagements: EngagementOption[];
   preselect: Preselect;
+  /**
+   * Restores a previously-captured OrderWizardSnapshot — see the type's
+   * doc comment. Optional: pages/client/orders/New.tsx (the full-page
+   * portal route, always already authenticated) never passes one.
+   */
+  resumeSnapshot?: OrderWizardSnapshot | null;
+  /**
+   * Called right before the final review-step submit fires, with a
+   * fresh snapshot of everything entered so far. Return true to BLOCK
+   * the submit — the wizard does nothing further and trusts the caller
+   * to handle whatever comes next (e.g. order-modal.tsx's sign-in gate)
+   * and eventually remount this component with that same snapshot as
+   * `resumeSnapshot`. Return false/omit to let the submit proceed
+   * normally. Optional — pages/client/orders/New.tsx doesn't pass one,
+   * since that route already sits behind auth middleware.
+   */
+  guardSubmit?: (snapshot: OrderWizardSnapshot) => boolean;
+  /** Optional note rendered just above the review step's submit button — order-modal.tsx uses this to tell a signed-out browser they'll sign in on the next step. */
+  submitNotice?: ReactNode;
 }
 
-type Track = "package" | "service";
+export type Track = "package" | "service";
 
 // Which slice of the package catalog each of the intro step's
 // package-track tiles routes to. "business" is the general CAC
@@ -255,6 +307,24 @@ const PROGRESS: { key: StepKey; label: string }[] = [
   { key: "review", label: "Review" },
 ];
 
+// Real pricing + copy for the 'hosting_plan' intake question
+// (ServiceTypeIntakeSchemaSeeder's 'domain-hosting' entry — its options
+// are always exactly ["Basic", "Standard", "Business"]), rendered as
+// premium tier cards in the "questions"/"package-questions" step below
+// instead of a plain <select> — see that block's own comment. Matched
+// at render time by exact "{tier} Hosting" name off the `services`
+// prop this component already receives (no new query), the same lookup
+// domain-search-block.jsx uses for its homepage pricing cards, so the
+// two never disagree on a price. Cosmetic-only choice either way (see
+// PKG-007's price_override comments in PackageSeeder) — picking a tier
+// here records the client's stated preference, it doesn't change what a
+// Domain & Hosting package order is actually billed.
+const HOSTING_PLAN_META: Record<string, { fallbackTagline: string; icon: LucideIcon; badge?: string }> = {
+  Basic: { fallbackTagline: "A simple site that just needs to be online.", icon: Server },
+  Standard: { fallbackTagline: "For a growing business site.", icon: Zap, badge: "Most popular" },
+  Business: { fallbackTagline: "Daily backups, priority support.", icon: Crown, badge: "Best value" },
+};
+
 // resolveSearchKind() used to have a service-track branch here keyed off
 // two now-removed consts (SERVICE_NAME_SEARCH_ENTITY_TYPES/
 // SERVICE_DOMAIN_SEARCH_TYPE_SLUGS) that duplicated Package's server-
@@ -294,6 +364,164 @@ function resolveSearchKind(item: CatalogItem | null | undefined): "name" | "doma
 function hasIntakeStep(item: CatalogItem | null | undefined): boolean {
   if (!item) return false;
   return (item.intake_questions?.length ?? 0) > 0 || (item.intake_required_documents?.length ?? 0) > 0;
+}
+
+/**
+ * Builds an OrderWizardSnapshot that lands the wizard straight on
+ * whatever step comes right after a successful domain-availability
+ * check — used by DomainSearchBlock (welcome.tsx) to hand a homepage
+ * domain search straight into the order flow via order-modal.tsx's
+ * `initialSnapshot` prop, the same mechanism guardSubmit already uses
+ * to resume a gated submit (see OrderWizardSnapshot's doc comment
+ * above). Deliberately mirrors the "name-search" step's own Continue
+ * button exactly — `track === "service" ? "questions" : hasIntakeStep(item)
+ * ? "package-questions" : "review"` — so a homepage-seeded order can
+ * never land on a step the wizard itself wouldn't have chosen for the
+ * same item/track. `item` should be the CatalogItem the caller wants
+ * pre-selected (e.g. the "Domain & Hosting" package) — this function
+ * doesn't look it up itself since that means reading the shared
+ * packages/services props, which callers already have via usePage().
+ */
+export function buildDomainSearchSnapshot(
+  item: CatalogItem,
+  track: Track,
+  domainResult: DomainSearchResult
+): OrderWizardSnapshot {
+  const reqDocs = item.intake_required_documents ?? [];
+  const documents = reqDocs.map((d) => ({
+    key: d.type,
+    type: d.type,
+    label: d.label,
+    required: d.required,
+    description: "",
+    removable: false,
+    hadFile: false,
+  }));
+
+  return {
+    track,
+    packageCategory: "domain_registration",
+    step: track === "service" ? "questions" : hasIntakeStep(item) ? "package-questions" : "review",
+    businessType: "",
+    selectedId: item.id,
+    answers: {},
+    documents,
+    nameSearchChoice: "search",
+    proposedName: "",
+    proposedDomain: domainResult.domain,
+    cacResult: null,
+    domainResult,
+    notes: "",
+    engagementId: "",
+  };
+}
+
+// Reverse lookup of PACKAGE_CATEGORY_SERVICE_TYPES — given a package's
+// raw service_type string, finds which single-purpose category tile it
+// belongs to, falling back to "business" for everything else (the same
+// "everything not explicitly single-purpose" rule BUSINESS_EXCLUDED_TYPES
+// encodes for the intro step). Only meaningful for the package track —
+// a package's service_type is always a plain string (see CatalogItem's
+// doc comment on the field), never the Service track's ServiceTypeInfo
+// object.
+function resolvePackageCategory(item: CatalogItem): PackageCategory {
+  const serviceType = typeof item.service_type === "string" ? item.service_type : null;
+  const match = (Object.entries(PACKAGE_CATEGORY_SERVICE_TYPES) as [Exclude<PackageCategory, "business">, string][])
+    .find(([, value]) => value === serviceType);
+  return match ? match[0] : "business";
+}
+
+/**
+ * Builds an OrderWizardSnapshot that lands the wizard straight on
+ * whatever step comes right after a package is chosen in the catalog
+ * step — used by a package's "Get started" CTA outside the wizard (the
+ * homepage teaser and /packages page cards) so clicking it skips
+ * straight past "intro"/"catalog" into name-search, package-questions,
+ * or review, exactly as if the client had picked this package from the
+ * catalog step themselves. Mirrors resolveInitialStep()'s package
+ * branch (and chooseItem()'s own step decision) exactly — `needsSearch
+ * ? "name-search" : hasIntakeStep(item) ? "package-questions" :
+ * "review"` — so a pre-selected package can never land on a step the
+ * wizard itself wouldn't have chosen for the same item. Unlike
+ * buildDomainSearchSnapshot above, no search has run yet at this point,
+ * so nameSearchChoice/proposedDomain/domainResult all start blank —
+ * this is a fresh catalog pick, not a completed one.
+ */
+export function buildPackageSnapshot(item: CatalogItem): OrderWizardSnapshot {
+  const reqDocs = item.intake_required_documents ?? [];
+  const documents = reqDocs.map((d) => ({
+    key: d.type,
+    type: d.type,
+    label: d.label,
+    required: d.required,
+    description: "",
+    removable: false,
+    hadFile: false,
+  }));
+
+  const needsSearch = item.needs_domain_search || !!item.name_search_entity_type;
+
+  return {
+    track: "package",
+    packageCategory: resolvePackageCategory(item),
+    step: needsSearch ? "name-search" : hasIntakeStep(item) ? "package-questions" : "review",
+    businessType: "",
+    selectedId: item.id,
+    answers: {},
+    documents,
+    nameSearchChoice: null,
+    proposedName: "",
+    proposedDomain: "",
+    cacResult: null,
+    domainResult: null,
+    notes: "",
+    engagementId: "",
+  };
+}
+
+/**
+ * Same idea as buildPackageSnapshot() above, but for the "service"
+ * track — used by a standalone service's "Get started" CTA outside the
+ * wizard (the homepage's ServiceSection teaser and the /services page's
+ * per-service cards) so clicking it skips straight past "intro"/
+ * "catalog" into name-search or questions, exactly as if the client had
+ * picked this service from the catalog step themselves. Mirrors
+ * chooseItem()'s service branch exactly — `resolveSearchKind(item) !==
+ * null ? "name-search" : "questions"` — so a pre-selected service can
+ * never land on a step the wizard itself wouldn't have chosen for the
+ * same item. Unlike the package track, there's no hasIntakeStep() gate
+ * here: the service track's "questions" step always renders after
+ * catalog/name-search regardless of whether the item has any intake
+ * questions of its own (see hasIntakeStep's doc comment).
+ */
+export function buildServiceSnapshot(item: CatalogItem): OrderWizardSnapshot {
+  const reqDocs = item.intake_required_documents ?? [];
+  const documents = reqDocs.map((d) => ({
+    key: d.type,
+    type: d.type,
+    label: d.label,
+    required: d.required,
+    description: "",
+    removable: false,
+    hadFile: false,
+  }));
+
+  return {
+    track: "service",
+    packageCategory: "business",
+    step: resolveSearchKind(item) !== null ? "name-search" : "questions",
+    businessType: "",
+    selectedId: item.id,
+    answers: {},
+    documents,
+    nameSearchChoice: null,
+    proposedName: "",
+    proposedDomain: "",
+    cacResult: null,
+    domainResult: null,
+    notes: "",
+    engagementId: "",
+  };
 }
 
 // Mirrors chooseItem()'s step decision for whichever item arrives
@@ -348,14 +576,21 @@ function resolveInitialDocuments(preselect: Preselect, packages: CatalogItem[], 
   }));
 }
 
-export function OrderWizard({ packages, services, engagements, preselect }: OrderWizardProps) {
-  const [track, setTrack] = useState<Track | null>(preselect.track);
+export function OrderWizard({ packages, services, engagements, preselect, resumeSnapshot = null, guardSubmit, submitNotice }: OrderWizardProps) {
+  // Whether any resumed document slot HAD a file attached before it was
+  // dropped (see OrderWizardSnapshot's doc comment — File objects never
+  // survive the resume round trip). Read once, up front, so both the
+  // `step` and `documents` initializers below can agree on it without
+  // computing it twice.
+  const resumedNeedsReattach = resumeSnapshot?.documents.some((d) => d.hadFile) ?? false;
+
+  const [track, setTrack] = useState<Track | null>(resumeSnapshot ? resumeSnapshot.track : preselect.track);
   // Which package-track tile got clicked on "intro" — irrelevant once
   // track === "service". Defaults to "business" so a deep link that
   // preselects track=package (see Browse.tsx / OrderWizardController's
   // preselect prop) still shows the full registration catalog rather
   // than one filtered down to a single-purpose category it never chose.
-  const [packageCategory, setPackageCategory] = useState<PackageCategory>("business");
+  const [packageCategory, setPackageCategory] = useState<PackageCategory>(resumeSnapshot?.packageCategory ?? "business");
   // BUG FIX — this used to be `preselect.package_id || preselect.service_id
   // ? "review" : ...`, which sent every deep link (e.g. Browse.tsx's
   // "Order" button, which passes track=service + service_id) straight to
@@ -368,30 +603,53 @@ export function OrderWizard({ packages, services, engagements, preselect }: Orde
   // this runs during the initial useState lazy-init, before `catalog` or
   // any setter exists) so a deep-linked service lands wherever a manually
   // clicked one would.
-  const [step, setStep] = useState<StepKey>(() => resolveInitialStep(preselect, packages, services));
-  const [businessType, setBusinessType] = useState<string>("");
-  const [selectedId, setSelectedId] = useState<number | null>(preselect.package_id ?? preselect.service_id ?? null);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  //
+  // Resuming is the same idea, one layer up: normally we'd just trust
+  // resumeSnapshot.step, but if a document got dropped along the way we
+  // route back to the questions step it belongs to instead, so the
+  // client notices and re-attaches before ever reaching "review" again.
+  const [step, setStep] = useState<StepKey>(() => {
+    if (resumeSnapshot) {
+      if (resumedNeedsReattach) {
+        return resumeSnapshot.track === "service" ? "questions" : "package-questions";
+      }
+      return resumeSnapshot.step;
+    }
+    return resolveInitialStep(preselect, packages, services);
+  });
+  const [businessType, setBusinessType] = useState<string>(resumeSnapshot?.businessType ?? "");
+  const [selectedId, setSelectedId] = useState<number | null>(
+    resumeSnapshot ? resumeSnapshot.selectedId : preselect.package_id ?? preselect.service_id ?? null
+  );
+  const [answers, setAnswers] = useState<Record<string, string>>(resumeSnapshot?.answers ?? {});
   // Same bug as `step` above: a deep-linked service needs its required-
   // document slots pre-populated (chooseItem() does this from
   // serviceType.intake_required_documents), or the "questions" step it
   // now correctly lands on would render with no document slots at all.
-  const [documents, setDocuments] = useState<DocumentEntry[]>(() => resolveInitialDocuments(preselect, packages, services));
+  // Resuming rebuilds the same slots from the snapshot's metadata —
+  // `file` always starts null here even for a slot that `hadFile`,
+  // since the resumed step (above) sends the client straight back to
+  // re-attach it.
+  const [documents, setDocuments] = useState<DocumentEntry[]>(() =>
+    resumeSnapshot
+      ? resumeSnapshot.documents.map(({ hadFile, ...d }) => ({ ...d, file: null }))
+      : resolveInitialDocuments(preselect, packages, services)
+  );
   const [catalogSearch, setCatalogSearch] = useState("");
 
   // name-search step state — "own" means the client already has the
   // name/domain and just typed it in; "search" means they used the live
   // availability check below. Reset whenever the track or selected item
   // changes (chooseTrack/chooseItem), same as answers/documents.
-  const [nameSearchChoice, setNameSearchChoice] = useState<"own" | "search" | null>(null);
-  const [proposedName, setProposedName] = useState("");
-  const [proposedDomain, setProposedDomain] = useState("");
-  const [cacResult, setCacResult] = useState<CacNameSearchResult | null>(null);
-  const [domainResult, setDomainResult] = useState<DomainSearchResult | null>(null);
+  const [nameSearchChoice, setNameSearchChoice] = useState<"own" | "search" | null>(resumeSnapshot?.nameSearchChoice ?? null);
+  const [proposedName, setProposedName] = useState(resumeSnapshot?.proposedName ?? "");
+  const [proposedDomain, setProposedDomain] = useState(resumeSnapshot?.proposedDomain ?? "");
+  const [cacResult, setCacResult] = useState<CacNameSearchResult | null>(resumeSnapshot?.cacResult ?? null);
+  const [domainResult, setDomainResult] = useState<DomainSearchResult | null>(resumeSnapshot?.domainResult ?? null);
 
   const form = useForm({
-    notes: "",
-    engagement_id: "",
+    notes: resumeSnapshot?.notes ?? "",
+    engagement_id: resumeSnapshot?.engagementId ?? "",
   });
 
   const catalog = useMemo(() => {
@@ -429,6 +687,24 @@ export function OrderWizard({ packages, services, engagements, preselect }: Orde
   }, [track, filteredCatalog]);
 
   const intakeQuestions = selected?.intake_questions ?? [];
+
+  // Real pricing + copy for the 'hosting_plan' intake question, matched
+  // off the same `services` prop this component already receives — see
+  // HOSTING_PLAN_META's doc comment above for why.
+  const hostingPlanOptions = useMemo(
+    () =>
+      Object.entries(HOSTING_PLAN_META).map(([tier, meta]) => {
+        const svc = services.find((s) => s.name === `${tier} Hosting`);
+        return {
+          value: tier,
+          price: svc?.price ?? null,
+          description: svc?.description || meta.fallbackTagline,
+          icon: meta.icon,
+          badge: meta.badge,
+        };
+      }),
+    [services]
+  );
 
   // Which flavor of the name-search step (if either) applies to what's
   // currently selected — null skips the step entirely (chooseItem /
@@ -633,9 +909,33 @@ export function OrderWizard({ packages, services, engagements, preselect }: Orde
     setDocuments((prev) => prev.filter((d) => d.key !== key));
   }
 
+  // Snapshot for guardSubmit/resumeSnapshot — see OrderWizardSnapshot's
+  // doc comment. Built fresh at submit time rather than kept as a memo,
+  // since it's only ever needed at that one moment.
+  function buildSnapshot(): OrderWizardSnapshot {
+    return {
+      track,
+      packageCategory,
+      step,
+      businessType,
+      selectedId,
+      answers,
+      documents: documents.map(({ file, ...d }) => ({ ...d, hadFile: !!file })),
+      nameSearchChoice,
+      proposedName,
+      proposedDomain,
+      cacResult,
+      domainResult,
+      notes: form.data.notes,
+      engagementId: form.data.engagement_id,
+    };
+  }
+
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!track || !selected) return;
+
+    if (guardSubmit?.(buildSnapshot())) return;
 
     const payload: Record<string, any> = { notes: form.data.notes };
     if (track === "package") {
@@ -715,6 +1015,19 @@ export function OrderWizard({ packages, services, engagements, preselect }: Orde
 
     const endpoint = track === "package" ? route("portal.business-registration.store") : route("portal.services.store");
 
+    // pay_now — this wizard is mounted both as a real portal page
+    // (pages/client/orders/New.tsx) and inside OrderModal off the public
+    // header's "Order a service" button. The portal page has its own
+    // order show page to land on with a separate "Pay" button, but the
+    // header CTA's guest/guarded flow has nothing better to redirect to
+    // after auth than straight into checkout — same reasoning as
+    // VirtualAddressOrderController::store()'s pay_now flag (see
+    // InitializesPaystackPayment's doc comment). Always sending it here
+    // is safe either way: EngagementController::store()/
+    // ServiceOrderController::store() just redirect into Paystack
+    // instead of the plain show/index page when set.
+    payload.pay_now = 1;
+
     // forceFormData — payload can contain File objects once documents are
     // attached; Inertia auto-detects this and switches to multipart, but
     // being explicit avoids relying on that detection for the package
@@ -779,7 +1092,7 @@ export function OrderWizard({ packages, services, engagements, preselect }: Orde
               <p className="mb-3 mt-6 text-[11px] font-bold uppercase tracking-widest text-[#0A1F1C]/35">
                 Or order one of these directly
               </p>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <button
                   onClick={() => chooseTrack("package", "branding")}
                   className="rounded-2xl border border-[#0A1F1C]/10 p-4 text-left hover:border-[#373461]"
@@ -904,6 +1217,12 @@ export function OrderWizard({ packages, services, engagements, preselect }: Orde
               <p className="mb-5 text-[13px] text-[#0A1F1C]/50">
                 A few details specific to this service — helps us get it right the first time.
               </p>
+              {resumedNeedsReattach && (
+                <p className="mb-5 rounded-lg border border-[#B3401F]/25 bg-[#B3401F]/5 px-3 py-2.5 text-[12.5px] text-[#B3401F]">
+                  You're back — everything else you entered is still here, but files can't survive a sign-in, so please
+                  re-attach any documents below before continuing.
+                </p>
+              )}
               <div className="mb-5 space-y-4">
                 {intakeQuestions.map((q) => (
                   <div key={q.key}>
@@ -915,6 +1234,52 @@ export function OrderWizard({ packages, services, engagements, preselect }: Orde
                         rows={3}
                         className="w-full rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13.5px] outline-none focus:border-[#373461]"
                       />
+                    ) : q.type === "select" && q.key === "hosting_plan" ? (
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        {hostingPlanOptions.map((plan) => {
+                          const Icon = plan.icon;
+                          const isSelected = answers[q.key] === plan.value;
+                          return (
+                            <button
+                              key={plan.value}
+                              type="button"
+                              onClick={() => setAnswer(q.key, plan.value)}
+                              className={`relative flex flex-col items-start gap-2.5 rounded-2xl border p-4 pt-5 text-left transition-all ${
+                                isSelected
+                                  ? "border-[#373461] bg-gradient-to-b from-[#373461]/[0.06] to-transparent shadow-lg shadow-[#373461]/10 ring-1 ring-[#373461]/25"
+                                  : "border-[#0A1F1C]/10 hover:border-[#373461]/30 hover:bg-[#373461]/[0.02]"
+                              }`}
+                            >
+                              {plan.badge && (
+                                <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#D4A954] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#0A1F1C] shadow-sm shadow-black/10">
+                                  {plan.badge}
+                                </span>
+                              )}
+                              <div className="flex w-full items-start justify-between">
+                                <div
+                                  className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
+                                    isSelected ? "bg-[#373461] text-white" : "bg-[#373461]/8 text-[#373461]"
+                                  }`}
+                                >
+                                  <Icon size={17} />
+                                </div>
+                                <span
+                                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                                    isSelected ? "border-[#373461] bg-[#373461]" : "border-[#0A1F1C]/20"
+                                  }`}
+                                >
+                                  {isSelected && <Check size={12} className="text-white" strokeWidth={3} />}
+                                </span>
+                              </div>
+                              <div className="text-[14px] font-semibold text-[#0A1F1C]">{plan.value}</div>
+                              <div className="text-[18px] font-bold tracking-tight text-[#373461]">
+                                {plan.price == null ? "Custom" : `₦${Number(plan.price).toLocaleString()}`}
+                              </div>
+                              <p className="text-[12px] leading-snug text-[#0A1F1C]/50">{plan.description}</p>
+                            </button>
+                          );
+                        })}
+                      </div>
                     ) : q.type === "select" ? (
                       <select
                         value={answers[q.key] ?? ""}
@@ -1100,7 +1465,7 @@ export function OrderWizard({ packages, services, engagements, preselect }: Orde
                       }}
                     />
                   ) : (
-                    <DomainExtensionPicker
+                    <DomainSearchField
                       resetKey={selected.id}
                       theme="light"
                       onChange={(r) => {
@@ -1289,6 +1654,8 @@ export function OrderWizard({ packages, services, engagements, preselect }: Orde
                   </select>
                 </div>
               )}
+
+              {submitNotice && <div className="mb-3.5">{submitNotice}</div>}
 
               <div className="flex justify-between">
                 <button

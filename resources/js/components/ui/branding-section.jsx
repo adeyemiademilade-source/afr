@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "motion/react";
+import { router, usePage } from "@inertiajs/react";
+import { route } from "@/lib/route";
 import {
   Palette,
   Monitor,
@@ -43,7 +45,7 @@ const PALETTE_ROWS = [
 ];
 
 /* ─── Feature metadata ──────────────────────────────────────────────── */
-const LOGO_FEATURES = [
+const DEFAULT_LOGO_FEATURES = [
   "Bespoke wordmark & lettermark concepts",
   "3 initial concepts, unlimited refinements",
   "Full brand colour palette & typography guide",
@@ -51,7 +53,7 @@ const LOGO_FEATURES = [
   "Social media & print-ready export kit",
 ];
 
-const WEBSITE_FEATURES = [
+const DEFAULT_WEBSITE_FEATURES = [
   "Mobile-first responsive design",
   "Up to 8 professionally designed pages",
   "Contact forms & WhatsApp integration",
@@ -59,7 +61,7 @@ const WEBSITE_FEATURES = [
   "12 months of hosting included",
 ];
 
-const BROCHURE_FEATURES = [
+const DEFAULT_BROCHURE_FEATURES = [
   "Custom A4 / tri-fold brochure design",
   "CAC-compliant company profile layout",
   "Print-ready CMYK & digital RGB exports",
@@ -332,8 +334,26 @@ function ServiceBadge({ icon: Icon, label, color }) {
 }
 
 /* ─── Main export ───────────────────────────────────────────────────── */
-export default function BrandingSection() {
+export default function BrandingSection({ content = {} }) {
+  const overlayTitle = content.overlayTitle ?? "Brand & Identity";
+  const heading = content.heading ?? "Your company is registered. Now make it unforgettable.";
+  const subtitle = content.subtitle ?? "A legally constituted enterprise demands a brand presence worthy of its ambitions. Formation's creative studio delivers end-to-end identity systems — from the first mark on paper to a live digital presence.";
+  const LOGO_FEATURES = content.logoFeatures?.length ? content.logoFeatures : DEFAULT_LOGO_FEATURES;
+  const WEBSITE_FEATURES = content.websiteFeatures?.length ? content.websiteFeatures : DEFAULT_WEBSITE_FEATURES;
+  const BROCHURE_FEATURES = content.brochureFeatures?.length ? content.brochureFeatures : DEFAULT_BROCHURE_FEATURES;
+
+  // "Get the full bundle" goes to the Brand Identity Kit package's
+  // own detail page (PKG-004 — see PackageSeeder); the plain "Get
+  // started" button goes to the /services listing.
+  const { props: pageProps } = usePage();
+
+  function openBundleOrder() {
+    const brandingPackage = (pageProps?.packages || []).find((p) => p.reference === "PKG-004");
+    router.visit(brandingPackage?.slug ? "/packages/" + brandingPackage.slug : "/packages");
+  }
+
   return (
+    <>
     <section className="relative overflow-hidden bg-white font-sans antialiased">
 
       {/* Decorative background elements */}
@@ -377,17 +397,16 @@ export default function BrandingSection() {
                     "radial-gradient(circle, transparent 0%, transparent 55%, #D4A954 56%, #D4A954 58%, transparent 59%)",
                 }}
             />
-            <h1 className="text-2xl relative block py-8 px-6 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white">
-              Brand & Identity
+            <h1 className="text-xl sm:text-2xl relative block py-5 px-5 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white">
+              {overlayTitle}
             </h1>
           </div>
           <div>
-            <h2 className="font-serif text-[1.9rem] mb-4 text-center md:text-start leading-[1.15] tracking-tight text-[#0A1F1C] sm:text-4xl lg:text-[3rem]">
-              Your company is registered.{" "}
-              <span className="italic text-[#373461]">Now make it unforgettable.</span>
+            <h2 className="font-serif text-[1.6rem] font-bold sm:font-normal mb-4 text-center md:text-start leading-[1.15] tracking-tight text-[#0A1F1C] sm:text-4xl lg:text-[3rem]">
+              {heading}
             </h2>
             <div className="flex flex-col justify-center gap-5">
-              <p className="text-[16px] leading-[1.8] text-[#0A1F1C]/70 text-center md:text-start">A legally constituted enterprise demands a brand presence worthy of its ambitions. Formation's creative studio delivers end-to-end identity systems — from the first mark on paper to a live digital presence.</p>
+              <p className="text-[15px] leading-[1.7] sm:text-[16px] sm:leading-[1.8] text-[#0A1F1C]/70 text-center md:text-start">{subtitle}</p>
             </div>
           </div>
         </motion.div>
@@ -416,10 +435,10 @@ export default function BrandingSection() {
               {/* Badge + number */}
               <div className="flex items-center justify-between">
                 <ServiceBadge icon={Palette} label="Logo Design" color="#fff" />
-                <span className="font-serif text-5xl font-bold text-white/5 select-none">01</span>
+                <span className="font-serif text-4xl font-bold text-white/5 sm:text-5xl select-none">01</span>
               </div>
 
-              <h3 className="mt-5 font-serif text-2xl font-semibold leading-snug text-white">
+              <h3 className="mt-4 font-serif text-xl font-semibold leading-snug sm:mt-5 sm:text-2xl text-white">
                 Bespoke Logo & Visual Identity
               </h3>
               <p className="mt-3 text-[14px] leading-relaxed text-white/55">
@@ -441,10 +460,10 @@ export default function BrandingSection() {
                   <p className="text-xs text-white/35 uppercase tracking-wide">Starting from</p>
                   <p className="font-serif text-2xl font-semibold text-white">₦85,000</p>
                 </div>
-                <a href="/packages" className="group/btn flex items-center gap-2 group rounded-full border border-white/15 bg-transparent px-5 py-2.5 text-[13px] font-semibold text-white/70 transition-all hover:border-white/30 hover:bg-white/8 hover:text-white">
+                <button type="button" onClick={() => router.visit("/services")} className="group/btn flex items-center gap-2 group rounded-full border border-white/15 bg-transparent px-5 py-2.5 text-[13px] font-semibold text-white/70 transition-all hover:border-white/30 hover:bg-white/8 hover:text-white">
                   Get started
                   <ArrowRight size={14} className="transition-transform group-hover/btn:translate-x-0.5" />
-                </a>
+                </button>
               </div>
             </div>
           </motion.div>
@@ -464,10 +483,10 @@ export default function BrandingSection() {
               <div className="flex flex-col">
                 <div className="flex items-center justify-between">
                   <ServiceBadge icon={Monitor} label="Website Design" color="#fff" />
-                  <span className="font-serif text-5xl font-bold text-white/5 select-none">02</span>
+                  <span className="font-serif text-4xl font-bold text-white/5 sm:text-5xl select-none">02</span>
                 </div>
 
-                <h3 className="mt-5 font-serif text-2xl font-semibold leading-snug text-white">
+                <h3 className="mt-4 font-serif text-xl font-semibold leading-snug sm:mt-5 sm:text-2xl text-white">
                   Professional Business Website
                 </h3>
                 <p className="mt-3 flex-1 text-[14px] leading-relaxed text-white/55">
@@ -485,7 +504,7 @@ export default function BrandingSection() {
                     <p className="text-xs text-white/35 uppercase tracking-wide">Starting from</p>
                     <p className="font-serif text-2xl font-semibold text-white">₦180,000</p>
                   </div>
-                  <a href="/packages" className="group/btn flex items-center gap-2 group rounded-full border border-white/15 bg-transparent px-5 py-2.5 text-[13px] font-semibold text-white/70 transition-all hover:border-white/30 hover:bg-white/8 hover:text-white">
+                  <a href={route("services")} className="group/btn flex items-center gap-2 group rounded-full border border-white/15 bg-transparent px-5 py-2.5 text-[13px] font-semibold text-white/70 transition-all hover:border-white/30 hover:bg-white/8 hover:text-white">
                     Learn more
                     <ChevronRight size={14} className="transition-transform group-hover/btn:translate-x-0.5" />
                   </a>
@@ -523,10 +542,10 @@ export default function BrandingSection() {
               <div className="flex flex-col">
                 <div className="flex items-center justify-between">
                   <ServiceBadge icon={BookOpen} label="Business Brochure" color="#fff" />
-                  <span className="font-serif text-5xl font-bold text-white/5 select-none">03</span>
+                  <span className="font-serif text-4xl font-bold text-white/5 sm:text-5xl select-none">03</span>
                 </div>
 
-                <h3 className="mt-5 font-serif text-2xl font-semibold leading-snug text-white">
+                <h3 className="mt-4 font-serif text-xl font-semibold leading-snug sm:mt-5 sm:text-2xl text-white">
                   Business Development Brochure
                 </h3>
                 <p className="mt-3 flex-1 text-[14px] leading-relaxed text-white/55">
@@ -545,7 +564,7 @@ export default function BrandingSection() {
                     <p className="text-xs text-white/35 uppercase tracking-wide">Starting from</p>
                     <p className="font-serif text-2xl font-semibold text-white">₦55,000</p>
                   </div>
-                  <a href="/packages" className="group/btn flex items-center gap-2 rounded-full border border-white/15 bg-transparent px-5 py-2.5 text-[13px] font-semibold text-white/70 transition-all hover:border-white/30 hover:bg-white/8 hover:text-white">
+                  <a href={route("services")} className="group/btn flex items-center gap-2 rounded-full border border-white/15 bg-transparent px-5 py-2.5 text-[13px] font-semibold text-white/70 transition-all hover:border-white/30 hover:bg-white/8 hover:text-white">
                     Learn more
                     <ChevronRight size={14} className="transition-transform group-hover/btn:translate-x-0.5" />
                   </a>
@@ -590,10 +609,10 @@ export default function BrandingSection() {
                 <p className="text-xs text-white/35 line-through">₦320,000</p>
                 <p className="font-serif text-3xl font-semibold text-white">₦225,000</p>
               </div>
-              <a href="/packages" className="flex items-center gap-2 rounded-full bg-blue-500 px-6 py-3.5 text-[15px] font-semibold text-white shadow-lg shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20">
+              <button type="button" onClick={openBundleOrder} className="flex items-center gap-2 rounded-full bg-blue-500 px-5 py-3 text-sm font-semibold text-white shadow-lg sm:px-6 sm:py-3.5 sm:text-[15px] shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20">
                 Get the full bundle
                 <ArrowRight size={16} />
-              </a>
+              </button>
             </div>
           </div>
         </motion.div>
@@ -602,5 +621,7 @@ export default function BrandingSection() {
 
       <div className="h-px bg-linear-to-r from-transparent via-white/10 to-transparent" />
     </section>
+
+    </>
   );
 }

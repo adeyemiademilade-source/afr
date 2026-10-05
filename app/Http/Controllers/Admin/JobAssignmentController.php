@@ -57,6 +57,19 @@ class JobAssignmentController extends Controller
         $modelClass = self::ASSIGNABLE_TYPES[$validated['assignable_type']];
         $assignable = $modelClass::findOrFail($validated['assignable_id']);
 
+        $vendor = Vendor::findOrFail($validated['vendor_id']);
+
+        // Vendor completes their own profile (address/phone/CV — see
+        // VendorProfileController) and admin reviews it at /admin/vendors
+        // before any work goes to them. Never bypassable by picking a
+        // vendor_id directly — this is the one shared entry point for
+        // creating a JobAssignment.
+        abort_if(
+            $vendor->verification_status !== 'verified',
+            422,
+            'This vendor cannot be assigned a job at this moment, pending a review of their application.'
+        );
+
         $assignment = JobAssignment::create([
             'vendor_id' => $validated['vendor_id'],
             'assignable_type' => $modelClass,
@@ -80,5 +93,58 @@ class JobAssignmentController extends Controller
         ]);
 
         return back();
+    }
+
+    /**
+     * Approves the vendor's currently-submitted invoice — the trigger
+     * point for counting it toward that vendor's total disbursement
+     * (see Admin\VendorController::show()'s disbursement sum, which
+     * only totals approved invoices). Locks the invoice from further
+     * vendor edits (see VendorJobController::submitQuote's guard).
+     */
+    public function approveQuote(JobAssignment $jobAssignment)
+    {
+        abort_unless(
+            $jobAssignment->quote_status === 'submitted',
+            422,
+            'Only a submitted invoice can be approved.'
+        );
+
+        $jobAssignment->update([
+            'quote_status' => 'approved',
+            'quote_reviewed_by' => auth()->id(),
+            'quote_reviewed_at' => now(),
+            'quote_review_notes' => null,
+        ]);
+
+        return back()->with('status', 'Invoice approved.');
+    }
+
+    /**
+     * Sends the vendor's invoice back with feedback on what to fix —
+     * shown on their own job detail page (VendorJobController::show).
+     * The vendor can then edit the lines and resubmit, which reopens
+     * review (quote_status back to 'submitted').
+     */
+    public function returnQuote(Request $request, JobAssignment $jobAssignment)
+    {
+        abort_unless(
+            $jobAssignment->quote_status === 'submitted',
+            422,
+            'Only a submitted invoice can be returned.'
+        );
+
+        $validated = $request->validate([
+            'quote_review_notes' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $jobAssignment->update([
+            'quote_status' => 'returned',
+            'quote_reviewed_by' => auth()->id(),
+            'quote_reviewed_at' => now(),
+            'quote_review_notes' => $validated['quote_review_notes'],
+        ]);
+
+        return back()->with('status', 'Invoice returned to vendor for changes.');
     }
 }

@@ -1,4 +1,5 @@
 import { Head, router, useForm } from "@inertiajs/react";
+import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 import { useState } from "react";
 import Modal from "@/components/admin/modal";
 import Pagination from "@/components/admin/pagination";
@@ -200,6 +201,13 @@ export default function Index({ locations, filters }: { locations: any; filters:
         }
       `}</style>
 
+      <div className="mb-3 md:mb-5 no-print">
+        <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">Locations</h1>
+        <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">
+          Physical office and service locations across Nigeria.
+        </p>
+      </div>
+
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 no-print">
         <div className="flex items-center gap-2">
           <select
@@ -232,14 +240,14 @@ export default function Index({ locations, filters }: { locations: any; filters:
           <button onClick={handleExportPDF} className="rounded-xl border border-[#0A1F1C]/12 px-3 py-2 text-[13px] font-semibold text-[#0A1F1C]/70 hover:text-[#0A1F1C]">
             Export PDF
           </button>
-          <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-4 py-2 text-[13.5px] font-semibold text-white">
+          <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px]">
             New location
           </button>
         </div>
       </div>
 
       <div className="print-area overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white">
-        <table className="w-full text-left text-[13.5px]">
+        <ResponsiveTable>
           <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
             <tr>
               <th className="px-4 py-3">Name</th>
@@ -254,27 +262,30 @@ export default function Index({ locations, filters }: { locations: any; filters:
           <tbody>
             {locations.data.map((l) => (
               <tr key={l.id} className="border-b border-[#0A1F1C]/6 last:border-0">
-                <td className="px-4 py-3 font-medium">{l.name}</td>
-                <td className="px-4 py-3">{l.address_line}</td>
-                <td className="px-4 py-3">{l.city}, {l.state}</td>
-                <td className="px-4 py-3">{l.capacity ?? "—"}</td>
-                <td className="px-4 py-3">{l.virtual_address_orders_count ?? 0}</td>
-                <td className="px-4 py-3">
+                <td data-cell="title" className="px-4 py-3 font-medium">{l.name}</td>
+                <td data-cell="meta" data-label="Address" className="px-4 py-3">{l.address_line}</td>
+                <td data-cell="meta" data-label="City / State" className="px-4 py-3">{l.city}, {l.state}</td>
+                <td data-cell="meta" data-label="Capacity" className="px-4 py-3">{l.capacity ?? "—"}</td>
+                <td data-cell="meta" data-label="Orders" className="px-4 py-3">{l.virtual_address_orders_count ?? 0}</td>
+                <td data-cell="status" className="px-4 py-3">
                   <StatusBadge
                     label={l.is_active ? "active" : "inactive"}
                     tone={STATUS_TONE[l.is_active ? "active" : "inactive"]}
                   />
                 </td>
-                <td className="px-4 py-3 text-right no-print">
-                  <div className="flex justify-end gap-2">
-                    <button onClick={() => openEdit(l)} className="font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]">Edit</button>
-                    <button onClick={() => destroyLocation(l)} className="font-semibold text-[#B3261E]/70 hover:text-[#B3261E]">Delete</button>
-                  </div>
+                <td data-cell="actions" className="px-4 py-3 text-right no-print">
+                  <RowActions
+                    label={`Actions for ${l.name}`}
+                    actions={[
+                      { label: "Edit", onClick: () => openEdit(l) },
+                      { label: "Delete", tone: "danger", onClick: () => destroyLocation(l) },
+                    ]}
+                  />
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </ResponsiveTable>
       </div>
 
       <div className="no-print">
@@ -495,3 +506,9 @@ export default function Index({ locations, filters }: { locations: any; filters:
     </>
   );
 }
+
+Index.layout = {
+  breadcrumbs: [
+    { title: "Locations", href: "/admin/locations" },
+  ],
+};

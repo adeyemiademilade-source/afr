@@ -34,7 +34,11 @@ const DESCRIPTION_PARAS = [
   
 ];
 
-const REASONS = [
+// Icons are stored as plain strings since JSON can't hold a component
+// reference — this maps that string back to the actual icon component.
+const REASON_ICON_MAP = { ShieldCheck, Zap, HeadphonesIcon, FileCheck2, Globe2, Lock };
+
+const DEFAULT_REASONS = [
   {
     id: "compliance",
     icon: ShieldCheck,
@@ -79,12 +83,12 @@ const REASONS = [
   },
 ];
 
-const TRUST_PARTNERS = [
-  { abbr: "CAC",  sub: "Accredited Filing Agent" },
-  { abbr: "FIRS", sub: "Registered Partner" },
-  { abbr: "NDPC", sub: "Compliant Platform" },
-  { abbr: "SEC",  sub: "Recognised Agent" },
-  { abbr: "NBA",  sub: "Member Firm" },
+const DEFAULT_TRUST_PARTNERS = [
+  { abbr: "CAC",  sub: "Accredited Filing Agent", logo: "/images/accreditations/cac.svg" },
+  { abbr: "FIRS", sub: "Registered Partner",      logo: "/images/accreditations/firs.svg" },
+  { abbr: "NDPC", sub: "Compliant Platform",      logo: "/images/accreditations/ndpc.svg" },
+  { abbr: "SEC",  sub: "Recognised Agent",        logo: "/images/accreditations/sec.svg" },
+  { abbr: "NBA",  sub: "Member Firm",             logo: "/images/accreditations/nba.svg" },
 ];
 
 /* ── Animated counter ─────────────────────────────────────────────── */
@@ -123,7 +127,7 @@ function StatCounter({ value, suffix = "", label }) {
   const { count, ref } = useCountUp(value);
   return (
     <div ref={ref} className="text-center">
-      <p className="font-serif text-4xl font-semibold tracking-tight text-[#0A1F1C] lg:text-5xl">
+      <p className="font-serif text-3xl font-semibold tracking-tight text-[#0A1F1C] sm:text-4xl lg:text-5xl">
         {count.toLocaleString()}<span className="text-[#373461]">{suffix}</span>
       </p>
       <p className="mt-2 text-sm leading-snug text-[#0A1F1C]/55">{label}</p>
@@ -152,7 +156,7 @@ function ReasonCard({ reason, isActive }) {
         <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15">
           <Icon size={22} className="text-white" />
         </span>
-        <h3 className="mt-5 font-serif text-xl font-semibold leading-snug">{reason.title}</h3>
+        <h3 className="mt-4 font-serif text-lg font-semibold leading-snug sm:mt-5 sm:text-xl">{reason.title}</h3>
         {/* <p className="mt-3 flex-1 text-[15px] leading-relaxed text-white/75">{reason.body}</p> */}
         <a href="/business-registration" className="mt-6 flex items-center gap-1.5 text-sm font-semibold text-[#D4A954]">
           Learn more <ArrowRight size={14} />
@@ -179,7 +183,7 @@ function ReasonCard({ reason, isActive }) {
       <span className={`${isActive ? "flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15" : "flex h-16 w-16 items-center justify-center rounded-2xl bg-[#373461]/8 transition-colors group-hover:bg-[#373461]/15"}`}>
         <Icon size={22} className={`${isActive ? "text-white" : "text-[#373461]"}`} />
       </span>
-      <h3 className={`mt-5 font-serif text-xl font-semibold leading-snug ${isActive ? "text-white" : "text-[#0A1F1C]"}`}>
+      <h3 className={`mt-4 font-serif text-lg font-semibold leading-snug sm:mt-5 sm:text-xl ${isActive ? "text-white" : "text-[#0A1F1C]"}`}>
         {reason.title}
       </h3>
       {/* <p className="mt-3 flex-1 text-[15px] leading-relaxed text-[#0A1F1C]/65">{reason.body}</p> */}
@@ -191,7 +195,14 @@ function ReasonCard({ reason, isActive }) {
 }
 
 /* ── Main export ──────────────────────────────────────────────────── */
-export default function WhyFormation() {
+export default function WhyFormation({ content = {} }) {
+  const tagline = content.tagline ?? TAGLINE;
+  const descriptionParas = content.descriptionParas?.length ? content.descriptionParas : DESCRIPTION_PARAS;
+  const REASONS = content.reasons?.length
+    ? content.reasons.map((r) => ({ ...r, icon: REASON_ICON_MAP[r.icon] || ShieldCheck }))
+    : DEFAULT_REASONS;
+  const TRUST_PARTNERS = content.trustPartners?.length ? content.trustPartners : DEFAULT_TRUST_PARTNERS;
+
   // Card width scales down on small screens so a card never overflows
   // the viewport (fixed 340px was wider than most phones).
   const [cardW, setCardW] = useState(340);
@@ -271,18 +282,18 @@ export default function WhyFormation() {
                     "radial-gradient(circle, transparent 0%, transparent 55%, #D4A954 56%, #D4A954 58%, transparent 59%)",
                 }}
             />
-            <h1 className="text-2xl relative block py-8 px-6 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white">
+            <h1 className="text-xl sm:text-2xl relative block py-5 px-5 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white">
               Why DAS Formation
             </h1>
           </div>
           <div>
-            <h2 className="font-serif text-[1.9rem] mb-4 text-center md:text-start leading-[1.15] tracking-tight text-[#0A1F1C] sm:text-4xl lg:text-[3rem]">
+            <h2 className="font-serif text-[1.6rem] font-bold sm:font-normal mb-4 text-center md:text-start leading-[1.15] tracking-tight text-[#0A1F1C] sm:text-4xl lg:text-[3rem]">
               The institutional backbone behind{" "}
               <span className="italic text-[#373461]">Nigeria's fastest-growing enterprises</span>
             </h2>
             <div className="flex flex-col justify-center gap-5">
-              {DESCRIPTION_PARAS.map((para, i) => (
-                <p key={i} className="text-[16px] leading-[1.8] text-[#0A1F1C]/70 text-center md:text-start">{para}</p>
+              {descriptionParas.map((para, i) => (
+                <p key={i} className="text-[15px] leading-[1.7] sm:text-[16px] sm:leading-[1.8] text-[#0A1F1C]/70 text-center md:text-start">{para}</p>
               ))}
             </div>
           </div>
@@ -294,7 +305,7 @@ export default function WhyFormation() {
           <div className="w-full ">
             {/* <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-[#373461]/20 bg-white px-4 py-2 shadow-sm">
               <Award size={15} className="text-[#D4A954]" />
-              <span className="text-sm font-semibold text-[#0A1F1C]">{TAGLINE}</span>
+              <span className="text-sm font-semibold text-[#0A1F1C]">{tagline}</span>
             </div> */}
             <motion.div {...revealUp} className="w-full flex items-center justify-center ">
                 <div className="grid items-center grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-6 gap-y-10 border-[#0A1F1C]/10 ">
@@ -308,8 +319,8 @@ export default function WhyFormation() {
 
           {/* Right */}
           {/* <div className="flex flex-col justify-center gap-5">
-            {DESCRIPTION_PARAS.map((para, i) => (
-              <p key={i} className="text-[16px] leading-[1.8] text-[#0A1F1C]/70">{para}</p>
+            {descriptionParas.map((para, i) => (
+              <p key={i} className="text-[15px] leading-[1.7] sm:text-[16px] sm:leading-[1.8] text-[#0A1F1C]/70">{para}</p>
             ))}
             <blockquote className="mt-2 border-l-4 border-[#D4A954] pl-5">
               <p className="font-serif text-[1.05rem] italic leading-relaxed text-[#0A1F1C]/80">
@@ -371,16 +382,8 @@ export default function WhyFormation() {
           </div>
         </div>
 
-        {/* ── Track wrapper: fade masks on both edges ── */}
+        {/* ── Track wrapper: fade mask on the right edge only ── */}
         <div className="relative">
-          {/* Left fade */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 left-0 top-0 z-10 w-16 lg:w-24"
-            style={{
-              background: "linear-gradient(to right, #F7F5F0 0%, transparent 100%)",
-            }}
-          />
           {/* Right fade */}
           <div
             aria-hidden="true"
@@ -460,13 +463,37 @@ export default function WhyFormation() {
           <p className="mb-8 text-center text-xs font-semibold uppercase tracking-widest text-[#0A1F1C]/40">
             Regulatory accreditations &amp; institutional affiliations
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-6 lg:gap-14">
-            {TRUST_PARTNERS.map((p) => (
-              <div key={p.abbr} className="flex flex-col items-center gap-1">
-                <span className="font-serif text-xl font-bold tracking-tight text-[#0A1F1C]/30">
+          <div className="grid grid-cols-2 items-center justify-items-center gap-x-6 gap-y-6 sm:flex sm:flex-wrap sm:justify-center sm:gap-x-8 lg:gap-14">
+            {TRUST_PARTNERS.map((p, i) => (
+              <div
+                key={p.abbr}
+                className={`flex flex-col items-center gap-1.5 ${
+                  TRUST_PARTNERS.length % 2 === 1 && i === TRUST_PARTNERS.length - 1
+                    ? "col-span-2"
+                    : ""
+                } sm:col-span-1`}
+              >
+                {p.logo ? (
+                  <img
+                    src={p.logo}
+                    alt={`${p.abbr} — ${p.sub}`}
+                    className="h-9 w-auto object-contain opacity-40 grayscale transition-opacity hover:opacity-70 sm:h-10"
+                    loading="lazy"
+                    onError={(e) => {
+                      // Falls back to the initials badge if the logo file
+                      // hasn't been added yet at the path above.
+                      e.currentTarget.style.display = "none";
+                      e.currentTarget.nextSibling.style.display = "block";
+                    }}
+                  />
+                ) : null}
+                <span
+                  className="font-serif text-xl font-bold tracking-tight text-[#0A1F1C]/30"
+                  style={{ display: p.logo ? "none" : "block" }}
+                >
                   {p.abbr}
                 </span>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#0A1F1C]/25">
+                <span className="text-center text-[10px] font-semibold uppercase tracking-wider text-[#0A1F1C]/25">
                   {p.sub}
                 </span>
               </div>

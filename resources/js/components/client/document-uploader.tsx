@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { route } from 'ziggy-js';
+import { route } from "@/lib/route";
 import { FormEvent } from 'react';
 import { documentTypeLabel } from '@/lib/document-requirements';
 
@@ -7,9 +7,12 @@ import { documentTypeLabel } from '@/lib/document-requirements';
 interface ExistingDocument {
     id: number;
     type: string;
+    // Human label from the order's intake schema / the upload's own
+    // description; falls back to a label derived from `type`.
+    label?: string;
     status: 'pending' | 'approved' | 'rejected';
     rejection_reason?: string | null;
-    original_filename?: string;
+    original_filename?: string | null;
     source: 'client' | 'staff';
 }
 
@@ -39,12 +42,18 @@ function UploadRow({
     requirement: RequiredDocument;
     existing?: ExistingDocument;
 }) {
+    // Client\DocumentController::store() takes a whitelisted
+    // documentable_type/documentable_id pair (documents are polymorphic
+    // now). This used to post engagement_id, which that endpoint doesn't
+    // read, so every upload from the registration page failed validation.
     const { data, setData, post, processing, progress, errors, reset } = useForm<{
-        engagement_id: number;
+        documentable_type: string;
+        documentable_id: number;
         type: string;
         file: File | null;
     }>({
-        engagement_id: engagementId,
+        documentable_type: 'engagement',
+        documentable_id: engagementId,
         type: requirement.type,
         file: null,
     });
@@ -152,7 +161,7 @@ function ExtraDocumentRow({ document }: { document: ExistingDocument }) {
     return (
         <div className="flex items-center justify-between gap-4 border-b py-3 last:border-b-0">
             <div className="flex-1">
-                <p className="text-sm font-medium text-gray-900">{documentTypeLabel(document.type)}</p>
+                <p className="text-sm font-medium text-gray-900">{document.label ?? documentTypeLabel(document.type)}</p>
                 <div className="mt-1 flex items-center gap-2">
                     <span
                         className={`rounded-full px-2 py-0.5 text-xs font-medium ${

@@ -1,4 +1,4 @@
-import { Bell, Briefcase, CalendarClock, FileCheck2, MessageCircle, Package, Wallet } from 'lucide-react';
+import { AlertTriangle, Bell, Briefcase, CalendarClock, FilePlus2, FileCheck2, Inbox, MessageCircle, Package, PhoneCall, Receipt, ShieldCheck, Wallet } from 'lucide-react';
 import type { ComponentType } from 'react';
 
 export type NotificationData = {
@@ -10,6 +10,7 @@ export type NotificationData = {
     status?: string;
     name?: string;
     preview?: string;
+    verification_notes?: string | null;
     [key: string]: unknown;
 };
 
@@ -23,26 +24,76 @@ export type AppNotification = {
 
 const DESCRIBE: Record<string, (data: NotificationData) => string> = {
     compliance_obligation_due: (d) => `Obligation ${d.reference}: ${d.obligation_type}`,
+    compliance_obligation_attention: (d) => `Obligation ${d.reference} (${d.obligation_type}) needs review`,
     order_status_changed: (d) => `${d.label} ${d.reference} is now ${d.new_status}`,
     payment_confirmed: (d) => `Payment ${d.reference} confirmed`,
     document_status_changed: (d) => `Document ${d.reference} ${d.status}`,
     guest_message_received: (d) => `${d.name}: ${d.preview}`,
     job_assignment_assigned: (d) => `New job assigned: ${d.label}`,
     job_assignment_status_changed: (d) => `${d.label} is now ${d.new_status}`,
+    vendor_verification_status_changed: (d) =>
+        d.status === 'pending'
+            ? 'Your profile was submitted and is pending review'
+            : d.status === 'rejected'
+              ? `Your profile needs changes${d.verification_notes ? `: ${d.verification_notes}` : ''}`
+              : 'Your profile has been verified',
+    vendor_profile_submitted: (d) => `${d.name} submitted their vendor profile for review`,
+    quote_request_submitted: (d) => `${d.name} requested a custom quote (${d.reference})`,
+    service_order_unpaid: (d) => `New order ${d.reference} (${d.label}) awaiting payment`,
+    engagement_sla_at_risk: (d) => `Engagement ${d.reference} is ${d.status === 'breached' ? 'SLA breached' : 'at risk of missing SLA'}`,
+    order_comment: (d) => `${d.author ?? 'Someone'} commented on ${d.label} (${d.reference}): ${d.preview}`,
+    call_booking_assigned: (d) => `Call assigned: ${d.name} (${d.reference})`,
+    advisor_work_assigned: (d) => `New ${d.kind ?? 'case'} assigned to you: ${d.label ?? ''} (${d.reference})${d.client ? ` for ${d.client}` : ''}`,
+    client_document_received: (d) => `${d.client ?? 'A client'} ${d.event ?? 'uploaded'} a document on ${d.target}: ${d.filename}`,
+    client_message_received: (d) => `${d.name}: ${d.preview}`,
+    documents_requested: (d) => `${d.headline} (${d.reference})`,
+    service_order_status_changed: (d) => `${d.label} ${d.reference} is now ${d.status_label ?? d.new_status}`,
 };
 
 const ICON: Record<string, ComponentType<{ size?: number; className?: string }>> = {
     compliance_obligation_due: CalendarClock,
+    compliance_obligation_attention: CalendarClock,
     order_status_changed: Package,
     payment_confirmed: Wallet,
     document_status_changed: FileCheck2,
     guest_message_received: MessageCircle,
     job_assignment_assigned: Briefcase,
     job_assignment_status_changed: Briefcase,
+    vendor_verification_status_changed: ShieldCheck,
+    vendor_profile_submitted: ShieldCheck,
+    quote_request_submitted: Inbox,
+    service_order_unpaid: Receipt,
+    engagement_sla_at_risk: AlertTriangle,
+    order_comment: MessageCircle,
+    call_booking_assigned: PhoneCall,
+    advisor_work_assigned: Briefcase,
+    client_document_received: FilePlus2,
+    client_message_received: MessageCircle,
+    service_order_status_changed: Package,
+    documents_requested: FilePlus2,
 };
 
 export function describeNotification(notification: AppNotification): string {
     return DESCRIBE[notification.data.type]?.(notification.data) ?? 'New notification';
+}
+
+/**
+ * Where clicking a notification should take you, when its payload carries a
+ * link (the advisor ones do). Same-site paths only — never follow a payload
+ * URL off the site.
+ */
+export function notificationUrl(notification: AppNotification): string | null {
+    const raw = notification.data.url;
+
+    if (typeof raw !== 'string') return null;
+
+    try {
+        const parsed = new URL(raw, window.location.origin);
+
+        return parsed.origin === window.location.origin ? parsed.pathname + parsed.search : null;
+    } catch {
+        return null;
+    }
 }
 
 export function notificationIcon(notification: AppNotification) {

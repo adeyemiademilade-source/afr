@@ -8,6 +8,7 @@ import SettingsLayout from '@/layouts/settings/layout';
 import AdminLayout from './layouts/admin/layout';
 import ClientLayout from './layouts/client/layout';
 import { configureEcho } from '@laravel/echo-react';
+import '@/lib/cart'; // session-cart store: hydrates from the shared `cart` prop — see lib/cart.js
 
 configureEcho({
     broadcaster: 'reverb',
@@ -20,8 +21,49 @@ configureEcho({
 });
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
-const pageName: string[] = ['welcome', 'about', 'admin-layout', 'contacts', 'business-registration', 'packages', 'team', 'privacy-policy', 'terms-of-service', 'services', 'faqs', 'blog', 'document-templates','resources','admin-mock'];
+const pageName: string[] = ['welcome', 'about', 'admin-layout', 'contacts', 'business-registration', 'packages', 'team', 'privacy-policy', 'terms-of-service', 'cookie-policy', 'refund-policy', 'careers', 'press', 'services', 'service-detail', 'package-detail', 'cart', 'faqs', 'blog', 'document-templates','resources','admin-mock'];
 //console.log('pageName', pageName);
+
+// One stable wrapper component per (layout, section) — see the comment on
+// `layout:` below for why these must not be recreated on each visit.
+const sectionLayouts = new Map<string, (props: any) => JSX.Element>();
+
+function sectionLayout(kind: 'admin' | 'client', Layout: any, section: string) {
+    const key = `${kind}:${section}`;
+    let component = sectionLayouts.get(key);
+    if (!component) {
+        component = (props: any) => <Layout page={section} {...props} />;
+        sectionLayouts.set(key, component);
+    }
+    return component;
+}
+
+function layoutFor(name: string) {
+    switch (true) {
+        case pageName.includes(name):
+            return null;
+        case name === 'auth/confirm-password':
+            // Only reached from Settings > Security (password.confirm
+            // middleware), so it lives inside the settings shell.
+            return [AppLayout, SettingsLayout];
+        case name.startsWith('auth/'):
+            return AuthLayout;
+        case name.startsWith('settings/'):
+            return [AppLayout, SettingsLayout];
+        case name.startsWith('admin/'): {
+            const section = name.split('/')[1]?.charAt(0).toUpperCase() + name.split('/')[1]?.slice(1);
+            if (!section) return [AppLayout, AdminLayout];
+            return [AppLayout, sectionLayout('admin', AdminLayout, section)];
+        }
+        case name.startsWith('client/'): {
+            const section = name.split('/')[1]?.charAt(0).toUpperCase() + name.split('/')[1]?.slice(1);
+            if (!section) return [AppLayout, ClientLayout];
+            return [AppLayout, sectionLayout('client', ClientLayout, section)];
+        }
+        default:
+            return AppLayout;
+    }
+}
 createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     resolve: (name) =>
@@ -29,26 +71,14 @@ createInertiaApp({
             `./pages/${name}.tsx`,
             import.meta.glob('./pages/**/*.tsx'),
         ) as Promise<any>,
-    layout: (name) => {  
-        switch (true) {
-            case pageName.includes(name):
-                return null;
-            case name.startsWith('auth/'):
-                return AuthLayout;
-            case name.startsWith('settings/'):
-                return [AppLayout, SettingsLayout];
-            case name.startsWith('admin/'):  
-                const str = name.split('/')[1].charAt(0).toUpperCase() + name.split('/')[1].slice(1);
-                if(!str) return [AppLayout, AdminLayout];           
-                return [AppLayout, (props: any) => <AdminLayout page={str} {...props} />];
-            case name.startsWith('client/'):  
-                const str_ = name.split('/')[1].charAt(0).toUpperCase() + name.split('/')[1].slice(1);
-                if(!str_) return [AppLayout, ClientLayout];           
-                return [AppLayout, (props: any) => <ClientLayout page={str_} {...props} />];
-            default:
-                return AppLayout;
-        }
-    },
+    // The layout is resolved on EVERY visit, including a same-page visit
+    // like Browse Services' search (router.get to the same route). If this
+    // returned a freshly created wrapper component each time, React would
+    // see a new component type, unmount the whole layout + page and mount
+    // them again — which is what made inputs on those pages lose their
+    // text and focus after every keystroke. layoutFor() hands back the SAME
+    // component for the same page name, so the tree stays mounted.
+    layout: (name) => layoutFor(name),
     strictMode: true,
     withApp(app) {
         return <TooltipProvider delayDuration={0}>{app}</TooltipProvider>;

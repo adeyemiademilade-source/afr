@@ -1,3 +1,4 @@
+import { router } from "@inertiajs/react"
 import { Slot } from "@radix-ui/react-slot"
 import type { VariantProps} from "class-variance-authority";
 import { cva } from "class-variance-authority"
@@ -26,7 +27,7 @@ import { cn } from "@/lib/utils"
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
 const SIDEBAR_WIDTH = "16rem"
-const SIDEBAR_WIDTH_MOBILE = "18rem"
+const SIDEBAR_WIDTH_MOBILE = "16rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 
@@ -90,6 +91,12 @@ function SidebarProvider({
   const toggleSidebar = React.useCallback(() => {
     return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open)
   }, [isMobile, setOpen, setOpenMobile])
+
+  // On mobile the sidebar is a modal drawer: close it once an Inertia visit
+  // lands, otherwise it stays covering the page the user just navigated to.
+  React.useEffect(() => {
+    return router.on("navigate", () => setOpenMobile(false))
+  }, [])
 
   // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
@@ -159,7 +166,7 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const { isMobile, state, setOpen, openMobile, setOpenMobile } = useSidebar()
 
   if (collapsible === "none") {
     return (
@@ -210,26 +217,57 @@ function Sidebar({
       data-side={side}
       data-slot="sidebar"
     >
-      {/* This is what handles the sidebar gap on desktop */}
+      {/* This is what handles the sidebar gap on desktop. For an
+          icon-collapsible sidebar this is now ALWAYS icon-width — not
+          gated behind data-collapsible (which only applies while
+          data-state=collapsed) like the visible layer below still is.
+          That's deliberate: this div is what actually reserves layout
+          space next to SidebarInset, so pinning it at icon-width is
+          what stops the main content from ever being squeezed, whether
+          the visible sidebar is sitting at rest or hover-expanded. */}
       <div
         className={cn(
-          "relative h-svh w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-linear",
-          "group-data-[collapsible=offcanvas]:w-0",
+          "relative h-svh bg-transparent transition-[width] duration-200 ease-linear",
           "group-data-[side=right]:rotate-180",
-          variant === "floating" || variant === "inset"
-            ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
-            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
+          collapsible === "icon"
+            ? variant === "floating" || variant === "inset"
+              ? "w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
+              : "w-(--sidebar-width-icon)"
+            : "w-(--sidebar-width) group-data-[collapsible=offcanvas]:w-0"
         )}
       />
+      {/* The visible sidebar. Fixed positioning means expanding this on
+          hover is purely visual — it overlays the main content (z-[45] — must stay above the
+          admin aside sub-menu, which is a z-10 flex item and would
+          otherwise paint over the expanded rail, and below modals/chat at z-50)
+          instead of pushing it, since the spacer above never grows to
+          match. The width change itself comes from the ordinary
+          data-collapsible-driven rule below (same as upstream) — what's
+          new is *what drives state* to "expanded": onMouseEnter/Leave
+          below call setOpen instead of a click. Going through real
+          state (rather than a CSS-only :hover override) means every
+          other component keyed off data-state/data-collapsible — menu
+          labels, the per-item Tooltip, SidebarGroupLabel, etc. — reacts
+          correctly for free, with nothing special done to any of them. */}
       <div
+        onMouseEnter={collapsible === "icon" ? () => setOpen(true) : undefined}
+        onMouseLeave={collapsible === "icon" ? () => setOpen(false) : undefined}
         className={cn(
-          "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear md:flex",
+          "fixed inset-y-0 z-[45] hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear md:flex",
           side === "left"
             ? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
             : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
-          // Adjust the padding for floating and inset variants.
+          // "floating"/"inset" originally got p-2 (padding on every
+          // side) here, for a card floating off all four edges. That
+          // ate 0.5rem off the top and bottom too — invisible on a
+          // static sidebar most people don't scrutinize, but obvious
+          // once this rail hover-expands into a prominent full panel:
+          // it visibly stopped short of the viewport's top and bottom
+          // edges instead of running full screen height. px-2 keeps the
+          // left/right floating inset look without doing that — height
+          // now comes from h-svh above with nothing eating into it.
           variant === "floating" || variant === "inset"
-            ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
+            ? "px-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
           className
         )}
@@ -302,7 +340,7 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
     <main
       data-slot="sidebar-inset"
       className={cn(
-        "bg-background relative flex max-w-full min-h-svh flex-1 flex-col",
+        "bg-background relative flex min-w-0 max-w-full min-h-svh flex-1 flex-col",
         "peer-data-[variant=inset]:min-h-[calc(100svh-(--spacing(4)))] md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0",
         className
       )}
@@ -398,8 +436,10 @@ function SidebarGroupLabel({
       data-slot="sidebar-group-label"
       data-sidebar="group-label"
       className={cn(
-        "text-white/70 ring-sidebar-ring flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium outline-hidden transition-[margin,opacity] duration-200 ease-linear focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
-        "group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:select-none group-data-[collapsible=icon]:pointer-events-none",
+        "text-white/70 ring-sidebar-ring flex h-7 shrink-0 items-center rounded-md px-2 text-[11px] font-medium outline-hidden transition-[margin,opacity] md:h-8 md:text-xs duration-200 ease-linear focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        // Fades out but keeps its height (no -mt-8), so the nav icons
+        // below don't slide up 2rem when the rail collapses.
+        "group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:select-none group-data-[collapsible=icon]:pointer-events-none",
         className
       )}
       {...props}
@@ -467,7 +507,7 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
 }
 
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-hidden ring-sidebar-ring transition-[width,height,padding] hover:bg-[#26244a] hover:text-neutral-300 focus-visible:ring-0 active:bg-[#26244a] active:text-neutral-300 disabled:pointer-events-none disabled:opacity-50 group-has-data-[sidebar=menu-action]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[#26244a] data-[active=true]:font-medium data-[active=true]:text-neutral-300 data-[state=open]:hover:bg-[#26244a] data-[state=open]:hover:text-neutral-300 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
+  "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-[13px] outline-hidden md:text-sm ring-sidebar-ring transition-[width,height,padding] hover:bg-[#26244a] hover:text-neutral-300 focus-visible:ring-0 active:bg-[#26244a] active:text-neutral-300 disabled:pointer-events-none disabled:opacity-50 group-has-data-[sidebar=menu-action]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[#26244a] data-[active=true]:font-medium data-[active=true]:text-neutral-300 data-[state=open]:hover:bg-[#26244a] data-[state=open]:hover:text-neutral-300 group-data-[collapsible=icon]:w-8! group-data-[collapsible=icon]:p-2! [&>span:last-child]:truncate [&>svg]:size-[15px] md:[&>svg]:size-4 [&>svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -476,9 +516,13 @@ const sidebarMenuButtonVariants = cva(
           "bg-transparent hover:bg-transparent hover:text-neutral-300 hover:shadow-[0_0_0_1px_hsl(var(--sidebar-accent))]",
       },
       size: {
-        default: "h-8 text-sm",
-        sm: "h-7 text-xs",
-        lg: "h-12 text-sm group-data-[collapsible=icon]:p-0!",
+        default: "h-8 text-[13px] md:text-sm group-data-[collapsible=icon]:h-8!",
+        sm: "h-7 text-xs group-data-[collapsible=icon]:h-8!",
+        // lg rows (logo, user) hold their 3rem height and zero left
+        // padding in BOTH states, so the 32px logo / avatar sits in the
+        // same spot when the rail expands (px-0 pr-2 keeps room for the
+        // user row's chevron).
+        lg: "h-11 p-0 pr-2 text-[13px] md:h-12 md:text-sm group-data-[collapsible=icon]:p-0!",
       },
     },
     defaultVariants: {

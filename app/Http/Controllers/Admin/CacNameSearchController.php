@@ -80,14 +80,15 @@ class CacNameSearchController extends Controller
     }
 
     /**
-     * Switches which API (Prembly/Mono) powers the public name-search
-     * endpoint. Takes effect immediately — CacNameSearchServiceProvider
-     * reads this same row on every request, no cache/queue restart needed.
+     * Switches which API (Prembly/Mono/Interswitch) powers the public
+     * name-search endpoint. Takes effect immediately —
+     * CacNameSearchServiceProvider reads this same row on every request,
+     * no cache/queue restart needed.
      */
     public function updateProvider(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'driver' => ['required', 'string', Rule::in(['prembly', 'mono'])],
+            'driver' => ['required', 'string', Rule::in(['prembly', 'mono', 'interswitch'])],
         ]);
 
         CacNameSearchSetting::current()->update(['driver' => $validated['driver']]);

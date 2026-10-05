@@ -1,0 +1,40 @@
+[
+  {
+    "id": "g1",
+    "icon": "Building2",
+    "color": "#373461",
+    "title": "The Complete Guide to Registering a Business in Nigeria",
+    "description": "A comprehensive, step-by-step walkthrough of every business registration type in Nigeria — from business names to private limited companies, NGOs, and LLPs. Covers documents, costs, timelines, and post-registration obligations.",
+    "chapters": 9,
+    "readTime": "35 min read",
+    "photo": "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=700&q=80",
+    "tags": [
+      "CAC",
+      "Company Registration",
+      "Business Name",
+      "MEMART"
+    ],
+    "body": [
+      {
+        "type": "para",
+        "text": "Registering a business in Nigeria is managed by the Corporate Affairs Commission (CAC) under the Companies and Allied Matters Act (CAMA) 2020. Nigeria offers five main business registration structures, each suited to different business models, risk profiles, and growth ambitions. This guide walks through each in detail."
+      },
+      {
+        "type": "heading",
+        "text": "Chapter 1: Business Name Registration"
+      },
+      {
+        "type": "para",
+        "text": "A business name registration is suitable for sole traders and partnerships of up to 20 persons. It does not create a separate legal entity, and the owner remains personally liable for all business obligations. It is the fastest and most affordable registration type — typically completed in 24–48 hours through Formation."
+      },
+      {
+        "type": "heading",
+        "text": "Chapter 2: Private Limited Company (Ltd)"
+      },
+      {
+        "type": "para",
+        "text": "A Private Limited Company is the most popular business structure for Nigerian SMEs. It creates a separate legal entity, limits the liability of directors and shareholders, and is required for raising investment or tendering for government contracts. Incorporation takes 5–7 working days."
+      }
+    ]
+  }
+]

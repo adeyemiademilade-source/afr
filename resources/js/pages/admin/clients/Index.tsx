@@ -1,4 +1,5 @@
 import { Head, Link, router, useForm } from "@inertiajs/react";
+import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 import { useMemo, useState } from "react";
 import Modal from "@/components/admin/modal";
 import Pagination from "@/components/admin/pagination";
@@ -22,13 +23,13 @@ const KYC_TONE = { pending: "gray", submitted: "gold", verified: "green", reject
 /** Small stat card used in the analytics row above the table. */
 function AnalyticsCard({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string | number; sub?: string }) {
   return (
-    <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-4">
+    <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white px-3 py-2.5 md:p-4">
       <div className="flex items-center gap-2 text-[#0A1F1C]/40">
         {icon}
-        <span className="text-[11px] font-medium uppercase tracking-wide">{label}</span>
+        <span className="text-[10px] font-medium uppercase tracking-wide md:text-[11px]">{label}</span>
       </div>
-      <div className="mt-2 text-[20px] font-semibold text-[#0A1F1C]">{value}</div>
-      {sub && <div className="mt-0.5 text-[11px] text-[#0A1F1C]/35">{sub}</div>}
+      <div className="mt-1 truncate text-lg font-semibold text-[#0A1F1C] md:mt-2 md:text-[20px]">{value}</div>
+      {sub && <div className="mt-0.5 text-[10px] text-[#0A1F1C]/35 md:text-[11px]">{sub}</div>}
     </div>
   );
 }
@@ -201,7 +202,14 @@ export default function Index({ clients, filters, advisors }: { clients: any; fi
     <>
       <Head title="Clients" />
 
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4 print:hidden">
+      <div className="mb-3 md:mb-5 print:hidden">
+        <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">Clients</h1>
+        <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">
+          Every client account, their verification status, and lifetime value.
+        </p>
+      </div>
+
+      <div className="mb-4 grid grid-cols-2 gap-2 md:mb-5 md:gap-3 md:grid-cols-4 print:hidden">
         <AnalyticsCard icon={<Users size={16} />} label="Total clients" value={clients.total ?? clients.data.length} />
         <AnalyticsCard icon={<ShieldCheck size={16} />} label="Verified" value={stats.verified} sub="this page" />
         <AnalyticsCard icon={<Clock size={16} />} label="Pending KYC" value={stats.pending} sub="this page" />
@@ -213,19 +221,19 @@ export default function Index({ clients, filters, advisors }: { clients: any; fi
         />
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 md:mb-4 md:gap-3 print:hidden">
         <div className="flex items-center gap-3">
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && applyFilters()}
             placeholder="Search name or email…"
-            className="w-64 rounded-xl border border-[#0A1F1C]/12 bg-white px-3.5 py-2 text-[13.5px] outline-none focus:border-blue-500"
+            className="w-full rounded-xl border border-[#0A1F1C]/12 bg-white px-3 py-1.5 md:max-w-xs text-[12.5px] md:px-3.5 md:py-2 md:text-[13.5px] text-[#0A1F1C] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
           />
           <select
             value={filters.kyc_status || ""}
             onChange={(e) => applyFilters({ kyc_status: e.target.value })}
-            className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3 py-2 text-[13.5px]"
+            className="min-w-[8.5rem] flex-1 rounded-xl border border-[#0A1F1C]/12 bg-white px-2.5 py-1.5 text-[12.5px] text-[#0A1F1C] md:min-w-0 md:flex-none md:px-3.5 md:py-2 md:text-[13.5px] focus:border-[#373461] focus:outline-none focus:ring-1 focus:ring-[#373461]/20"
           >
             <option value="">All KYC statuses</option>
             {Object.keys(KYC_TONE).map((s) => (
@@ -236,22 +244,22 @@ export default function Index({ clients, filters, advisors }: { clients: any; fi
           </select>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="order-first ml-auto flex items-center gap-2 md:order-none md:ml-0 md:gap-3">
           <button
             onClick={exportCsv}
-            className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/12 bg-white px-3 py-2 text-[13px] font-semibold text-[#0A1F1C]/70 hover:bg-[#0A1F1C]/[0.03]"
+            className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/12 bg-white px-2.5 py-1.5 text-[12px] font-semibold md:px-3 md:py-2 md:text-[13px] text-[#0A1F1C]/70 hover:bg-[#0A1F1C]/[0.03]"
           >
             <Download size={14} /> CSV
           </button>
           <button
             onClick={handlePrint}
-            className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/12 bg-white px-3 py-2 text-[13px] font-semibold text-[#0A1F1C]/70 hover:bg-[#0A1F1C]/[0.03]"
+            className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/12 bg-white px-2.5 py-1.5 text-[12px] font-semibold md:px-3 md:py-2 md:text-[13px] text-[#0A1F1C]/70 hover:bg-[#0A1F1C]/[0.03]"
           >
             <Printer size={14} /> Print
           </button>
           <button
             onClick={exportPdf}
-            className="flex items-center gap-1.5 rounded-xl bg-[#373461] px-3 py-2 text-[13px] font-semibold text-white hover:bg-[#373461]/90"
+            className="flex items-center gap-1.5 rounded-xl bg-[#373461] px-2.5 py-1.5 text-[12px] font-semibold md:px-3 md:py-2 md:text-[13px] text-white hover:bg-[#373461]/90"
           >
             <FileText size={14} /> PDF
           </button>
@@ -259,7 +267,7 @@ export default function Index({ clients, filters, advisors }: { clients: any; fi
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-[#0A1F1C]/8 bg-white print:rounded-none print:border-0">
-        <table className="w-full text-left text-[13.5px]">
+        <ResponsiveTable>
           <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
             <tr>
               <th className="px-4 py-3">Client</th>
@@ -273,7 +281,7 @@ export default function Index({ clients, filters, advisors }: { clients: any; fi
           <tbody>
             {clients.data.map((c) => (
               <tr key={c.id} className="border-b border-[#0A1F1C]/6 last:border-0">
-                <td className="px-4 py-3">
+                <td data-cell="title" className="px-4 py-3">
                   <div className="text-[11px] font-medium text-[#0A1F1C]/40">{c.reference}</div>
                   <Link
                     href={route("admin.clients.show", c.id)}
@@ -282,13 +290,13 @@ export default function Index({ clients, filters, advisors }: { clients: any; fi
                   >
                     {c.name}
                   </Link>
-                  <div className="text-[12px] text-[#0A1F1C]/40">{c.email}</div>
-                  <div className="text-[12px] text-[#0A1F1C]/40">{c.location || "—"}</div>
+                  <div data-rt-sub className="text-[12px] text-[#0A1F1C]/40">{c.email}</div>
+                  <div data-rt-sub className="text-[12px] text-[#0A1F1C]/40">{c.location || "—"}</div>
                 </td>
-                <td className="px-4 py-3">
+                <td data-cell="status" className="px-4 py-3">
                   <StatusBadge label={c.kyc_status} tone={KYC_TONE[c.kyc_status]} />
                 </td>
-                <td className="px-4 py-3 print:hidden">
+                <td data-cell="meta" data-label="Advisor" className="px-4 py-3 print:hidden">
                   <select
                     value={c.advisor_id ?? ""}
                     onChange={(e) => assignAdvisor(c, e.target.value)}
@@ -300,31 +308,22 @@ export default function Index({ clients, filters, advisors }: { clients: any; fi
                     ))}
                   </select>
                 </td>
-                <td className="px-4 py-3 hidden print:table-cell">{c.advisor?.user?.name || "Unassigned"}</td>
-                <td className="px-4 py-3">{c.engagements_count}</td>
-                <td className="px-4 py-3">₦{Number(c.lifetime_value).toLocaleString()}</td>
-                <td className="px-4 py-3 text-right print:hidden">
-                  <div className="flex justify-end gap-3">
-                    <button
-                      onClick={() => openEdit(c)}
-                      className="font-semibold text-[#0A1F1C]/60"
-                      title={`Edit ${c.name}`}
-                    >
-                      <Edit size={16} />
-                    </button>
-                    <Link
-                      href={route("admin.clients.show", c.id)}
-                      className="font-semibold text-[#373461]"
-                      title={`View ${c.name}`}
-                    >
-                      <Eye size={16} />
-                    </Link>
-                  </div>
+                <td data-cell="hidden" className="px-4 py-3 hidden print:table-cell">{c.advisor?.user?.name || "Unassigned"}</td>
+                <td data-cell="meta" data-label="Engagements" className="px-4 py-3">{c.engagements_count}</td>
+                <td data-cell="meta" data-label="LTV" className="px-4 py-3">₦{Number(c.lifetime_value).toLocaleString()}</td>
+                <td data-cell="actions" className="px-4 py-3 text-right print:hidden">
+                  <RowActions
+                    label={`Actions for ${c.name}`}
+                    actions={[
+                      { label: "Edit", icon: <Edit size={16} />, onClick: () => openEdit(c) },
+                      { label: "View", icon: <Eye size={16} />, tone: "accent", href: route("admin.clients.show", c.id) },
+                    ]}
+                  />
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </ResponsiveTable>
       </div>
 
       <div className="print:hidden">
@@ -343,7 +342,7 @@ export default function Index({ clients, filters, advisors }: { clients: any; fi
               onChange={(e) => form.setData("kyc_status", e.target.value)}
               options={Object.keys(KYC_TONE)}
             />
-            <button disabled={form.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
+            <button disabled={form.processing} className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50">
               {form.processing ? "Saving…" : "Save changes"}
             </button>
           </form>
