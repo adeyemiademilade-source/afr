@@ -37,4 +37,19 @@ return [
         'website' => env('COMPANY_WEBSITE', env('APP_URL')),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Email branding
+    |--------------------------------------------------------------------------
+    |
+    | Mail clients can't load files from resources/, so the header logo is a
+    | public URL. By default it is /images/mail-logo.jpg on APP_URL; set
+    | MAIL_LOGO_URL to point at a CDN or another absolute URL instead.
+    |
+    */
+
+    'mail' => [
+        'logo_url' => env('MAIL_LOGO_URL'),
+    ],
+
 ];

@@ -28,7 +28,7 @@ export default function AdminLayout({ children, page }: PropsWithChildren<{ page
         },
     );
     
-    const pageName: string[] = ['Users', 'Clients', 'Packages','Services','Service-types','Vendors','Advisors','Roles','Domain-name-searches','Hosting-services','Chat','Guest-chat','Vendor-chat','Pages','Articles','Newsletter-subscribers','Business-enquiries','Service-orders','Branding-orders','Virtual-address','Digital-marketing','Quote-requests'];
+    const pageName: string[] = ['Users', 'Clients', 'Packages','Services','Service-types','Vendors','Advisors','Roles','Domain-name-searches','Hosting-services','Chat','Guest-chat','Vendor-chat','Pages','Articles','Newsletter-subscribers','Business-enquiries','Service-orders','Branding-orders','Virtual-address','Digital-marketing','Quote-requests','Accounting'];
     const hasAside = pageName.includes(page as string);
     // The mobile strip is a sticky bar flush with the bottom of the scroll
     // area, so only drop the bottom padding when one is really rendered
@@ -37,7 +37,7 @@ export default function AdminLayout({ children, page }: PropsWithChildren<{ page
     const hasStrip = hasAside && sidebarNavItems.length > 0;
     //console.log(page);
     return (
-        <div className={`overflow-y-auto px-4 pt-4 lg:py-6 ${hasStrip ? 'pb-0 lg:pb-6' : 'pb-6'}`}>
+        <div className={`admin-lists overflow-y-auto px-4 pt-4 lg:py-6 ${hasStrip ? 'pb-0 lg:pb-6' : 'pb-6'}`}>
             <div className="flex flex-col lg:flex-row lg:space-x-12">
                 
                 {hasAside && (

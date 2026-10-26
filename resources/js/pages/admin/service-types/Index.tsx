@@ -1,11 +1,11 @@
 import { Head, router, useForm } from "@inertiajs/react";
 import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 import { FormEvent, useMemo, useState } from "react";
-import { Pencil, Archive } from "lucide-react";
+import { Pencil, Archive, Layers } from "lucide-react";
 import Modal from "@/components/admin/modal";
 import Pagination from "@/components/admin/pagination";
 import ExportControls, { ExportColumn } from "@/components/admin/export-controls";
-import { FloatingInput, FloatingTextarea } from "@/components/admin/floating-field";
+import { FloatingInput, FloatingSelect, FloatingTextarea } from "@/components/admin/floating-field";
 
 import { route } from "ziggy-js";
 
@@ -17,7 +17,22 @@ interface ServiceType {
   is_active: boolean;
   sort_order: number;
   services_count: number;
+  service_phase_id: number | null;
+  service_phase?: { id: number; name: string; accent: string | null } | null;
   intake_schema: { questions?: unknown[]; required_documents?: unknown[] } | null;
+}
+
+interface ServicePhase {
+  id: number;
+  name: string;
+  slug: string;
+  tagline: string | null;
+  description: string | null;
+  accent: string | null;
+  is_active: boolean;
+  sort_order: number;
+  service_types_count: number;
+  service_groups_count: number;
 }
 
 interface Paginated<T> {
@@ -32,12 +47,14 @@ interface Paginated<T> {
 
 interface IndexProps {
   serviceTypes: Paginated<ServiceType>;
+  servicePhases: ServicePhase[];
   filters: { search?: string };
 }
 
 const EXPORT_COLUMNS: ExportColumn[] = [
   { label: "Name", key: "name" },
   { label: "Slug", key: "slug" },
+  { label: "Primary category", key: "service_phase", format: (row: ServiceType) => row.service_phase?.name ?? "—" },
   { label: "Services", key: "services_count" },
   { label: "Status", key: "is_active", format: (row: ServiceType) => (row.is_active ? "Active" : "Inactive") },
 ];
@@ -108,18 +125,266 @@ function IntakeSchemaField({
   );
 }
 
-export default function Index({ serviceTypes, filters }: IndexProps) {
+const NEW_CATEGORY = "__new__";
+
+/**
+ * "Primary category" picker — the START / OPERATE / GROW column the type is
+ * listed under in the header Services dropdown. Choosing "+ New category…"
+ * reveals a name box; the server creates the category with the type.
+ */
+function PhaseField({
+  id,
+  phases,
+  value,
+  newName,
+  onChange,
+  onNewName,
+  error,
+}: {
+  id: string;
+  phases: ServicePhase[];
+  value: string;
+  newName: string;
+  onChange: (value: string) => void;
+  onNewName: (value: string) => void;
+  error?: string;
+}) {
+  return (
+    <div className="space-y-2">
+      <FloatingSelect
+        id={id}
+        label="Primary category (header Services menu)"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        error={error}
+      >
+        <option value="">None — don&apos;t show in the header menu</option>
+        {phases.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+            {p.tagline ? ` — ${p.tagline}` : ""}
+            {p.is_active ? "" : " (inactive)"}
+          </option>
+        ))}
+        <option value={NEW_CATEGORY}>+ Create new category…</option>
+      </FloatingSelect>
+      {value === NEW_CATEGORY && (
+        <FloatingInput
+          id={`${id}-new`}
+          label="New category name"
+          value={newName}
+          onChange={(e) => onNewName(e.target.value)}
+        />
+      )}
+      <p className="text-[12px] text-[#0A1F1C]/40">
+        The service type, with its services, appears under this column of the Services dropdown in the site header.
+      </p>
+    </div>
+  );
+}
+
+const BLANK_PHASE = { name: "", tagline: "", description: "", accent: "#373461", is_active: true, sort_order: "" };
+
+/** Add / edit / delete the primary categories themselves. */
+function CategoriesModal({ phases, onClose }: { phases: ServicePhase[]; onClose: () => void }) {
+  const [editingId, setEditingId] = useState<number | "new" | null>(null);
+  const form = useForm<Record<string, string | boolean>>({ ...BLANK_PHASE });
+  const errors = form.errors as Record<string, string>;
+
+  function startNew() {
+    form.clearErrors();
+    form.setData({ ...BLANK_PHASE });
+    setEditingId("new");
+  }
+
+  function startEdit(p: ServicePhase) {
+    form.clearErrors();
+    form.setData({
+      name: p.name,
+      tagline: p.tagline ?? "",
+      description: p.description ?? "",
+      accent: p.accent ?? "#373461",
+      is_active: p.is_active,
+      sort_order: String(p.sort_order ?? ""),
+    });
+    setEditingId(p.id);
+  }
+
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const options = { preserveScroll: true, onSuccess: () => setEditingId(null) };
+
+    if (editingId === "new") {
+      form.post(route("admin.service-phases.store"), options);
+    } else if (editingId !== null) {
+      form.patch(route("admin.service-phases.update", editingId), options);
+    }
+  }
+
+  function remove(p: ServicePhase) {
+    if (confirm(`Delete the "${p.name}" category?`)) {
+      router.delete(route("admin.service-phases.destroy", p.id), { preserveScroll: true });
+    }
+  }
+
+  return (
+    <Modal title="Primary categories" onClose={onClose}>
+      <p className="mb-3 text-[12.5px] text-[#0A1F1C]/50">
+        These are the columns of the header Services dropdown (e.g. START, OPERATE, GROW). Each service type is placed
+        under one.
+      </p>
+
+      {errors.category && (
+        <p className="mb-3 rounded-lg bg-[#B3401F]/8 px-3 py-2 text-[12.5px] text-[#B3401F]">{errors.category}</p>
+      )}
+
+      {editingId === null ? (
+        <>
+          <ul className="mb-4 divide-y divide-[#0A1F1C]/6 rounded-xl border border-[#0A1F1C]/8">
+            {phases.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: p.accent ?? "#373461" }} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13.5px] font-medium">
+                      {p.name}
+                      {!p.is_active && <span className="ml-2 text-[11px] text-[#0A1F1C]/40">inactive</span>}
+                    </span>
+                    <span className="block text-[11.5px] text-[#0A1F1C]/45">
+                      {p.service_types_count} service type{p.service_types_count === 1 ? "" : "s"}
+                    </span>
+                  </span>
+                </span>
+                <span className="flex shrink-0 gap-3 text-[12.5px] font-semibold">
+                  <button type="button" onClick={() => startEdit(p)} className="text-[#373461]">
+                    Edit
+                  </button>
+                  <button type="button" onClick={() => remove(p)} className="text-[#B3401F]">
+                    Delete
+                  </button>
+                </span>
+              </li>
+            ))}
+            {phases.length === 0 && <li className="px-3 py-4 text-center text-[13px] text-[#0A1F1C]/40">No categories yet.</li>}
+          </ul>
+          <button
+            type="button"
+            onClick={startNew}
+            className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold text-white md:py-2 md:text-[13.5px]"
+          >
+            Add category
+          </button>
+        </>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <FloatingInput
+            id="phase-name"
+            label="Name (e.g. START)"
+            value={form.data.name as string}
+            onChange={(e) => form.setData("name", e.target.value)}
+            error={errors.name}
+          />
+          <FloatingInput
+            id="phase-tagline"
+            label="Tagline"
+            value={form.data.tagline as string}
+            onChange={(e) => form.setData("tagline", e.target.value)}
+            error={errors.tagline}
+          />
+          <FloatingTextarea
+            id="phase-description"
+            label="Short description shown under the heading"
+            rows={3}
+            value={form.data.description as string}
+            onChange={(e) => form.setData("description", e.target.value)}
+            error={errors.description}
+          />
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-2 text-[13px]">
+              Colour
+              <input
+                type="color"
+                value={form.data.accent as string}
+                onChange={(e) => form.setData("accent", e.target.value)}
+                className="h-8 w-10 cursor-pointer rounded border border-[#0A1F1C]/12"
+              />
+            </label>
+            <div className="flex-1">
+              <FloatingInput
+                id="phase-sort"
+                label="Order (lower shows first)"
+                type="number"
+                min={0}
+                value={form.data.sort_order as string}
+                onChange={(e) => form.setData("sort_order", e.target.value)}
+                error={errors.sort_order}
+              />
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-[13px]">
+            <input
+              type="checkbox"
+              checked={form.data.is_active as boolean}
+              onChange={(e) => form.setData("is_active", e.target.checked)}
+            />
+            Active (shown in the header menu)
+          </label>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setEditingId(null)}
+              className="flex-1 rounded-lg border border-[#0A1F1C]/12 py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px]"
+            >
+              Back
+            </button>
+            <button
+              disabled={form.processing}
+              className="flex-1 rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50 md:py-2 md:text-[13.5px]"
+            >
+              {form.processing ? "Saving…" : "Save category"}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+export default function Index({ serviceTypes, servicePhases, filters }: IndexProps) {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<ServiceType | null>(null);
+  const [managingCategories, setManagingCategories] = useState(false);
   const [search, setSearch] = useState(filters.search ?? "");
 
-  const createForm = useForm({ name: "", description: "", intake_schema: "" });
-  const editForm = useForm({ name: "", description: "", is_active: true, intake_schema: "" });
+  const createForm = useForm({
+    name: "",
+    description: "",
+    service_phase_id: "",
+    new_phase_name: "",
+    intake_schema: "",
+  });
+  const editForm = useForm({
+    name: "",
+    description: "",
+    is_active: true,
+    service_phase_id: "",
+    new_phase_name: "",
+    intake_schema: "",
+  });
 
   function submitCreate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (jsonError(createForm.data.intake_schema)) return;
+    if (createForm.data.service_phase_id === NEW_CATEGORY && !createForm.data.new_phase_name.trim()) {
+      createForm.setError("new_phase_name", "Enter a name for the new category.");
+      return;
+    }
 
+    createForm.transform((d) => ({
+      ...d,
+      service_phase_id: d.service_phase_id === NEW_CATEGORY ? "" : d.service_phase_id,
+      new_phase_name: d.service_phase_id === NEW_CATEGORY ? d.new_phase_name : "",
+    }));
     createForm.post(route("admin.service-types.store"), {
       onSuccess: () => {
         createForm.reset();
@@ -134,6 +399,8 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
       name: type.name,
       description: type.description || "",
       is_active: type.is_active,
+      service_phase_id: type.service_phase_id ? String(type.service_phase_id) : "",
+      new_phase_name: "",
       intake_schema: type.intake_schema ? JSON.stringify(type.intake_schema, null, 2) : "",
     });
   }
@@ -142,7 +409,16 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
     e.preventDefault();
     if (!editing) return;
     if (jsonError(editForm.data.intake_schema)) return;
+    if (editForm.data.service_phase_id === NEW_CATEGORY && !editForm.data.new_phase_name.trim()) {
+      editForm.setError("new_phase_name", "Enter a name for the new category.");
+      return;
+    }
 
+    editForm.transform((d) => ({
+      ...d,
+      service_phase_id: d.service_phase_id === NEW_CATEGORY ? "" : d.service_phase_id,
+      new_phase_name: d.service_phase_id === NEW_CATEGORY ? d.new_phase_name : "",
+    }));
     editForm.patch(route("admin.service-types.update", editing.id), {
       preserveScroll: true,
       onSuccess: () => setEditing(null),
@@ -191,6 +467,13 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
             title="Service Types"
           />
           <button
+            onClick={() => setManagingCategories(true)}
+            className="flex items-center gap-1.5 rounded-xl border border-[#373461]/25 px-3 py-1.5 text-[12.5px] font-semibold text-[#373461] md:px-4 md:py-2 md:text-[13.5px]"
+          >
+            <Layers size={15} />
+            Manage categories
+          </button>
+          <button
             onClick={() => setCreating(true)}
             className="rounded-xl bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px]"
           >
@@ -204,6 +487,7 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
           <thead className="border-b border-[#0A1F1C]/8 bg-[#0A1F1C]/[0.02] text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">
             <tr>
               <th className="px-4 py-3">Name &amp; Slug</th>
+              <th className="px-4 py-3">Primary category</th>
               <th className="px-4 py-3">Services</th>
               <th className="px-4 py-3">Intake form</th>
               <th className="px-4 py-3">Active</th>
@@ -216,6 +500,16 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
                 <td data-cell="title" className="px-4 py-3">
                   <p className="font-medium">{t.name}</p>
                   <p data-rt-sub className="text-[#0A1F1C]/50">{t.slug}</p>
+                </td>
+                <td data-cell="meta" data-label="Primary category" className="px-4 py-3">
+                  {t.service_phase ? (
+                    <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#0A1F1C]/70">
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: t.service_phase.accent ?? "#373461" }} />
+                      {t.service_phase.name}
+                    </span>
+                  ) : (
+                    <span className="text-[#0A1F1C]/30">Not in menu</span>
+                  )}
                 </td>
                 <td data-cell="meta" data-label="Services" className="px-4 py-3 text-[#0A1F1C]/50">{t.services_count}</td>
                 <td data-cell="meta" data-label="Intake form" className="px-4 py-3">
@@ -271,6 +565,15 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
               onChange={(e) => createForm.setData("description", e.target.value)}
               error={createForm.errors.description}
             />
+            <PhaseField
+              id="create-type-phase"
+              phases={servicePhases}
+              value={createForm.data.service_phase_id}
+              newName={createForm.data.new_phase_name}
+              onChange={(v) => createForm.setData("service_phase_id", v)}
+              onNewName={(v) => createForm.setData("new_phase_name", v)}
+              error={createForm.errors.service_phase_id ?? createForm.errors.new_phase_name}
+            />
             <IntakeSchemaField
               id="create-type-intake-schema"
               value={createForm.data.intake_schema}
@@ -286,6 +589,8 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
           </form>
         </Modal>
       )}
+
+      {managingCategories && <CategoriesModal phases={servicePhases} onClose={() => setManagingCategories(false)} />}
 
       {editing && (
         <Modal title={`Edit ${editing.name}`} onClose={() => setEditing(null)}>
@@ -304,6 +609,15 @@ export default function Index({ serviceTypes, filters }: IndexProps) {
               value={editForm.data.description}
               onChange={(e) => editForm.setData("description", e.target.value)}
               error={editForm.errors.description}
+            />
+            <PhaseField
+              id="edit-type-phase"
+              phases={servicePhases}
+              value={editForm.data.service_phase_id}
+              newName={editForm.data.new_phase_name}
+              onChange={(v) => editForm.setData("service_phase_id", v)}
+              onNewName={(v) => editForm.setData("new_phase_name", v)}
+              error={editForm.errors.service_phase_id ?? editForm.errors.new_phase_name}
             />
             <IntakeSchemaField
               id="edit-type-intake-schema"

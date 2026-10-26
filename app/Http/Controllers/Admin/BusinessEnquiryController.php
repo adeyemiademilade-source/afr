@@ -44,6 +44,8 @@ class BusinessEnquiryController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        \App\Support\Attention::flag($enquiries);
+
         return Inertia::render('admin/business-enquiries/Index', [
             'enquiries' => $enquiries,
             'filters' => $filters,

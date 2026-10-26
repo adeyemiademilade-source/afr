@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -14,6 +15,7 @@ class ServiceType extends Model
         'name',
         'slug',
         'description',
+        'service_phase_id',
         'intake_schema',
         'is_active',
         'sort_order',
@@ -33,6 +35,15 @@ class ServiceType extends Model
      * being present on every service_type payload it receives.
      */
     protected $appends = ['intake_questions', 'intake_required_documents'];
+
+    /**
+     * The primary category (START / OPERATE / GROW, or an admin-created
+     * phase) this type is listed under in the header Services dropdown.
+     */
+    public function servicePhase(): BelongsTo
+    {
+        return $this->belongsTo(ServicePhase::class);
+    }
 
     /**
      * Services classified under this type, via services.service_type_id

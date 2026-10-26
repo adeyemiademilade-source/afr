@@ -1,4 +1,5 @@
 import { Head, router } from "@inertiajs/react";
+import { attentionRow, attentionTitle } from "@/components/attention";
 import ResponsiveTable from "@/components/responsive-table";
 import { FormEvent, useState } from "react";
 import { route } from "ziggy-js";
@@ -137,7 +138,7 @@ function CallBookingRowDetail({ row, advisors }: { row: CallBookingRow; advisors
 
   return (
     <>
-      <tr>
+      <tr title={attentionTitle(row)} className={attentionRow(row)}>
         <td data-cell="title" className="px-4 py-2 font-medium text-slate-900">{row.reference}</td>
         <td data-cell="meta" data-label="Requester" className="px-4 py-2 text-slate-600">
           <div>{row.client?.user?.name ?? row.name}</div>

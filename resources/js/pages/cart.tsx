@@ -7,6 +7,8 @@ import CTAFooter from "@/components/ui/cta-footer";
 import ScrollMeter from "@/components/ui/scroll-meter";
 import GoogleLoginButton from "@/components/google-login-button";
 import { route } from "@/lib/route";
+import { useCheckoutCopy } from "@/lib/use-checkout-copy";
+import { fill } from "@/lib/section-content";
 import { send as sendVerification } from "@/routes/verification";
 import { formatNaira, iconForFeature } from "@/lib/package-display";
 import { getCartDomain, getCartItems, getCartServiceDomain, getCartPackageId, removeFromCart, removePackageFromCart, clearCart, onCartChange } from "@/lib/cart";
@@ -46,6 +48,41 @@ import { getCartDomain, getCartItems, getCartServiceDomain, getCartPackageId, re
  * (server session) survives the navigation on its own.
  */
 
+const DEFAULT_CART_COPY = {
+    eyebrow: "Cart",
+    title: "Your cart",
+    subtitleReady: "{count} {items} ready to check out.",
+    itemOne: "item",
+    itemMany: "items",
+    subtitleEmpty: "Add a service or package from any service/package page and it'll show up here.",
+    emptyTitle: "Your cart is empty",
+    browseServicesLabel: "Browse services",
+    browsePackagesLabel: "Browse packages",
+    clearLabel: "Clear cart",
+    clearConfirmText: "Remove everything from your cart?",
+    clearYesLabel: "Yes, clear it",
+    clearKeepLabel: "Keep items",
+    summaryLabel: "Order summary",
+    subtotalLabel: "Subtotal ({count} {items})",
+    quoteNote: "{count} {items} in your cart need a custom quote and won't be included in checkout:",
+    checkoutLabel: "Proceed to checkout",
+    startingLabel: "Starting checkout…",
+    checkoutError: "We couldn't start checkout. Please try again.",
+    unauthorizedError:
+        "Checkout is only available to client accounts, and you're signed in with a different type of account (e.g. admin or staff). Log out, then sign in or register with a client account to pay.",
+    quoteNeededLabel: "Quote needed",
+    packageBadge: "Package",
+    bundledServicesLabel: "{count} bundled {services}",
+    serviceOne: "service",
+    serviceMany: "services",
+    verifyTitle: "Verify your email to check out",
+    verifyBody: "We sent a verification link to your email. Confirm it, then come back here to finish checking out.",
+    resentMessage: "Verification email resent.",
+    resendError: "Couldn't resend the email — please try again in a moment.",
+    stillUnverifiedError: "Still not verified — check your inbox, or resend the link below.",
+    statusError: "Couldn't check status — please try again in a moment.",
+};
+
 async function checkEmailVerified() {
     const { data } = await axios.get("/email/verification-status");
     return Boolean(data.verified);
@@ -75,6 +112,7 @@ function FieldInput({ id, label, type = "text", value, onChange, error, rightSlo
 
 /** Shown once logged in but not yet email-verified — checkout is gated behind the 'verified' middleware, same as every other portal action. */
 function EmailVerifyPanel() {
+    const copy = useCheckoutCopy("cart_page", DEFAULT_CART_COPY);
     const [resending, setResending] = useState(false);
     const [checking, setChecking] = useState(false);
     const [resent, setResent] = useState(false);
@@ -87,7 +125,7 @@ function EmailVerifyPanel() {
             await axios.post(sendVerification.url(), {}, { headers: { Accept: "application/json" } });
             setResent(true);
         } catch {
-            setError("Couldn't resend the email — please try again in a moment.");
+            setError(copy.resendError);
         } finally {
             setResending(false);
         }
@@ -100,10 +138,10 @@ function EmailVerifyPanel() {
             if (await checkEmailVerified()) {
                 router.reload({ only: ["auth"] });
             } else {
-                setError("Still not verified — check your inbox, or resend the link below.");
+                setError(copy.stillUnverifiedError);
             }
         } catch {
-            setError("Couldn't check status — please try again in a moment.");
+            setError(copy.statusError);
         } finally {
             setChecking(false);
         }
@@ -111,11 +149,11 @@ function EmailVerifyPanel() {
 
     return (
         <div className="mt-5 rounded-2xl border border-[#34325d]/15 bg-[#34325d]/5 p-4">
-            <p className="text-[13.5px] font-semibold text-[#0A1F1C]">Verify your email to check out</p>
+            <p className="text-[13.5px] font-semibold text-[#0A1F1C]">{copy.verifyTitle}</p>
             <p className="mt-1 text-[12.5px] leading-relaxed text-[#0A1F1C]/55">
-                We sent a verification link to your email. Confirm it, then come back here to finish checking out.
+                {copy.verifyBody}
             </p>
-            {resent && <p className="mt-2 text-[12.5px] font-medium text-[#373461]">Verification email resent.</p>}
+            {resent && <p className="mt-2 text-[12.5px] font-medium text-[#373461]">{copy.resentMessage}</p>}
             {error && <p className="mt-2 text-[12.5px] font-medium text-[#B3401F]">{error}</p>}
             <div className="mt-3 flex flex-col gap-2">
                 <button
@@ -304,10 +342,11 @@ function InlineAuth() {
 }
 
 function CartRow({ item, onRemove }) {
+    const copy = useCheckoutCopy("cart_page", DEFAULT_CART_COPY);
     const Icon = iconForFeature(item.name);
     const priceEl =
         item.price === null || item.price === undefined ? (
-            <span className="text-[13px] font-semibold text-[#0A1F1C]/45">Quote needed</span>
+            <span className="text-[13px] font-semibold text-[#0A1F1C]/45">{copy.quoteNeededLabel}</span>
         ) : (
             <span className="text-[15px] font-bold text-[#373461]">{formatNaira(item.price)}</span>
         );
@@ -347,6 +386,7 @@ function CartRow({ item, onRemove }) {
 
 /** Same row shape as CartRow, for the single package a cart can hold (see cart.js's doc comment). Links to the package's own /packages/{slug} detail page (falls back to the /packages listing if it has no slug) and always has a price — packages don't have the a-la-carte "quote needed" state a null-priced service can. */
 function PackageCartRow({ pkg, onRemove, domain }) {
+    const copy = useCheckoutCopy("cart_page", DEFAULT_CART_COPY);
     const Icon = iconForFeature(pkg.name);
     const serviceCount = pkg.services?.length || 0;
     const priceEl = <span className="text-[15px] font-bold text-[#373461]">{formatNaira(pkg.price)}</span>;
@@ -363,9 +403,9 @@ function PackageCartRow({ pkg, onRemove, domain }) {
                     >
                         {pkg.name}
                     </a>
-                    <span className="shrink-0 rounded-full bg-[#373461]/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#373461]">Package</span>
+                    <span className="shrink-0 rounded-full bg-[#373461]/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#373461]">{copy.packageBadge}</span>
                 </div>
-                <p className="mt-0.5 text-[12.5px] text-[#0A1F1C]/45">{serviceCount} bundled service{serviceCount === 1 ? "" : "s"}</p>
+                <p className="mt-0.5 text-[12.5px] text-[#0A1F1C]/45">{fill(copy.bundledServicesLabel, { count: serviceCount, services: serviceCount === 1 ? copy.serviceOne : copy.serviceMany })}</p>
                 {domain?.name && (
                     <p className="mt-0.5 break-all text-[12.5px] font-medium text-[#373461]">
                         Domain: {domain.name}
@@ -388,6 +428,7 @@ function PackageCartRow({ pkg, onRemove, domain }) {
 }
 
 export default function CartPage() {
+    const copy = useCheckoutCopy("cart_page", DEFAULT_CART_COPY);
     const { services, packages, auth, errors, flash } = usePage().props as any;
 
     const [cartServiceIds, setCartServiceIds] = useState([]);
@@ -460,7 +501,7 @@ export default function CartPage() {
                 // Paystack. This only runs when checkout was refused — surface
                 // why instead of leaving the button silently re-enabled.
                 onError: (errs) => setCheckoutError(
-                    errs?.payment || Object.values(errs || {})[0] as string || "We couldn't start checkout. Please try again."
+                    errs?.payment || Object.values(errs || {})[0] as string || copy.checkoutError
                 ),
                 onFinish: () => setCheckingOut(false),
             }
@@ -479,7 +520,7 @@ export default function CartPage() {
     const rawFlashError: string | null = flash?.error ?? null;
     const flashError =
         rawFlashError === "Unauthorized action."
-            ? "Checkout is only available to client accounts, and you're signed in with a different type of account (e.g. admin or staff). Log out, then sign in or register with a client account to pay."
+            ? copy.unauthorizedError
             : rawFlashError;
     const shownCheckoutError = checkoutError || errors?.payment || flashError || null;
 
@@ -503,15 +544,15 @@ export default function CartPage() {
                     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10 py-10 sm:py-20">
                         <div className="max-w-3xl">
                             <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-white/50">
-                                <span className="h-px w-6 bg-white/40" /> Cart
+                                <span className="h-px w-6 bg-white/40" /> {copy.eyebrow}
                             </span>
                             <h1 className="mt-4 font-serif text-3xl sm:text-4xl font-semibold leading-tight text-white">
-                                Your cart
+                                {copy.title}
                             </h1>
                             <p className="mt-3 text-[15px] leading-relaxed text-white/60">
                                 {totalItemCount > 0
-                                    ? `${totalItemCount} item${totalItemCount === 1 ? "" : "s"} ready to check out.`
-                                    : "Add a service or package from any service/package page and it'll show up here."}
+                                    ? fill(copy.subtitleReady, { count: totalItemCount, items: totalItemCount === 1 ? copy.itemOne : copy.itemMany })
+                                    : copy.subtitleEmpty}
                             </p>
                         </div>
                     </div>
@@ -524,19 +565,19 @@ export default function CartPage() {
                                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#373461]/15">
                                     <ShoppingBag size={24} className="text-[#373461]" />
                                 </span>
-                                <p className="mt-4 text-[15px] font-medium text-[#0A1F1C]/70">Your cart is empty</p>
+                                <p className="mt-4 text-[15px] font-medium text-[#0A1F1C]/70">{copy.emptyTitle}</p>
                                 <div className="mt-5 flex flex-col gap-3 sm:flex-row">
                                     <a
                                         href="/services"
                                         className="inline-flex items-center justify-center gap-2 rounded-full bg-[#34325d] px-6 py-3 text-[14px] font-semibold text-white shadow-lg shadow-[#34325d]/20 transition-colors hover:bg-[#141327]"
                                     >
-                                        Browse services <ArrowRight size={14} />
+                                        {copy.browseServicesLabel} <ArrowRight size={14} />
                                     </a>
                                     <a
                                         href="/packages"
                                         className="inline-flex items-center justify-center gap-2 rounded-full border border-[#34325d]/25 px-6 py-3 text-[14px] font-semibold text-[#34325d] transition-colors hover:bg-[#34325d]/5"
                                     >
-                                        Browse packages <ArrowRight size={14} />
+                                        {copy.browsePackagesLabel} <ArrowRight size={14} />
                                     </a>
                                 </div>
                             </div>
@@ -546,20 +587,20 @@ export default function CartPage() {
                                     <div className="flex flex-wrap items-center justify-end gap-2 text-[13px]">
                                         {confirmingClear ? (
                                             <>
-                                                <span className="w-full text-right text-[#0A1F1C]/60 sm:w-auto">Remove everything from your cart?</span>
+                                                <span className="w-full text-right text-[#0A1F1C]/60 sm:w-auto">{copy.clearConfirmText}</span>
                                                 <button
                                                     type="button"
                                                     onClick={handleClear}
                                                     className="rounded-full bg-[#B3401F] px-3.5 py-1.5 font-semibold text-white transition-colors hover:bg-[#8f3318]"
                                                 >
-                                                    Yes, clear it
+                                                    {copy.clearYesLabel}
                                                 </button>
                                                 <button
                                                     type="button"
                                                     onClick={() => setConfirmingClear(false)}
                                                     className="rounded-full border border-[#0A1F1C]/15 px-3.5 py-1.5 font-semibold text-[#0A1F1C]/60 transition-colors hover:bg-[#0A1F1C]/5"
                                                 >
-                                                    Keep items
+                                                    {copy.clearKeepLabel}
                                                 </button>
                                             </>
                                         ) : (
@@ -568,7 +609,7 @@ export default function CartPage() {
                                                 onClick={() => setConfirmingClear(true)}
                                                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold text-[#0A1F1C]/50 transition-colors hover:bg-[#B3401F]/8 hover:text-[#B3401F]"
                                             >
-                                                <Trash2 size={14} /> Clear cart
+                                                <Trash2 size={14} /> {copy.clearLabel}
                                             </button>
                                         )}
                                     </div>
@@ -582,19 +623,18 @@ export default function CartPage() {
                                     <div className="rounded-3xl border border-[#0A1F1C]/6 bg-white p-5 shadow-lg shadow-[#0A1F1C]/5 sm:p-7 lg:sticky lg:top-28">
                                         <div className="flex items-center gap-2">
                                             <span className="h-px w-5 bg-[#34325d]/50" />
-                                            <p className="text-[12px] font-semibold uppercase tracking-widest text-[#34325d]">Order summary</p>
+                                            <p className="text-[12px] font-semibold uppercase tracking-widest text-[#34325d]">{copy.summaryLabel}</p>
                                         </div>
                                         <div className="mt-4 flex items-center justify-between gap-3 text-[14px] sm:text-[15px]">
                                             <span className="text-[#0A1F1C]/70">
-                                                Subtotal ({priced.length + (cartPackage ? 1 : 0)} item{priced.length + (cartPackage ? 1 : 0) === 1 ? "" : "s"})
+                                                {fill(copy.subtotalLabel, { count: priced.length + (cartPackage ? 1 : 0), items: priced.length + (cartPackage ? 1 : 0) === 1 ? copy.itemOne : copy.itemMany })}
                                             </span>
                                             <span className="font-bold text-[#0A1F1C]">{formatNaira(subtotal)}</span>
                                         </div>
 
                                         {unpriced.length > 0 && (
                                             <p className="mt-3 text-[12.5px] leading-relaxed text-[#0A1F1C]/50">
-                                                {unpriced.length} item{unpriced.length === 1 ? "" : "s"} in your cart need a custom quote and won't
-                                                be included in checkout: {unpriced.map((i) => i.name).join(", ")}.
+                                                {fill(copy.quoteNote, { count: unpriced.length, items: unpriced.length === 1 ? copy.itemOne : copy.itemMany })} {unpriced.map((i) => i.name).join(", ")}.
                                             </p>
                                         )}
 
@@ -613,11 +653,11 @@ export default function CartPage() {
                                             >
                                                 {checkingOut ? (
                                                     <>
-                                                        <Loader2 size={15} className="animate-spin" /> Starting checkout…
+                                                        <Loader2 size={15} className="animate-spin" /> {copy.startingLabel}
                                                     </>
                                                 ) : (
                                                     <>
-                                                        Proceed to checkout <ArrowRight size={15} />
+                                                        {copy.checkoutLabel} <ArrowRight size={15} />
                                                     </>
                                                 )}
                                             </button>

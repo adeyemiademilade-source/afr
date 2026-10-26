@@ -18,8 +18,12 @@ test('new users can register', function () {
         'email' => 'test@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'terms' => true,
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
+
+    // A new signup is unverified, so InlineAwareRegisterResponse re-renders
+    // the register page (verify-email step) instead of redirecting.
+    $response->assertOk();
 });

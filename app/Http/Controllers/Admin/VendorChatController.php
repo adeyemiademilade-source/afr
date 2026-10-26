@@ -29,9 +29,9 @@ use Inertia\Response;
  *     GET  vendor-chat                    index   (inbox — every vendor + latest message/unread count)
  *     GET  vendor-chat/{vendor}           show    (one vendor's thread)
  *     POST vendor-chat/{vendor}/messages  store
- *   Vendor's own side — role:vendor:
- *     GET  my-messages                    mine
- *     POST my-messages                    storeMine
+ *
+ * There is no vendor-facing side: vendors no longer have a Messages page
+ * (my-messages routes removed), so this inbox is admin/staff-only.
  */
 class VendorChatController extends Controller
 {
@@ -64,28 +64,6 @@ class VendorChatController extends Controller
 
     public function store(Request $request, Vendor $vendor): JsonResponse
     {
-        return $this->storeMessage($request, $vendor);
-    }
-
-    /**
-     * Vendor's own view of the same thread — always their own linked
-     * Vendor record, never one picked from the request.
-     */
-    public function mine(Request $request): Response
-    {
-        $vendor = $request->user()->vendor;
-
-        abort_if(! $vendor, 403, 'No vendor profile is linked to this account.');
-
-        return $this->renderThread($vendor, $request->user());
-    }
-
-    public function storeMine(Request $request): JsonResponse
-    {
-        $vendor = $request->user()->vendor;
-
-        abort_if(! $vendor, 403, 'No vendor profile is linked to this account.');
-
         return $this->storeMessage($request, $vendor);
     }
 

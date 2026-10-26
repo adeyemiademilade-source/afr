@@ -36,12 +36,7 @@ class CreateNewUser implements CreatesNewUsers
             // $request->user()->client exists — without this, every one of
             // them 500s the first time a freshly registered user visits
             // any portal page.
-            Client::create([
-                'user_id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'phone' => $user->phone,
-            ]);
+            Client::linkOrCreateForUser($user);
 
             return $user;
         });

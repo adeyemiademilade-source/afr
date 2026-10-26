@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Vendor extends Model
 {
+    use \App\Models\Concerns\FlagsAttention;
+
     protected $fillable = [
         'user_id',
         'name',
@@ -101,5 +103,18 @@ class Vendor extends Model
     public function verifiedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    /** Staff "needs attention" rule — see FlagsAttention. */
+    public function attentionReason(): ?string
+    {
+        return ($this->attributes['verification_status'] ?? null) === 'pending' && ! empty($this->attributes['profile_submitted_at'])
+            ? 'Profile awaiting verification'
+            : null;
+    }
+
+    public function scopeNeedsAttention($query)
+    {
+        return $query->where('verification_status', 'pending')->whereNotNull('profile_submitted_at');
     }
 }

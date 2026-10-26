@@ -75,7 +75,7 @@ class DocumentObserver
         };
 
         foreach (array_unique(array_filter($advisorIds)) as $advisorId) {
-            $key = sprintf('advisor-doc-notify:%d:%s:%d', $advisorId, class_basename($target), $target->getKey());
+            $key = sprintf('advisor-doc-notify:%s:%d:%s:%d', $event, $advisorId, class_basename($target), $target->getKey());
 
             if (! Cache::add($key, true, now()->addMinutes(self::BURST_MINUTES))) {
                 continue;

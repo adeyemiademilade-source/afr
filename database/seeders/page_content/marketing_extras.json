@@ -1,0 +1,594 @@
+{
+  "contacts": {
+    "sections": {
+      "hero": {
+        "type": "Hero",
+        "order": 0,
+        "mode": "extend",
+        "content": {
+          "callLabel": "Call us",
+          "callHref": "tel:+2348001234567",
+          "whatsappLabel": "WhatsApp",
+          "whatsappHref": "https://wa.me/2348001234567",
+          "emailLabel": "Email",
+          "emailHref": "mailto:hello@formation.ng"
+        }
+      },
+      "faq_teaser": {
+        "type": "FAQ teaser heading",
+        "order": 9,
+        "mode": "extend",
+        "content": {
+          "items": [
+            {
+              "q": "How quickly will you respond?",
+              "a": "All enquiries submitted during business hours (Monday–Friday, 8am–6pm WAT) are responded to within one business hour. After-hours enquiries receive a response at 8am the following working day."
+            },
+            {
+              "q": "Can I book a free consultation before committing?",
+              "a": "Yes. Formation offers a free 15-minute advisory call with no commitment and no sales pressure. Use the booking link on this page or simply send us a message requesting a call at a convenient time."
+            },
+            {
+              "q": "I am outside Nigeria — can you still help me?",
+              "a": "Yes. Formation assists Nigerian diaspora clients and foreign nationals seeking to incorporate in Nigeria from overseas. Our full registration and advisory service is available remotely with no requirement for in-person attendance."
+            },
+            {
+              "q": "What information should I have ready before contacting you?",
+              "a": "For a registration enquiry: your proposed business name (and 1–2 alternatives), your intended business activities, and the names of any co-directors or shareholders. For an advisory enquiry, a brief description of your situation is sufficient to get started."
+            },
+            {
+              "q": "Do I need to visit an office to register?",
+              "a": "No. Formation's entire registration process is completed remotely — you submit documents electronically, we handle all CAC filings through our e-filing integration, and your certificate is emailed and then couriered to you. Office visits are entirely optional."
+            },
+            {
+              "q": "How do I check the status of my application?",
+              "a": "All Formation clients receive real-time status updates by WhatsApp and email at every stage of their application. You can also check your application status through the Formation client portal, accessible from the confirmation email you receive after ordering."
+            }
+          ]
+        }
+      },
+      "form_labels": {
+        "type": "Contact form labels & messages",
+        "order": 10,
+        "mode": "ensure",
+        "content": {
+          "firstNameLabel": "First name",
+          "firstNamePlaceholder": "Adaeze",
+          "firstNameError": "First name is required",
+          "lastNameLabel": "Last name",
+          "lastNamePlaceholder": "Okonkwo",
+          "lastNameError": "Last name is required",
+          "emailLabel": "Email address",
+          "emailPlaceholder": "yourname@company.com",
+          "emailError": "A valid email address is required",
+          "phoneLabel": "Phone number",
+          "phonePlaceholder": "+234 800 000 0000",
+          "companyLabel": "Company name (if applicable)",
+          "companyPlaceholder": "Your business or company name",
+          "enquiryLabel": "What can we help you with?",
+          "enquiryPlaceholder": "Select an enquiry type…",
+          "enquiryError": "Please select an enquiry type",
+          "messageLabel": "Your message",
+          "messagePlaceholder": "Tell us about your business, your goals, and how we can help. The more detail you provide, the more useful our first response will be.",
+          "messageError": "Please provide a message of at least 20 characters",
+          "consentLead": "I agree to Formation's",
+          "consentLinkLabel": "Privacy Policy",
+          "consentTail": "and consent to being contacted by a Formation advisor in response to this enquiry.",
+          "consentError": "You must agree to our privacy policy to submit",
+          "submitLabel": "Send message",
+          "sendingLabel": "Sending…",
+          "privacyNote": "All information submitted is treated with strict confidentiality in accordance with our Privacy Policy and the Nigeria Data Protection Act 2023."
+        }
+      },
+      "success": {
+        "type": "Form success message",
+        "order": 11,
+        "mode": "ensure",
+        "content": {
+          "title": "Message received.",
+          "bodyLead": "Thank you for reaching out. A Formation advisor will review your enquiry and respond to",
+          "bodyTail": "within one business hour during working hours (Monday – Friday, 8am – 6pm WAT).",
+          "servicesLabel": "View our services",
+          "anotherLabel": "Send another message"
+        }
+      },
+      "what_happens_next": {
+        "type": "What happens next",
+        "order": 12,
+        "mode": "ensure",
+        "content": {
+          "label": "What happens next",
+          "steps": [
+            {
+              "num": "01",
+              "title": "We receive your message",
+              "body": "Your enquiry lands directly in our advisor queue — not a generic inbox."
+            },
+            {
+              "num": "02",
+              "title": "Advisor assignment",
+              "body": "A named Formation advisor with expertise in your enquiry type is assigned within 30 minutes."
+            },
+            {
+              "num": "03",
+              "title": "Personal response",
+              "body": "You receive a personal, substantive response — not a template — within 1 business hour."
+            },
+            {
+              "num": "04",
+              "title": "Next steps agreed",
+              "body": "If you are ready to proceed, your advisor will send you a payment link and onboarding details."
+            }
+          ]
+        }
+      },
+      "book_call": {
+        "type": "Book a call card",
+        "order": 13,
+        "mode": "ensure",
+        "content": {
+          "title": "Prefer to speak first?",
+          "body": "Book a free 15-minute advisory call with a Formation specialist. No commitment, no sales pressure — just clear, practical answers.",
+          "buttonLabel": "Book a free call"
+        }
+      },
+      "labels": {
+        "type": "Other labels",
+        "order": 14,
+        "mode": "ensure",
+        "content": {
+          "followLabel": "Follow Formation",
+          "directionsLabel": "Get directions"
+        }
+      }
+    }
+  },
+  "packages": {
+    "sections": {
+      "labels": {
+        "type": "Labels & notes",
+        "order": 10,
+        "mode": "ensure",
+        "content": {
+          "inCartLabel": "In cart",
+          "addToCartLabel": "Add to cart",
+          "feesNote": "All statutory fees included · No hidden charges",
+          "emptyMessage": "No packages are available right now — check back soon.",
+          "allFeesLabel": "All fees included",
+          "customQuoteLabel": "Get custom quote",
+          "selectedSuffix": "selected",
+          "addonsHint": "Select the services you're interested in and click \"Get custom quote\" — our team will respond within one business day with a tailored proposal.",
+          "faqEyebrow": "Common questions"
+        }
+      },
+      "help_cta": {
+        "type": "Help choosing card",
+        "order": 11,
+        "mode": "ensure",
+        "content": {
+          "title": "Not sure which package to choose?",
+          "body": "Book a free 15-minute advisory call and our team will recommend the right option for your business stage and goals.",
+          "buttonLabel": "Book a free call"
+        }
+      },
+      "faq_items": {
+        "type": "Package FAQs",
+        "order": 12,
+        "mode": "ensure",
+        "content": {
+          "items": [
+            {
+              "q": "Are all statutory fees included?",
+              "a": "Yes. Every Formation package includes all statutory filing fees, government charges, and courier delivery costs. The price you see is the price you pay."
+            },
+            {
+              "q": "Can I upgrade my package later?",
+              "a": "Absolutely. You can upgrade to a higher package at any time — you'll only pay the difference. Our team handles the additional filings on your behalf."
+            },
+            {
+              "q": "What documents do I need to provide?",
+              "a": "A valid government-issued ID (National ID, international passport, or driver's licence) and a recent utility bill for each director. For company registrations, we'll guide you through everything."
+            },
+            {
+              "q": "How do I receive my documents?",
+              "a": "Scanned copies are emailed immediately upon approval. Original certificates are couriered to your specified address within 3–5 working days of issuance."
+            },
+            {
+              "q": "What happens if my application is rejected?",
+              "a": "We refile at no additional charge in the event of a rejection due to name conflict or documentation issues. Our compliance rate is above 98%."
+            },
+            {
+              "q": "Do you offer ongoing compliance support?",
+              "a": "Yes — annual returns filing, change of directors, and regulatory filings are all available as add-ons through the services marketplace above."
+            }
+          ]
+        }
+      }
+    }
+  },
+  "package-detail": {
+    "page": {
+      "title": "Package detail",
+      "template": "package-detail",
+      "meta_title": "Package — DAS Formation",
+      "meta_description": "Details of a DAS Formation package."
+    },
+    "sections": {
+      "labels": {
+        "type": "Headings, badges & notes",
+        "order": 0,
+        "mode": "ensure",
+        "content": {
+          "feesBadge": "All statutory fees included",
+          "supportBadge": "Free lifetime support",
+          "turnaroundPrefix": "Est. turnaround:",
+          "whyEyebrow": "Why this package",
+          "whyHeading": "What you get",
+          "stepsEyebrow": "How it works",
+          "stepsHeading": "Three simple steps",
+          "relatedEyebrow": "You may also like",
+          "relatedHeading": "Other packages",
+          "domainCheckedNote": "Availability already checked — you won't need to search again after payment.",
+          "domainOwnNote": "Marked as your own domain — our team will confirm access.",
+          "domainNotCheckedNote": "Not checked yet — we'll check it when you add this package to your cart.",
+          "domainHint": "Check a domain now — or choose \"I already own a domain\" when you add to cart."
+        }
+      },
+      "steps": {
+        "type": "How it works steps (3)",
+        "order": 1,
+        "mode": "ensure",
+        "content": {
+          "items": [
+            {
+              "title": "Choose this package",
+              "body": "Everything listed below is included at one flat price — no add-ons to pick individually, no surprises at checkout."
+            },
+            {
+              "title": "Checkout securely",
+              "body": "Pay online via Paystack in one transaction for the whole bundle. You'll get confirmation and next steps immediately."
+            },
+            {
+              "title": "We start the work",
+              "body": "Your assigned advisor picks up every service in this package, keeps you updated at each stage, and hands over each completed deliverable as it's ready."
+            }
+          ]
+        }
+      }
+    }
+  },
+  "service-detail": {
+    "page": {
+      "title": "Service detail",
+      "template": "service-detail",
+      "meta_title": "Service — DAS Formation",
+      "meta_description": "Details of a DAS Formation service."
+    },
+    "sections": {
+      "labels": {
+        "type": "Headings, badges & notes",
+        "order": 0,
+        "mode": "ensure",
+        "content": {
+          "qualityBadge": "Handled by qualified professionals",
+          "intakeBadge": "Clear, guided intake process",
+          "pricingLabel": "Pricing",
+          "quotePriceLabel": "Get a quote",
+          "whyEyebrow": "Why this service",
+          "whyHeading": "What you get",
+          "stepsEyebrow": "How it works",
+          "stepsHeading": "Three simple steps",
+          "relatedEyebrow": "You may also need",
+          "relatedHeading": "Related & addon services"
+        }
+      },
+      "steps": {
+        "type": "How it works steps (3)",
+        "order": 1,
+        "mode": "ensure",
+        "content": {
+          "items": [
+            {
+              "title": "Select your service",
+              "body": "Choose this service (or add it alongside others) and tell us anything specific to your business it needs to account for."
+            },
+            {
+              "title": "Checkout securely",
+              "body": "Pay online via Paystack, or request a quote first if this service is priced per job. You'll get confirmation and next steps immediately."
+            },
+            {
+              "title": "We start the work",
+              "body": "Your assigned advisor picks it up, keeps you updated at each stage, and hands over the completed deliverable — certificate, document, or access, depending on the service."
+            }
+          ]
+        }
+      }
+    }
+  },
+  "faqs": {
+    "sections": {
+      "labels": {
+        "type": "Labels & empty state",
+        "order": 10,
+        "mode": "ensure",
+        "content": {
+          "browseLabel": "Browse by topic",
+          "noResultsTitle": "No questions match your search.",
+          "noResultsHint": "Try different keywords or browse all categories.",
+          "showAllLabel": "Show all questions"
+        }
+      },
+      "contact_card": {
+        "type": "Sidebar contact card",
+        "order": 11,
+        "mode": "ensure",
+        "content": {
+          "title": "Still have questions?",
+          "body": "Our advisors are available Mon–Fri, 8am–6pm WAT.",
+          "phoneLabel": "0800 123 4567",
+          "phoneHref": "tel:+2348001234567",
+          "emailLabel": "hello@formation.ng",
+          "emailHref": "mailto:hello@formation.ng"
+        }
+      },
+      "glance": {
+        "type": "Formation at a glance",
+        "order": 12,
+        "mode": "ensure",
+        "content": {
+          "label": "Formation at a glance",
+          "items": [
+            {
+              "v": "5,200+",
+              "l": "Businesses registered"
+            },
+            {
+              "v": "48 hrs",
+              "l": "Avg. name registration"
+            },
+            {
+              "v": "99%",
+              "l": "Filing accuracy rate"
+            },
+            {
+              "v": "₦0",
+              "l": "Hidden charges — ever"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "blog": {
+    "sections": {
+      "labels": {
+        "type": "Labels & messages",
+        "order": 10,
+        "mode": "ensure",
+        "content": {
+          "searchPlaceholder": "Search articles, guides, topics…",
+          "featuredLabel": "Featured article",
+          "mostReadLabel": "Most read this month",
+          "taggedLabel": "Tagged:",
+          "clearFiltersLabel": "Clear filters",
+          "noResultsMessage": "No articles match your search.",
+          "showAllLabel": "Show all articles",
+          "subscribedMessage": "You're subscribed! Check your inbox to confirm.",
+          "emailPlaceholder": "yourname@company.com"
+        }
+      }
+    }
+  },
+  "document-templates": {
+    "sections": {
+      "labels": {
+        "type": "Newsletter messages",
+        "order": 10,
+        "mode": "ensure",
+        "content": {
+          "subscribedMessage": "You're subscribed! Check your inbox to confirm.",
+          "emailPlaceholder": "yourname@company.com"
+        }
+      }
+    }
+  },
+  "team": {
+    "sections": {
+      "labels": {
+        "type": "Labels",
+        "order": 10,
+        "mode": "ensure",
+        "content": {
+          "biographyLabel": "Biography",
+          "emptyMessage": "No team members found in this department."
+        }
+      }
+    }
+  },
+  "press": {
+    "sections": {
+      "labels": {
+        "type": "Labels",
+        "order": 10,
+        "mode": "ensure",
+        "content": {
+          "featuredLabel": "As featured in",
+          "latestLabel": "Latest news"
+        }
+      }
+    }
+  },
+  "careers": {
+    "sections": {
+      "labels": {
+        "type": "Labels & empty state",
+        "order": 10,
+        "mode": "ensure",
+        "content": {
+          "noRolesMessage": "We don't have any open roles listed right now, but we're always happy to hear from strong candidates — see below for how to reach us.",
+          "helpTitle": "Don't see the right role?"
+        }
+      }
+    }
+  },
+  "services": {
+    "sections": {
+      "labels": {
+        "type": "Labels",
+        "order": 10,
+        "mode": "ensure",
+        "content": {
+          "directoryLabel": "Services directory"
+        }
+      }
+    }
+  },
+  "site-checkout": {
+    "page": {
+      "title": "Cart & domain search",
+      "template": "site-checkout",
+      "meta_title": "Cart & domain search copy",
+      "meta_description": "Shared labels for the cart, domain/business-name search and add-to-cart prompts. Not a routed page."
+    },
+    "sections": {
+      "domain_search": {
+        "type": "Domain search field",
+        "order": 0,
+        "mode": "ensure",
+        "content": {
+          "placeholder": "yourbusiness.com.ng",
+          "checkLabel": "Check",
+          "invalidError": "Enter a domain like yourbusiness.com.ng",
+          "unavailableError": "The domain check service is temporarily unavailable. Please try again shortly.",
+          "genericError": "Something went wrong checking that domain. Please try again.",
+          "availableLead": "is available",
+          "premiumNote": "(premium)",
+          "takenText": "is already taken"
+        }
+      },
+      "domain_extensions": {
+        "type": "Domain extension picker",
+        "order": 1,
+        "mode": "ensure",
+        "content": {
+          "placeholder": "yourbusiness",
+          "checkLabel": "Check",
+          "invalidError": "Enter just the name — e.g. yourbusiness, no dots or extension.",
+          "unavailableError": "Could not check extensions right now. Please try again.",
+          "genericError": "Something went wrong checking that name. Please try again.",
+          "pickHint": "Pick an extension — price shown is the standard registration fee, live from availability.",
+          "unavailableLabel": "Unavailable to check",
+          "availableLabel": "Available",
+          "takenLabel": "Taken",
+          "premiumNote": "(premium)",
+          "selectedLabel": "Selected:"
+        }
+      },
+      "name_search": {
+        "type": "Business name search field",
+        "order": 2,
+        "mode": "ensure",
+        "content": {
+          "placeholder": "Your proposed business name",
+          "checkLabel": "Check",
+          "tooShortError": "Enter at least 3 characters.",
+          "genericError": "Something went wrong checking that name. Please try again.",
+          "availableText": "appears to be available",
+          "takenText": "is already registered"
+        }
+      },
+      "cart_gate": {
+        "type": "\"Before you add to cart\" prompt",
+        "order": 3,
+        "mode": "ensure",
+        "content": {
+          "heading": "Before you add this to your cart",
+          "ariaPrefix": "Before you add",
+          "needsWord": "needs",
+          "needsNameAndDomain": "a business name and a domain",
+          "needsDomain": "a domain name",
+          "needsName": "a business name",
+          "intro": "We check availability now, so it's settled before you pay and we won't ask again afterwards.",
+          "closeLabel": "Close",
+          "nameHeading": "Business name",
+          "domainHeading": "Domain name",
+          "checkAvailabilityLabel": "Check availability",
+          "ownNameLabel": "I already have a name",
+          "ownNamePlaceholder": "Your registered or reserved business name",
+          "ownNameNote": "Our team will confirm this name once your case is picked up.",
+          "ownDomainLabel": "I already own a domain",
+          "ownDomainPlaceholder": "yourbusiness.com.ng",
+          "ownDomainNote": "Our team will confirm access to this domain once your case is picked up.",
+          "changeLabel": "Change",
+          "keepLabel": "Keep",
+          "cancelLabel": "Cancel"
+        }
+      },
+      "cart_page": {
+        "type": "Cart page",
+        "order": 4,
+        "mode": "ensure",
+        "content": {
+          "eyebrow": "Cart",
+          "title": "Your cart",
+          "subtitleReady": "{count} {items} ready to check out.",
+          "itemOne": "item",
+          "itemMany": "items",
+          "subtitleEmpty": "Add a service or package from any service/package page and it'll show up here.",
+          "emptyTitle": "Your cart is empty",
+          "browseServicesLabel": "Browse services",
+          "browsePackagesLabel": "Browse packages",
+          "clearLabel": "Clear cart",
+          "clearConfirmText": "Remove everything from your cart?",
+          "clearYesLabel": "Yes, clear it",
+          "clearKeepLabel": "Keep items",
+          "summaryLabel": "Order summary",
+          "subtotalLabel": "Subtotal ({count} {items})",
+          "quoteNote": "{count} {items} in your cart need a custom quote and won't be included in checkout:",
+          "checkoutLabel": "Proceed to checkout",
+          "startingLabel": "Starting checkout…",
+          "checkoutError": "We couldn't start checkout. Please try again.",
+          "unauthorizedError": "Checkout is only available to client accounts, and you're signed in with a different type of account (e.g. admin or staff). Log out, then sign in or register with a client account to pay.",
+          "quoteNeededLabel": "Quote needed",
+          "packageBadge": "Package",
+          "bundledServicesLabel": "{count} bundled {services}",
+          "serviceOne": "service",
+          "serviceMany": "services",
+          "verifyTitle": "Verify your email to check out",
+          "verifyBody": "We sent a verification link to your email. Confirm it, then come back here to finish checking out.",
+          "resentMessage": "Verification email resent.",
+          "resendError": "Couldn't resend the email — please try again in a moment.",
+          "stillUnverifiedError": "Still not verified — check your inbox, or resend the link below.",
+          "statusError": "Couldn't check status — please try again in a moment."
+        }
+      },
+      "cart_buttons": {
+        "type": "Cart buttons & domain panel (package/service pages)",
+        "order": 5,
+        "mode": "ensure",
+        "content": {
+          "inYourCartLabel": "In your cart",
+          "inCartLabel": "In cart",
+          "viewCartLabel": "View cart",
+          "addToCartLabel": "Add to cart",
+          "requestQuoteLabel": "Request a quote",
+          "updateCartWithLabel": "Update cart with",
+          "updateCartLabel": "Update cart",
+          "checkDomainToContinueLabel": "Check a domain to continue",
+          "talkToAdvisorLabel": "Talk to an advisor",
+          "yourDomainLabel": "Your domain",
+          "changeLabel": "Change",
+          "keepLabel": "Keep",
+          "companyNameLabel": "Your company name",
+          "domainPricingLabel": "Pricing",
+          "domainCheckPrompt": "Check a domain",
+          "domainPricePrefix": "Price for",
+          "domainOnlyNote": "Domain registration only — no hosting",
+          "domainPriceNote": "Price depends on the extension you choose",
+          "domainCheckedNote": "Availability already checked — you won't need to search again after payment.",
+          "domainConfirmLaterNote": "You'll confirm this domain after payment."
+        }
+      }
+    }
+  }
+}

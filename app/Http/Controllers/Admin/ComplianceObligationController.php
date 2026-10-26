@@ -36,6 +36,8 @@ class ComplianceObligationController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        \App\Support\Attention::flag($obligations);
+
         return Inertia::render('admin/compliance/Index', [
             'obligations' => $obligations,
             'filters' => $request->only(['status']),

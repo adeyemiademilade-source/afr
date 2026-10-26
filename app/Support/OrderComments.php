@@ -75,6 +75,15 @@ class OrderComments
             return $row + [
                 'type' => $question['type'] ?? 'text',
                 'options' => $question['options'] ?? null,
+                // Extra schema attributes the richer field types need when a
+                // client edits an answer (repeatable groups, "Other" choice, ...).
+                'fields' => $question['fields'] ?? null,
+                'other' => $question['other'] ?? null,
+                'required' => $question['required'] ?? null,
+                'placeholder' => $question['placeholder'] ?? null,
+                'add_label' => $question['add_label'] ?? null,
+                'min_entries' => $question['min_entries'] ?? null,
+                'max_entries' => $question['max_entries'] ?? null,
                 'editable' => $orderEditable
                     && $question !== null
                     && ! in_array($row['key'], self::LOCKED_ANSWER_KEYS, true),
@@ -114,18 +123,48 @@ class OrderComments
 
         $incoming = array_intersect_key($posted, $editable->all());
 
-        // A select answer has to be one of the listed options, same as
-        // the wizard's dropdown would have allowed.
+        // Check each answer against its question's type, same as the
+        // wizard's inputs would have allowed.
         foreach ($incoming as $key => $value) {
-            $question = $editable[$key];
+            if (! filled($value)) {
+                continue;
+            }
 
-            if (($question['type'] ?? 'text') === 'select' && filled($value)
+            $question = $editable[$key];
+            $type = $question['type'] ?? 'text';
+
+            // select / radio: one of the listed options, unless the
+            // question also offers a free-text "Other".
+            if (in_array($type, ['select', 'radio'], true)
+                && empty($question['other'])
                 && ! in_array($value, $question['options'] ?? [], true)) {
                 throw ValidationException::withMessages(["answers.{$key}" => 'Choose one of the listed options.']);
+            }
+
+            if ($type === 'email' && ! filter_var($value, FILTER_VALIDATE_EMAIL)) {
+                throw ValidationException::withMessages(["answers.{$key}" => 'Enter a valid email address.']);
+            }
+
+            if ($type === 'url' && ! filter_var($value, FILTER_VALIDATE_URL)) {
+                throw ValidationException::withMessages(["answers.{$key}" => 'Enter a valid URL, including https://.']);
+            }
+
+            if ($type === 'date' && ! self::isIsoDate($value)) {
+                throw ValidationException::withMessages(["answers.{$key}" => 'Enter a valid date.']);
             }
         }
 
         return $incoming;
+    }
+
+    /** True for a real calendar date written as YYYY-MM-DD (what a date input submits). */
+    protected static function isIsoDate(string $value): bool
+    {
+        if (! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)) {
+            return false;
+        }
+
+        return checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
     }
 
     /**

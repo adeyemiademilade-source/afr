@@ -49,26 +49,26 @@
             "icon": "FileText",
             "label": "Business Name Registration",
             "sub": "CAC cert in 24–48 hrs",
-            "href": "/business-registration#business-name"
+            "href": "/services/business-name-registration-filing"
           },
           {
             "icon": "Building2",
             "label": "Private Limited Company (Ltd)",
             "sub": "Full RC incorporation",
-            "href": "/business-registration#private-ltd",
+            "href": "/services/private-ltd-incorporation-filing",
             "badge": "Popular"
           },
           {
             "icon": "Users",
             "label": "Public Limited Company (Plc)",
             "sub": "For publicly traded entities",
-            "href": "/business-registration#plc"
+            "href": "/services/plc-incorporation-filing"
           },
           {
             "icon": "Globe2",
             "label": "Business Name Reservation",
             "sub": "Check CAC availability instantly",
-            "href": "/business-registration#reservation"
+            "href": "/services/name-reservation-60-days"
           }
         ]
       },
@@ -79,25 +79,25 @@
             "icon": "Globe2",
             "label": "Limited Liability Partnership (LLP)",
             "sub": "Full incorporation",
-            "href": "/business-registration#llp"
+            "href": "/services/llp-registration-filing"
           },
           {
             "icon": "BookMarked",
             "label": "Incorporated Trustee (NGO)",
             "sub": "Non-profit & faith organisations",
-            "href": "/business-registration#ngo"
+            "href": "/services/incorporated-trustees-registration-filing"
           },
           {
             "icon": "Star",
             "label": "Trademark Registration",
             "sub": "Protect your brand",
-            "href": "/business-registration#trademark"
+            "href": "/services/trademark-registration-filing"
           },
           {
             "icon": "FileText",
             "label": "TIN & VAT Registration",
             "sub": "Compliance for businesses",
-            "href": "/business-registration#tin-vat"
+            "href": "/services/tin-registration"
           }
         ]
       },

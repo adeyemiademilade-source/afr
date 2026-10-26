@@ -1,3 +1,4 @@
+import { attentionRow, attentionTitle } from "@/components/attention";
 import { Head, Link, usePage } from "@inertiajs/react";
 import Pagination from "@/components/admin/pagination";
 import ResponsiveTable, { RowMenu } from "@/components/responsive-table";
@@ -16,10 +17,13 @@ type ServiceLine = {
   sub_status: string | null;
   amount: number | string | null;
   paid: boolean;
+  refunded?: boolean;
   documents_uploaded: number;
 };
 
 type Order = {
+  needs_attention?: boolean;
+  attention_reason?: string | null;
   key: string;
   type: "business_registration" | "service_order";
   // Package (engagement) rows only: false for branding / domain packages,
@@ -30,10 +34,14 @@ type Order = {
   documents: string | null;
   amount: number | null;
   paid: boolean;
+  // The payment that settled this order was refunded — reads "Refunded", not "Unpaid".
+  refunded?: boolean;
   status: string;
   services?: ServiceLine[];
   show_route: string;
   show_id: number;
+  // Set when the order is paid but the intake page was never completed.
+  intake_url?: string | null;
   // What the Payment cell may offer — decided server-side by
   // App\Support\OrderPaymentState, not re-derived from paid/amount here.
   payable_type: PayableType;
@@ -44,6 +52,9 @@ type Order = {
 function PaymentCell({ order }: { order: Order }) {
   const state = order.payment?.state;
 
+  if (order.refunded || state === "refunded") {
+    return <span className="text-[12px] font-semibold text-[#0A1F1C]/60">Refunded</span>;
+  }
   if (order.paid || state === "paid") {
     return <span className="text-[12px] font-semibold text-[#373461]">Paid</span>;
   }
@@ -74,6 +85,7 @@ function PaymentCell({ order }: { order: Order }) {
 }
 
 function serviceLinePayment(service: ServiceLine): string {
+  if (service.refunded) return "Refunded";
   if (service.paid) return "Paid";
   if (service.status === "cancelled") return "Cancelled";
   if (service.amount == null) return "Awaiting quote";
@@ -152,7 +164,7 @@ export default function Index({ orders }: { orders: any }) {
           <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">Every service order you've placed, in one place.</p>
         </div>
         <Link
-          href={route("portal.orders.new")}
+          href={route("portal.services.browse")}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px]"
         >
           <Plus className="h-3.5 w-3.5 shrink-0 md:h-4 md:w-4" aria-hidden="true" />
@@ -202,7 +214,7 @@ export default function Index({ orders }: { orders: any }) {
 
             return (
               <tbody key={o.key} className="border-b border-[#0A1F1C]/6 last:border-0">
-                <tr>
+                <tr title={attentionTitle(o)} className={attentionRow(o)}>
                   <td data-cell="title" className="px-4 py-3 font-medium">
                     <div className="flex items-center gap-1.5">
                       {/* The chevron opens the services under this order... */}
@@ -228,6 +240,14 @@ export default function Index({ orders }: { orders: any }) {
                         {o.reference}
                       </Link>
                     </div>
+                    {o.intake_url && (
+                      <Link
+                        href={o.intake_url}
+                        className="mt-1 inline-block text-[12px] font-semibold text-[#B3401F] hover:underline"
+                      >
+                        Complete your details
+                      </Link>
+                    )}
                   </td>
                   <td data-cell="meta" data-label="Order" className="px-4 py-3">
                     {o.title}
@@ -253,6 +273,7 @@ export default function Index({ orders }: { orders: any }) {
                       label={`Actions for ${o.reference}`}
                       actions={[
                         { label: "View", href: route(o.show_route, o.show_id) },
+                        ...(o.intake_url ? [{ label: "Complete your details", href: o.intake_url }] : []),
                         { label: isOpen ? "Hide services" : "Show services", onClick: () => toggle(o.key) },
                       ]}
                     />

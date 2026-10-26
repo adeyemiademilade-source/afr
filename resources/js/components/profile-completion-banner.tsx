@@ -10,12 +10,23 @@ import type { ProfileCompletion } from '@/types';
  * at 100% and on the profile settings page, where the same progress is
  * already shown next to the form. The X hides it for the rest of the
  * browser session (sessionStorage), so it comes back on the next visit.
+ *
+ * Vendors and advisors are skipped: their dashboards already carry their own
+ * "complete your profile so admin can verify you" prompt for the
+ * vendor/advisor profile, so showing this one as well put two near-identical
+ * banners on their first login.
  */
+const ROLES_WITH_OWN_PROFILE_PROMPT = ['vendor', 'agent'];
+
 const DISMISS_KEY = 'profile-completion-banner-dismissed';
 
 export function ProfileCompletionBanner() {
-    const { props, url } = usePage<{ profileCompletion?: ProfileCompletion | null }>();
+    const { props, url } = usePage<{
+        profileCompletion?: ProfileCompletion | null;
+        auth?: { user?: { role?: string } | null };
+    }>();
     const completion = props.profileCompletion;
+    const role = props.auth?.user?.role ?? '';
     const [dismissed, setDismissed] = useState(false);
 
     // Read after mount so server and client render the same first paint.
@@ -35,6 +46,10 @@ export function ProfileCompletionBanner() {
             // Hidden for this page view only.
         }
     };
+
+    if (ROLES_WITH_OWN_PROFILE_PROMPT.includes(role)) {
+        return null;
+    }
 
     if (!completion || completion.percent >= 100 || dismissed) {
         return null;

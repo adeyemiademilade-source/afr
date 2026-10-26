@@ -30,14 +30,40 @@ return new class extends Migration
             ]);
         }
 
-        Schema::table('payments', function (Blueprint $table) {
-            if (Schema::hasColumn('payments', 'engagement_id')) {
-                $table->dropConstrainedForeignId('engagement_id');
+        foreach (['engagement_id', 'branding_order_id'] as $column) {
+            if (! Schema::hasColumn('payments', $column)) {
+                continue;
             }
-            if (Schema::hasColumn('payments', 'branding_order_id')) {
-                $table->dropConstrainedForeignId('branding_order_id');
+
+            // Drop the column's index first (SQLite can't drop an indexed column).
+            $this->dropIndexesCovering('payments', [$column]);
+
+            Schema::table('payments', function (Blueprint $table) use ($column) {
+                $table->dropConstrainedForeignId($column);
+            });
+        }
+    }
+
+    /**
+     * Drop every non-primary index on $tableName that includes any of
+     * $columns. SQLite refuses to drop a column that is still indexed;
+     * MySQL/Postgres don't care, so this is harmless there.
+     */
+    private function dropIndexesCovering(string $tableName, array $columns): void
+    {
+        foreach (Schema::getIndexes($tableName) as $index) {
+            if ($index['primary'] ?? false) {
+                continue;
             }
-        });
+
+            if (array_intersect($columns, $index['columns'])) {
+                $name = $index['name'];
+
+                Schema::table($tableName, function (Blueprint $table) use ($name) {
+                    $table->dropIndex($name);
+                });
+            }
+        }
     }
 
     public function down(): void

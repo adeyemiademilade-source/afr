@@ -66,8 +66,15 @@ class ModuleSeeder extends Seeder
             ['key' => 'engagements', 'label' => 'Engagements', 'description' => 'Registrations in progress.', 'route_name' => 'admin.engagements.index', 'roles' => [$admin, $staff]],
             ['key' => 'documents', 'label' => 'Documents', 'description' => 'Uploaded documents awaiting review.', 'route_name' => 'admin.documents.index', 'roles' => [$admin, $staff]],
             ['key' => 'payments', 'label' => 'Payments', 'description' => 'Payment history and bank-transfer confirmation.', 'route_name' => 'admin.payments.index', 'roles' => [$admin, $staff]],
+            ['key' => 'accounting', 'label' => 'Accounting', 'description' => 'Income, vendor payouts, expenses, profit & loss and the money ledger.', 'route_name' => 'admin.accounting.index', 'roles' => [$admin]],
             ['key' => 'compliance-obligations', 'label' => 'Compliance Obligations', 'description' => "What's due, overdue, or upcoming.", 'route_name' => 'admin.compliance-obligations.index', 'roles' => [$admin, $staff]],
             ['key' => 'cac-name-searches', 'label' => 'CAC Name Searches', 'description' => 'Business-name availability checks run through the public search tool.', 'route_name' => 'admin.cac-name-searches.index', 'roles' => [$admin, $staff]],
+            // BVN / NIN / TIN checks. $agent is included on purpose: unlike the
+            // company-wide modules above, KycVerificationController scopes an
+            // advisor to the checks they ran themselves (and to their own
+            // clients), which is the ownership scoping the note at the top of
+            // this file asks for before granting a module to advisors.
+            ['key' => 'kyc-verifications', 'label' => 'KYC Verification', 'description' => 'Check a BVN, NIN or TIN. Advisors see only the checks they ran.', 'route_name' => 'admin.kyc-verifications.index', 'roles' => [$admin, $staff, $agent]],
             ['key' => 'domain-name-searches', 'label' => 'Domain Name Searches', 'description' => 'Domain availability checks run from the client order wizard.', 'route_name' => 'admin.domain-name-searches.index', 'roles' => [$admin, $staff]],
             ['key' => 'hosting-services', 'label' => 'Hosting Services', 'description' => 'Client hosting orders — plan, server, renewal date, status.', 'route_name' => 'admin.hosting-services.index', 'roles' => [$admin, $staff]],
             ['key' => 'branding-orders', 'label' => 'Branding Orders', 'description' => 'Logo / brand-kit orders.', 'route_name' => 'admin.branding-orders.index', 'roles' => [$admin]],

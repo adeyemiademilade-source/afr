@@ -6,12 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\GuardsVendorMutations;
 use App\Models\Advisor;
 use App\Models\CaseNote;
+use App\Models\DocumentRequest;
 use App\Models\Engagement;
 use App\Models\JobAssignment;
 use App\Models\Package;
 use App\Models\ServiceOrder;
 use App\Models\Vendor;
 use App\Support\CaseActivityFeed;
+use App\Support\CaseDiscussion;
+use App\Support\DocumentRequests;
 use App\Support\IntakeAnswers;
 use App\Support\OrderComments;
 use Illuminate\Http\Request;
@@ -101,6 +104,9 @@ class EngagementController extends Controller
             $engagements->getCollection()->each(fn ($e) => $e->vendor_assignment = $assignments->get($e->id));
         }
 
+        \App\Support\Attention::flag($engagements);
+        \App\Support\Attention::flag($boardEngagements);
+
         return Inertia::render('admin/engagements/Index', [
             // Board view needs every matching engagement grouped by status,
             // not one paginated page, so it skips paginate() entirely.
@@ -181,6 +187,33 @@ class EngagementController extends Controller
             // Internal audit trail: admin/staff only (vendors reach this page too).
             'activity' => in_array($request->user()->role, ['admin', 'staff'], true)
                 ? CaseActivityFeed::forEngagement($engagement)
+                : [],
+            // Internal discussion with the advisors on the case: admin/staff only.
+            'can_discuss' => in_array($request->user()->role, ['admin', 'staff'], true),
+            'discussion' => in_array($request->user()->role, ['admin', 'staff'], true)
+                ? CaseDiscussion::forEngagement($engagement, $request->user()->id)
+                : [],
+            'discussion_filings' => $engagement->serviceOrders
+                ->map(fn ($o) => ['id' => $o->id, 'label' => trim($o->reference . ' · ' . ($o->service?->name ?? ''), ' ·')])
+                ->values(),
+            // Documents admin/staff (or the advisor) have asked the client for and
+            // that are still unanswered — on the case itself or any of its filings.
+            'can_request_documents' => in_array($request->user()->role, ['admin', 'staff'], true),
+            'document_requests' => in_array($request->user()->role, ['admin', 'staff'], true)
+                ? DocumentRequests::payloads(
+                    DocumentRequest::open()
+                        ->where(function ($q) use ($engagement) {
+                            $q->where(fn ($w) => $w->where('documentable_type', Engagement::class)->where('documentable_id', $engagement->id))
+                                ->orWhere(fn ($w) => $w->where('documentable_type', ServiceOrder::class)
+                                    ->whereIn('documentable_id', $engagement->serviceOrders->pluck('id')));
+                        })
+                        ->latest()
+                        ->get(),
+                    fn (DocumentRequest $r) => url("/admin/engagements/{$engagement->id}/document-requests/{$r->id}"),
+                    $engagement->serviceOrders
+                        ->mapWithKeys(fn ($o) => [$o->id => trim($o->reference . ' · ' . ($o->service?->name ?? ''), ' ·')])
+                        ->all()
+                )
                 : [],
             'advisors' => $this->advisorOptions(),
             'vendors' => Vendor::where('is_active', true)->orderBy('name')->get(['id', 'name']),

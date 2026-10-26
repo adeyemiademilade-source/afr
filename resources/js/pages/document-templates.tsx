@@ -1,3 +1,4 @@
+import { withDefaults } from "@/lib/section-content";
 import { Head, usePage } from "@inertiajs/react";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
@@ -581,6 +582,13 @@ export default function BlogPage() {
     subtext: 'Join 8,400+ Nigerian entrepreneurs. No spam. Unsubscribe at any time.',
   };
   const NEWSLETTER = sections?.newsletter?.title ? sections.newsletter : DEFAULT_NEWSLETTER;
+  const LABELS = withDefaults(
+    {
+      subscribedMessage: "You're subscribed! Check your inbox to confirm.",
+      emailPlaceholder: "yourname@company.com",
+    },
+    sections?.labels,
+  );
 
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
@@ -702,7 +710,7 @@ export default function BlogPage() {
                     <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-5 py-4">
                       <Mail size={18} className="text-blue-400 shrink-0" />
                       <p className="text-sm font-semibold text-white">
-                        You're subscribed! Check your inbox to confirm.
+                        {LABELS.subscribedMessage}
                       </p>
                     </div>
                   ) : (
@@ -712,7 +720,7 @@ export default function BlogPage() {
                         required 
                         value={email} 
                         onChange={e => setEmail(e.target.value)}
-                        placeholder="yourname@company.com"
+                        placeholder={LABELS.emailPlaceholder}
                         className="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3.5 text-sm text-white placeholder:text-white/40 outline-none focus:border-white/50 focus:ring-1 focus:ring-white/50 transition" 
                       />
                       <button 

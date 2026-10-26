@@ -27,6 +27,8 @@ class GuestChatController extends Controller
             ->orderByDesc('last_message_at')
             ->get(['id', 'name', 'email', 'status', 'claimed_by_advisor_id', 'last_message_at']);
 
+        \App\Support\Attention::flag($conversations);
+
         return Inertia::render('admin/guest-chat/Index', [
             'conversations' => $conversations,
             'advisorId' => $advisor?->id,

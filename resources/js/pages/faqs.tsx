@@ -6,6 +6,7 @@ import {
   MessageCircle, HelpCircle, CheckCircle2,
 } from "lucide-react";
 import CTAFooter from "@/components/ui/cta-footer";
+import { withDefaults } from "@/lib/section-content";
 import { Head, usePage } from "@inertiajs/react";
 import ScrollMeter from "@/components/ui/scroll-meter";
 import Header3 from "@/components/ui/header-3";
@@ -431,6 +432,36 @@ export default function FAQsPage() {
   };
   const HERO = sections?.hero?.title ? { ...DEFAULT_HERO, ...sections.hero } : DEFAULT_HERO;
 
+  const LABELS = withDefaults(
+    {
+      browseLabel: "Browse by topic",
+      noResultsTitle: "No questions match your search.",
+      noResultsHint: "Try different keywords or browse all categories.",
+      showAllLabel: "Show all questions",
+    },
+    sections?.labels,
+  );
+  const CONTACT = withDefaults(
+    {
+      title: "Still have questions?",
+      body: "Our advisors are available Mon–Fri, 8am–6pm WAT.",
+      phoneLabel: "0800 123 4567",
+      phoneHref: "tel:+2348001234567",
+      emailLabel: "hello@formation.ng",
+      emailHref: "mailto:hello@formation.ng",
+    },
+    sections?.contact_card,
+  );
+  const GLANCE = withDefaults({ label: "Formation at a glance" }, sections?.glance);
+  const GLANCE_STATS: { v: string; l: string }[] = sections?.glance?.items?.length
+    ? sections.glance.items
+    : [
+        { v: "5,200+", l: "Businesses registered" },
+        { v: "48 hrs", l: "Avg. name registration" },
+        { v: "99%", l: "Filing accuracy rate" },
+        { v: "₦0", l: "Hidden charges — ever" },
+      ];
+
   const FAQ_CATEGORIES = sections?.categories?.length
     ? sections.categories.map((cat) => ({ ...cat, icon: ICON_MAP[cat.icon] || HelpCircle }))
     : DEFAULT_FAQ_CATEGORIES;
@@ -515,7 +546,7 @@ export default function FAQsPage() {
 
             {/* ── Category nav (Responsive: Scrollable on mobile, Sticky sidebar on desktop) ── */}
             <aside className="w-full shrink-0 lg:w-64 xl:w-72 lg:sticky lg:top-28 lg:h-[80vh] lg:overflow-y-auto">
-              <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-[#0A1F1C]/35">Browse by topic</p>
+              <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-[#0A1F1C]/35">{LABELS.browseLabel}</p>
               
               <nav className="flex flex-row overflow-x-auto pb-2 sm:pb-0 gap-2 lg:flex-col lg:gap-1 no-scrollbar">
                 {FAQ_CATEGORIES.map(cat => {
@@ -560,14 +591,14 @@ export default function FAQsPage() {
               {/* Sidebar contact card */}
               <div className="mt-8 hidden lg:block rounded-2xl border border-[#34325d]/20 bg-[#34325d]/5 p-5">
                 <MessageCircle size={18} className="text-[#34325d] mb-3" />
-                <p className="font-semibold text-[#0A1F1C] text-[14px]">Still have questions?</p>
-                <p className="mt-1 text-[12px] text-[#0A1F1C]/55">Our advisors are available Mon–Fri, 8am–6pm WAT.</p>
+                <p className="font-semibold text-[#0A1F1C] text-[14px]">{CONTACT.title}</p>
+                <p className="mt-1 text-[12px] text-[#0A1F1C]/55">{CONTACT.body}</p>
                 <div className="mt-4 space-y-2">
-                  <a href="tel:+2348001234567" className="flex items-center gap-2 text-[12px] font-semibold text-[#34325d] hover:text-[#09573F] transition-colors">
-                    <Phone size={12} /> 0800 123 4567
+                  <a href={CONTACT.phoneHref} className="flex items-center gap-2 text-[12px] font-semibold text-[#34325d] hover:text-[#09573F] transition-colors">
+                    <Phone size={12} /> {CONTACT.phoneLabel}
                   </a>
-                  <a href="mailto:hello@formation.ng" className="flex items-center gap-2 text-[12px] font-semibold text-[#34325d] hover:text-[#09573F] transition-colors">
-                    <Mail size={12} /> hello@formation.ng
+                  <a href={CONTACT.emailHref} className="flex items-center gap-2 text-[12px] font-semibold text-[#34325d] hover:text-[#09573F] transition-colors">
+                    <Mail size={12} /> {CONTACT.emailLabel}
                   </a>
                 </div>
               </div>
@@ -628,13 +659,13 @@ export default function FAQsPage() {
                 ) : (
                   <div className="rounded-2xl sm:rounded-3xl border border-[#0A1F1C]/8 bg-white py-14 text-center shadow-xs px-4">
                     <HelpCircle size={36} className="mx-auto mb-3 text-[#0A1F1C]/20" />
-                    <p className="text-sm sm:text-[15px] font-semibold text-[#0A1F1C]/50">No questions match your search.</p>
-                    <p className="mt-1 text-xs sm:text-[13px] text-[#0A1F1C]/35">Try different keywords or browse all categories.</p>
+                    <p className="text-sm sm:text-[15px] font-semibold text-[#0A1F1C]/50">{LABELS.noResultsTitle}</p>
+                    <p className="mt-1 text-xs sm:text-[13px] text-[#0A1F1C]/35">{LABELS.noResultsHint}</p>
                     <button
                       onClick={() => { setSearch(""); setActiveCat("all"); }}
                       className="mt-4 text-xs sm:text-[13px] font-semibold text-[#34325d] hover:underline"
                     >
-                      Show all questions
+                      {LABELS.showAllLabel}
                     </button>
                   </div>
                 )}
@@ -648,17 +679,12 @@ export default function FAQsPage() {
           <div className="mx-auto max-w-7xl px-4 sm:px-6 py-10 sm:py-14 lg:px-10 lg:py-16">
             <FadeInSection>
               <p className="mb-6 sm:mb-8 text-center text-[10px] sm:text-xs font-bold uppercase tracking-widest text-[#34325d]">
-                Formation at a glance
+                {GLANCE.label}
               </p>
               <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-4">
-                {[
-                  { v: "5,200+", l: "Businesses registered",      color: "#34325d" },
-                  { v: "48 hrs", l: "Avg. name registration",     color: "#34325d" },
-                  { v: "99%",    l: "Filing accuracy rate",       color: "#34325d" },
-                  { v: "₦0",     l: "Hidden charges — ever",      color: "#34325d" },
-                ].map(({ v, l, color }, idx) => (
+                {GLANCE_STATS.map(({ v, l }, idx) => (
                   <div key={idx} className="rounded-xl sm:rounded-2xl border border-[#34325d]/20 bg-white p-4 sm:p-5 text-center shadow-2xs">
-                    <p className="font-serif text-2xl sm:text-3xl font-bold" style={{ color }}>{v}</p>
+                    <p className="font-serif text-2xl sm:text-3xl font-bold" style={{ color: "#34325d" }}>{v}</p>
                     <p className="mt-1 text-xs sm:text-[12px] text-[#34325d]">{l}</p>
                   </div>
                 ))}

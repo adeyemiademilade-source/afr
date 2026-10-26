@@ -107,7 +107,8 @@ class ServiceOrderObserver
      * (pending_payment -> in_progress with the order now paid): they've
      * just been sent PaymentConfirmedNotification, a second "in progress"
      * message about the same event is noise. The advisor still hears it —
-     * "paid, you can start" is useful to them.
+     * "paid, you can start" is useful to them. A refund-driven cancellation
+     * is skipped for the client the same way (they get the refund notice).
      */
     private function notifyStatusChange(ServiceOrder $order): void
     {
@@ -116,7 +117,11 @@ class ServiceOrderObserver
 
         $paymentDriven = $previous === 'pending_payment' && $order->status === 'in_progress' && $order->paid;
 
-        if (! $paymentDriven && ($clientUser = $order->client?->user)) {
+        // Same for a refund: the cancellation is Payment::refund() closing the
+        // order, and the client is sent PaymentRefundedNotification for it.
+        $refundDriven = $order->status === 'cancelled' && $order->wasChanged('refunded_at') && $order->refunded_at !== null;
+
+        if (! $paymentDriven && ! $refundDriven && ($clientUser = $order->client?->user)) {
             $clientUser->notify(new ServiceOrderStatusChangedNotification(
                 $order, $previous, 'client', $this->firstInBurst('client', $order)
             ));

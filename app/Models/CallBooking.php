@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class CallBooking extends Model
 {
+    use \App\Models\Concerns\FlagsAttention;
+
     use HasReference;
 
     public const STATUS_PENDING = 'pending';
@@ -77,5 +79,16 @@ class CallBooking extends Model
     public function scopeStatus(Builder $query, string $status): Builder
     {
         return $query->where('status', $status);
+    }
+
+    /** Staff "needs attention" rule — see FlagsAttention. */
+    public function attentionReason(): ?string
+    {
+        return ($this->attributes['status'] ?? null) === self::STATUS_PENDING ? 'Needs an advisor' : null;
+    }
+
+    public function scopeNeedsAttention($query)
+    {
+        return $query->where('status', self::STATUS_PENDING);
     }
 }

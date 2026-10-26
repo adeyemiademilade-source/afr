@@ -55,6 +55,8 @@ class DocumentController extends Controller
             return $document;
         });
 
+        \App\Support\Attention::flag($documents);
+
         return Inertia::render('admin/documents/Index', [
             'documents' => $documents,
             'filters' => $request->only(['status', 'documentable_type']),

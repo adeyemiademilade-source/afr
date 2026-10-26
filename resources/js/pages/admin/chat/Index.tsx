@@ -24,7 +24,8 @@ export default function Index({ clients }: { clients: any[] }) {
               <Link
                 key={c.id}
                 href={route("admin.advisor-chat.show", c.id)}
-                className="flex items-center justify-between px-4 py-3.5 transition hover:bg-[#0A1F1C]/[0.02]"
+                title={c.unread_count > 0 ? "Unread messages" : undefined}
+                className={`flex items-center justify-between px-4 py-3.5 transition hover:bg-[#0A1F1C]/[0.02] ${c.unread_count > 0 ? "border-l-4 border-l-[#B3401F]" : ""}`}
               >
                 <div>
                   <div className="text-[14px] font-semibold text-[#0A1F1C]">{c.name}</div>

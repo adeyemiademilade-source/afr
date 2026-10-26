@@ -45,9 +45,12 @@ const DESCRIBE: Record<string, (data: NotificationData) => string> = {
     call_booking_assigned: (d) => `Call assigned: ${d.name} (${d.reference})`,
     advisor_work_assigned: (d) => `New ${d.kind ?? 'case'} assigned to you: ${d.label ?? ''} (${d.reference})${d.client ? ` for ${d.client}` : ''}`,
     client_document_received: (d) => `${d.client ?? 'A client'} ${d.event ?? 'uploaded'} a document on ${d.target}: ${d.filename}`,
-    client_message_received: (d) => `${d.name}: ${d.preview}`,
+    case_message_posted: (d) => `${d.author} wrote on ${d.reference}: ${d.preview}`,
+    client_message_received: (d) => `${d.name}${d.case ? ` (${d.case})` : ''}: ${d.preview}`,
     documents_requested: (d) => `${d.headline} (${d.reference})`,
     service_order_status_changed: (d) => `${d.label} ${d.reference} is now ${d.status_label ?? d.new_status}`,
+    cac_wallet_low: (d) =>
+        `${d.label} wallet is ${Number(d.balance) <= 0 ? 'empty' : 'running low'} (₦${Number(d.balance).toLocaleString()} left)`,
 };
 
 const ICON: Record<string, ComponentType<{ size?: number; className?: string }>> = {
@@ -69,8 +72,10 @@ const ICON: Record<string, ComponentType<{ size?: number; className?: string }>>
     advisor_work_assigned: Briefcase,
     client_document_received: FilePlus2,
     client_message_received: MessageCircle,
+    case_message_posted: MessageCircle,
     service_order_status_changed: Package,
     documents_requested: FilePlus2,
+    cac_wallet_low: Wallet,
 };
 
 export function describeNotification(notification: AppNotification): string {

@@ -1,4 +1,6 @@
 import { Head, usePage } from "@inertiajs/react";
+import { withDefaults } from "@/lib/section-content";
+import { useCheckoutCopy, DEFAULT_CART_BUTTONS } from "@/lib/use-checkout-copy";
 import React, { useEffect, useState } from "react";
 import {
     ArrowRight,
@@ -21,7 +23,7 @@ import DomainSearchField, { DomainSearchResult } from "@/components/client/domai
 import { CatalogItem } from "@/components/order-wizard";
 import { formatNaira, iconForFeature } from "@/lib/package-display";
 import { addServiceToCart, addToCart, getCartServiceDomain, isInCart, onCartChange } from "@/lib/cart";
-import CartSearchGate, { CartChecks, requiresSearch, serviceSearchRequirements } from "@/components/client/cart-search-gate";
+import CartSearchGate, { CartCheck, CartChecks, checksSatisfy, requiresSearch, serviceSearchRequirements } from "@/components/client/cart-search-gate";
 
 /**
  * Formation — Service detail page
@@ -61,7 +63,7 @@ interface ServiceItem extends CatalogItem {
     reference?: string;
     service_type?: ServiceTypeInfo | string | null;
     detailed_description?: string | null;
-    page_extras?: { benefits?: ServiceBenefit[]; faqs?: ServiceFaq[] } | null;
+    page_extras?: { timeline?: string; benefits?: ServiceBenefit[]; faqs?: ServiceFaq[] } | null;
     // Resolved server-side on every serialized Service (Service::$appends) —
     // drive the name/domain check collected before the service enters the cart.
     needs_domain_search?: boolean;
@@ -95,6 +97,19 @@ function categoryLabel(service: ServiceItem) {
  * rather than driven by per-service data, unlike the benefits/FAQ
  * sections below.
  */
+const DEFAULT_LABELS = {
+    qualityBadge: "Handled by qualified professionals",
+    intakeBadge: "Clear, guided intake process",
+    pricingLabel: "Pricing",
+    quotePriceLabel: "Get a quote",
+    whyEyebrow: "Why this service",
+    whyHeading: "What you get",
+    stepsEyebrow: "How it works",
+    stepsHeading: "Three simple steps",
+    relatedEyebrow: "You may also need",
+    relatedHeading: "Related & addon services",
+};
+
 const PROCESS_STEPS = [
     {
         icon: MousePointerClick,
@@ -192,6 +207,7 @@ function AddToCartButton({
     size?: "default" | "small";
     tone?: "indigo" | "gold";
 }) {
+    const CB = useCheckoutCopy("cart_buttons", DEFAULT_CART_BUTTONS);
     const [added, setAdded] = useState(false);
 
     useEffect(() => {
@@ -209,6 +225,25 @@ function AddToCartButton({
     const needsSearch = requiresSearch(requirements);
     const [gateOpen, setGateOpen] = useState(false);
     const [addError, setAddError] = useState<string | null>(null);
+
+    // A name already proved available is handed over from the homepage search
+    // modal as ?name=&name_search_id= (this page's own button only — not the
+    // related-service buttons). It goes into the cart with the service, so
+    // checkout and the client portal already have it.
+    const { url: pageUrl } = usePage();
+    const [carriedName] = useState<CartCheck | null>(() => {
+        if (size === "small" || requirements.nameEntityType === null) return null;
+        const params = new URL(pageUrl, "http://localhost").searchParams;
+        const name = params.get("name")?.trim().replace(/\s+/g, " ");
+        const id = Number(params.get("name_search_id"));
+        return name && name.length >= 3 && Number.isInteger(id) && id > 0 ? { name, search_id: id, own: false } : null;
+    });
+
+    function startAdd() {
+        const checks: CartChecks = carriedName ? { name: carriedName } : {};
+        if (!needsSearch || checksSatisfy(requirements, checks)) handleAdd(checks);
+        else setGateOpen(true);
+    }
 
     function handleAdd(checks: CartChecks = {}) {
         setAddError(null);
@@ -228,7 +263,7 @@ function AddToCartButton({
                             : `flex w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-[15px] font-semibold shadow-sm transition-colors active:scale-95 ${tone === "gold" ? "bg-[#C9A227] text-[#18172b] hover:bg-[#dab647]" : "bg-[#373461] text-white hover:bg-[#423d9c]"}`
                     }
                 >
-                    Request a quote {size !== "small" && <ArrowRight size={15} />}
+                    {CB.requestQuoteLabel} {size !== "small" && <ArrowRight size={15} />}
                 </button>
                 {quoteModalOpen && (
                     <QuoteRequestModal
@@ -250,7 +285,7 @@ function AddToCartButton({
                     href="/cart"
                     className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#373461] px-3.5 py-1.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#423d9c]"
                 >
-                    <CheckCircle2 size={14} /> View cart
+                    <CheckCircle2 size={14} /> {CB.viewCartLabel}
                 </a>
             );
         }
@@ -259,13 +294,13 @@ function AddToCartButton({
                 <div
                     className={`flex w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-[15px] font-semibold ${tone === "gold" ? "border border-white/10 bg-white/10 text-white/60" : "bg-[#0A1F1C]/8 text-[#0A1F1C]/50"}`}
                 >
-                    <CheckCircle2 size={15} /> In cart
+                    <CheckCircle2 size={15} /> {CB.inCartLabel}
                 </div>
                 <a
                     href="/cart"
                     className={`flex w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-[15px] font-semibold shadow-sm transition-colors ${tone === "gold" ? "bg-[#C9A227] text-[#18172b] hover:bg-[#dab647]" : "bg-[#373461] text-white hover:bg-[#423d9c]"}`}
                 >
-                    View cart <ArrowRight size={15} />
+                    {CB.viewCartLabel} <ArrowRight size={15} />
                 </a>
             </div>
         );
@@ -273,16 +308,25 @@ function AddToCartButton({
 
     return (
         <>
+            {carriedName && (
+                <div className={`mb-2.5 flex min-w-0 items-center gap-1.5 rounded-xl px-3.5 py-2 ${tone === "gold" ? "border border-white/10 bg-white/5" : "bg-[#0A1F1C]/5"}`}>
+                    <CheckCircle2 size={14} className="shrink-0 text-emerald-500" />
+                    <div className="min-w-0">
+                        <p className={`text-[10.5px] font-medium leading-none ${tone === "gold" ? "text-white/50" : "text-[#0A1F1C]/50"}`}>{CB.companyNameLabel}</p>
+                        <p className={`mt-1 truncate text-[13.5px] font-semibold leading-tight ${tone === "gold" ? "text-white" : "text-[#0A1F1C]"}`} title={carriedName.name}>{carriedName.name}</p>
+                    </div>
+                </div>
+            )}
             <button
                 type="button"
-                onClick={() => (needsSearch ? setGateOpen(true) : handleAdd())}
+                onClick={startAdd}
                 className={
                     size === "small"
                         ? "inline-flex items-center justify-center gap-1.5 rounded-full bg-[#373461]/8 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#373461] transition-colors hover:bg-[#373461] hover:text-white"
                         : `flex w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-[15px] font-semibold shadow-sm transition-colors active:scale-95 ${tone === "gold" ? "bg-[#C9A227] text-[#18172b] hover:bg-[#dab647]" : "bg-[#373461] text-white hover:bg-[#423d9c]"}`
                 }
             >
-                Add to cart {size !== "small" && <ArrowRight size={15} />}
+                {CB.addToCartLabel} {size !== "small" && <ArrowRight size={15} />}
             </button>
             {addError && (
                 <p role="alert" className="mt-2 text-[12.5px] font-medium text-[#B3401F]">
@@ -293,6 +337,7 @@ function AddToCartButton({
                 <CartSearchGate
                     title={service.name}
                     requirements={requirements}
+                    initial={carriedName ? { name: carriedName } : undefined}
                     onConfirm={handleAdd}
                     onClose={() => setGateOpen(false)}
                 />
@@ -303,6 +348,7 @@ function AddToCartButton({
 
 /** Price panel + domain check + cart button for the domain-only service. */
 function DomainOnlyPanel({ service, onTalk }: { service: ServiceItem; onTalk: () => void }) {
+    const CB = useCheckoutCopy("cart_buttons", DEFAULT_CART_BUTTONS);
     const { url } = usePage();
 
     const [domain, setDomain] = useState<CarriedDomain | null>(() => {
@@ -348,17 +394,17 @@ function DomainOnlyPanel({ service, onTalk }: { service: ServiceItem; onTalk: ()
     return (
         <>
             <p className="text-[12px] font-semibold uppercase tracking-wide text-white/40">
-                {domain && !changing ? `Price for ${domain.name}` : "Pricing"}
+                {domain && !changing ? `${CB.domainPricePrefix} ${domain.name}` : CB.domainPricingLabel}
             </p>
             <p className="mt-1 text-2xl font-semibold text-white sm:text-3xl">
-                {domain && !changing && domain.price !== null ? formatNaira(domain.price) : "Check a domain"}
+                {domain && !changing && domain.price !== null ? formatNaira(domain.price) : CB.domainCheckPrompt}
             </p>
             <p className="mt-0.5 text-[12.5px] text-white/40">
-                {domain && !changing ? "Domain registration only — no hosting" : "Price depends on the extension you choose"}
+                {domain && !changing ? CB.domainOnlyNote : CB.domainPriceNote}
             </p>
 
             <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-3.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-white/40">Your domain</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-white/40">{CB.yourDomainLabel}</p>
                 {!showSearch && domain ? (
                     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
                         <span className="flex min-w-0 items-center gap-1.5 break-all text-[14px] font-semibold text-white">
@@ -366,12 +412,12 @@ function DomainOnlyPanel({ service, onTalk }: { service: ServiceItem; onTalk: ()
                             {domain.name}
                         </span>
                         <button type="button" onClick={() => setChanging(true)} className="text-[12px] font-semibold text-[#D4A954] hover:underline">
-                            Change
+                            {CB.changeLabel}
                         </button>
                         <p className="w-full text-[11.5px] text-white/45">
                             {domain.search_id
-                                ? "Availability already checked — you won't need to search again after payment."
-                                : "You'll confirm this domain after payment."}
+                                ? CB.domainCheckedNote
+                                : CB.domainConfirmLaterNote}
                         </p>
                     </div>
                 ) : (
@@ -379,7 +425,7 @@ function DomainOnlyPanel({ service, onTalk }: { service: ServiceItem; onTalk: ()
                         <DomainSearchField resetKey={`svc-${service.id}`} onChange={onChecked} theme="dark" />
                         {domain && (
                             <button type="button" onClick={() => setChanging(false)} className="mt-2 text-[12px] font-semibold text-white/60 hover:underline">
-                                Keep {domain.name}
+                                {CB.keepLabel} {domain.name}
                             </button>
                         )}
                     </div>
@@ -390,7 +436,7 @@ function DomainOnlyPanel({ service, onTalk }: { service: ServiceItem; onTalk: ()
                 {inCart ? (
                     <div className="space-y-2">
                         <div className="flex w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-6 py-3 text-[15px] font-semibold text-white/60">
-                            <CheckCircle2 size={15} /> In your cart{cartDomainName ? ` · ${cartDomainName}` : ""}
+                            <CheckCircle2 size={15} /> {CB.inYourCartLabel}{cartDomainName ? ` · ${cartDomainName}` : ""}
                         </div>
                         {domain && !showSearch && domain.name !== cartDomainName && (
                             <button
@@ -398,14 +444,14 @@ function DomainOnlyPanel({ service, onTalk }: { service: ServiceItem; onTalk: ()
                                 onClick={() => addToCart(service.id, domain)}
                                 className="w-full rounded-full border border-[#C9A227]/50 px-6 py-2.5 text-[13.5px] font-semibold text-[#D4A954] transition-colors hover:bg-[#C9A227]/10"
                             >
-                                Update cart with {domain.name}
+                                {CB.updateCartWithLabel} {domain.name}
                             </button>
                         )}
                         <a
                             href="/cart"
                             className="flex w-full items-center justify-center gap-2 rounded-full bg-[#C9A227] px-6 py-3 text-[15px] font-semibold text-[#18172b] shadow-sm transition-colors hover:bg-[#dab647]"
                         >
-                            View cart <ArrowRight size={15} />
+                            {CB.viewCartLabel} <ArrowRight size={15} />
                         </a>
                     </div>
                 ) : (
@@ -417,10 +463,10 @@ function DomainOnlyPanel({ service, onTalk }: { service: ServiceItem; onTalk: ()
                     >
                         {domain && !changing ? (
                             <>
-                                Add to cart <ArrowRight size={15} />
+                                {CB.addToCartLabel} <ArrowRight size={15} />
                             </>
                         ) : (
-                            "Check a domain to continue"
+                            CB.checkDomainToContinueLabel
                         )}
                     </button>
                 )}
@@ -430,7 +476,7 @@ function DomainOnlyPanel({ service, onTalk }: { service: ServiceItem; onTalk: ()
                 onClick={onTalk}
                 className="mt-2.5 w-full rounded-full border border-white/15 px-6 py-2.5 text-[13.5px] font-semibold text-white/80 transition-colors hover:bg-white/5"
             >
-                Talk to an advisor
+                {CB.talkToAdvisorLabel}
             </button>
         </>
     );
@@ -462,10 +508,14 @@ function RelatedServiceCard({ service }: { service: ServiceItem }) {
 }
 
 export default function ServiceDetailPage() {
-    const { service, related } = usePage().props as unknown as {
+    const { service, related, sections } = usePage().props as unknown as {
         service: ServiceItem;
         related: ServiceItem[];
+        sections?: Record<string, any>;
     };
+    const L = withDefaults(DEFAULT_LABELS, sections?.labels);
+    const CB2 = useCheckoutCopy("cart_buttons", DEFAULT_CART_BUTTONS);
+    const steps = PROCESS_STEPS.map((d, i) => withDefaults(d as Record<string, any>, sections?.steps?.items?.[i]) as typeof d);
 
     const [bookCallOpen, setBookCallOpen] = useState(false);
     const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
@@ -552,8 +602,8 @@ export default function ServiceDetailPage() {
                                     </ul>
                                 ) : (
                                     <div className="mt-6 flex flex-wrap items-center gap-4 text-[13px] text-white/55">
-                                        <span className="flex items-center gap-1.5"><ShieldCheck size={14} className="text-white/70" /> Handled by qualified professionals</span>
-                                        <span className="flex items-center gap-1.5"><Clock size={14} className="text-white/70" /> Clear, guided intake process</span>
+                                        <span className="flex items-center gap-1.5"><ShieldCheck size={14} className="text-white/70" /> {L.qualityBadge}</span>
+                                        <span className="flex items-center gap-1.5"><Clock size={14} className="text-white/70" /> {L.intakeBadge}</span>
                                     </div>
                                 )}
                             </div>
@@ -569,14 +619,21 @@ export default function ServiceDetailPage() {
                                     <>
                                     {service.price === null || service.price === undefined ? (
                                         <>
-                                            <p className="text-[12px] font-semibold uppercase tracking-wide text-white/40">Pricing</p>
-                                            <p className="mt-1 text-2xl font-semibold text-white sm:text-3xl">Get a quote</p>
+                                            <p className="text-[12px] font-semibold uppercase tracking-wide text-white/40">{L.pricingLabel}</p>
+                                            <p className="mt-1 text-2xl font-semibold text-white sm:text-3xl">{L.quotePriceLabel}</p>
                                         </>
                                     ) : (
                                         <>
                                             <p className="text-[12px] font-semibold uppercase tracking-wide text-white/40">Price</p>
                                             <p className="mt-1 text-2xl font-semibold text-white sm:text-3xl">{formatNaira(service.price)}</p>
                                         </>
+                                    )}
+                                    {service.page_extras?.timeline && (
+                                        <p className="mt-2 text-[12.5px] text-white/50">
+                                            {service.page_extras.timeline.toLowerCase() === 'monthly'
+                                                ? 'Billed monthly'
+                                                : `Typical delivery: ${service.page_extras.timeline}`}
+                                        </p>
                                     )}
                                     <div className="mt-5">
                                         <AddToCartButton service={service} tone="gold" />
@@ -586,7 +643,7 @@ export default function ServiceDetailPage() {
                                         onClick={() => setBookCallOpen(true)}
                                         className="mt-2.5 w-full rounded-full border border-white/15 px-6 py-2.5 text-[13.5px] font-semibold text-white/80 transition-colors hover:bg-white/5"
                                     >
-                                        Talk to an advisor
+                                        {CB2.talkToAdvisorLabel}
                                     </button>
                                     </>
                                 )}
@@ -630,10 +687,10 @@ export default function ServiceDetailPage() {
                             <div className="max-w-3xl">
                                 <div className="mb-5 flex items-center gap-2">
                                     <span className="h-px w-8 bg-[#34325d]/50" />
-                                    <span className="text-xs font-semibold uppercase tracking-widest text-[#34325d]">Why this service</span>
+                                    <span className="text-xs font-semibold uppercase tracking-widest text-[#34325d]">{L.whyEyebrow}</span>
                                 </div>
                                 <h2 className="font-serif text-2xl sm:text-3xl text-[#0A1F1C] font-bold sm:font-semibold">
-                                    What you get
+                                    {L.whyHeading}
                                 </h2>
                             </div>
                             <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -660,14 +717,14 @@ export default function ServiceDetailPage() {
                         <div className="max-w-3xl">
                             <div className="mb-5 flex items-center gap-2">
                                 <span className="h-px w-8 bg-[#34325d]/50" />
-                                <span className="text-xs font-semibold uppercase tracking-widest text-[#34325d]">How it works</span>
+                                <span className="text-xs font-semibold uppercase tracking-widest text-[#34325d]">{L.stepsEyebrow}</span>
                             </div>
                             <h2 className="font-serif text-2xl sm:text-3xl text-[#0A1F1C] font-bold sm:font-semibold">
-                                Three simple steps
+                                {L.stepsHeading}
                             </h2>
                         </div>
                         <div className="mt-8 grid gap-6 sm:grid-cols-3">
-                            {PROCESS_STEPS.map((step, i) => {
+                            {steps.map((step, i) => {
                                 const StepIcon = step.icon;
                                 return (
                                     <div key={i} className="relative rounded-3xl border border-[#0A1F1C]/6 bg-white p-6 shadow-xs">
@@ -723,10 +780,10 @@ export default function ServiceDetailPage() {
                         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10 py-12 sm:py-16">
                             <div className="mb-8 flex items-center gap-2">
                                 <span className="h-px w-8 bg-[#34325d]/50" />
-                                <span className="text-xs font-semibold uppercase tracking-widest text-[#34325d]">You may also need</span>
+                                <span className="text-xs font-semibold uppercase tracking-widest text-[#34325d]">{L.relatedEyebrow}</span>
                             </div>
                             <h2 className="font-serif text-2xl sm:text-3xl text-[#0A1F1C] font-bold sm:font-semibold">
-                                Related & addon services
+                                {L.relatedHeading}
                             </h2>
                             <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                                 {related.map((item) => (

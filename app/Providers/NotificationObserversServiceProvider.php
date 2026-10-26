@@ -12,8 +12,10 @@ use App\Models\Message;
 use App\Models\Payment;
 use App\Models\QuoteRequest;
 use App\Models\ServiceOrder;
+use App\Models\Advisor;
 use App\Models\Vendor;
 use App\Models\VirtualAddressOrder;
+use App\Observers\AdvisorObserver;
 use App\Observers\BrandingOrderObserver;
 use App\Observers\DigitalMarketingOrderObserver;
 use App\Observers\DocumentObserver;
@@ -45,6 +47,8 @@ class NotificationObserversServiceProvider extends ServiceProvider
         // ::attention()) have never notified anyone as a result. See
         // VendorObserver's own doc comment.
         Vendor::observe(VendorObserver::class);
+        // Advisor profile submissions / verification outcomes — same pattern.
+        Advisor::observe(AdvisorObserver::class);
         // New for the "needs attention" dashboard card parity below —
         // each mirrors VendorObserver's reviewer-broadcast pattern.
         QuoteRequest::observe(QuoteRequestObserver::class);

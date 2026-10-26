@@ -1,4 +1,5 @@
 import { Head, Link, router, useForm } from "@inertiajs/react";
+import { attentionRow, attentionTitle } from "@/components/attention";
 import { useState } from "react";
 import Modal from "@/components/admin/modal";
 import Pagination from "@/components/admin/pagination";
@@ -185,7 +186,7 @@ export default function Index({
                 </thead>
                 <tbody>
                     {rows.map((e) => (
-                    <tr key={e.id} className="border-b border-[#0A1F1C]/6 last:border-0">
+                    <tr key={e.id} title={attentionTitle(e)} className={`border-b border-[#0A1F1C]/6 last:border-0 ${attentionRow(e)}`}>
                         <td data-cell="title" className="px-4 py-3 font-medium">
                         <Link href={route("admin.engagements.show", e.id)} className="hover:underline">
                             {e.reference}

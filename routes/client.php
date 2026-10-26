@@ -29,6 +29,7 @@ Route::middleware(['auth', 'verified', 'role:client'])
         // (/cart, cart.tsx) is public; this is only the authenticated
         // step that turns those items into a real order + payment.
         Route::post('cart/checkout', [CartController::class, 'checkout'])
+            ->middleware('throttle:portal-order')
             ->name('cart.checkout');
 
         // Post-payment intake collection for a cart checkout — see
@@ -38,6 +39,7 @@ Route::middleware(['auth', 'verified', 'role:client'])
         Route::get('cart/{engagement}/intake', [CartController::class, 'intake'])
             ->name('cart.intake');
         Route::post('cart/{engagement}/intake', [CartController::class, 'storeIntake'])
+            ->middleware('throttle:portal-order')
             ->name('cart.intake.store');
 
         // --- Retired: virtual-address, branding-orders, digital-marketing
@@ -78,21 +80,29 @@ Route::middleware(['auth', 'verified', 'role:client'])
         Route::get('business-registration', fn () => redirect()->route('portal.services.index'))
             ->name('business-registration.index');
 
+        Route::post('business-registration', [BusinessRegistrationController::class, 'store'])
+            ->middleware('throttle:portal-order')
+            ->name('business-registration.store');
+
         Route::resource('business-registration', BusinessRegistrationController::class)
             ->parameters(['business-registration' => 'engagement'])
-            ->only(['show', 'store', 'destroy']);
+            ->only(['show', 'destroy']);
 
         // Package orders get the same re-editable responses and comment
         // threads as standalone service orders (see routes below).
         Route::patch('business-registration/{engagement}/answers', [BusinessRegistrationController::class, 'updateAnswers'])
+            ->middleware('throttle:portal-write')
             ->name('business-registration.answers.update');
         Route::post('business-registration/{engagement}/comments', [OrderCommentController::class, 'storeForEngagement'])
+            ->middleware('throttle:portal-write')
             ->name('business-registration.comments.store');
 
         Route::post('payments/{type}/{id}', [PaymentController::class, 'store'])
+            ->middleware('throttle:portal-order')
             ->name('payments.store');
 
         Route::post('payments/{type}/{id}/paystack', [PaystackPaymentController::class, 'initialize'])
+            ->middleware('throttle:portal-order')
             ->name('payments.paystack.initialize');
 
         Route::get('payments/paystack/callback', [PaystackPaymentController::class, 'callback'])
@@ -104,6 +114,10 @@ Route::middleware(['auth', 'verified', 'role:client'])
 
         Route::get('payments/{payment}/invoice/preview', [InvoiceController::class, 'preview'])
             ->name('payments.invoice.preview');
+
+        // The proof of payment the client uploaded with a bank transfer.
+        Route::get('payments/{payment}/proof', [PaymentController::class, 'proof'])
+            ->name('payments.proof');
 
         // Single guided entry point for both business-registration
         // packages and a-la-carte services. Submission still goes
@@ -125,6 +139,7 @@ Route::middleware(['auth', 'verified', 'role:client'])
         // rejected/missing doc by re-posting store(), not edit an
         // existing row.
         Route::post('documents', [DocumentController::class, 'store'])
+            ->middleware('throttle:portal-upload')
             ->name('documents.store');
         Route::get('documents/{document}/preview', [DocumentController::class, 'preview'])
             ->name('documents.preview');
@@ -133,11 +148,13 @@ Route::middleware(['auth', 'verified', 'role:client'])
         // Swap the file on one of the client's own pending/rejected
         // documents. POST, not PATCH — it carries a multipart file.
         Route::post('documents/{document}/replace', [DocumentController::class, 'replace'])
+            ->middleware('throttle:portal-upload')
             ->name('documents.replace');
 
         Route::get('services', [ServiceOrderController::class, 'browse'])
             ->name('services.browse');
         Route::post('services', [ServiceOrderController::class, 'store'])
+            ->middleware('throttle:portal-order')
             ->name('services.store');
         Route::get('services/orders', [ServiceOrderController::class, 'index'])
             ->name('services.index');
@@ -145,9 +162,11 @@ Route::middleware(['auth', 'verified', 'role:client'])
             ->name('services.show');
         // Re-edit the client's own intake answers / order notes.
         Route::patch('services/orders/{serviceOrder}/answers', [ServiceOrderController::class, 'updateAnswers'])
+            ->middleware('throttle:portal-write')
             ->name('services.answers.update');
         // Comment threads on the order's documents and answers.
         Route::post('services/orders/{serviceOrder}/comments', [OrderCommentController::class, 'store'])
+            ->middleware('throttle:portal-write')
             ->name('services.comments.store');
         Route::delete('services/comments/{comment}', [OrderCommentController::class, 'destroy'])
             ->name('services.comments.destroy');
@@ -155,6 +174,7 @@ Route::middleware(['auth', 'verified', 'role:client'])
         Route::get('advisor', [AdvisorController::class, 'show'])
             ->name('advisor.show');
         Route::post('advisor/messages', [MessageController::class, 'store'])
+            ->middleware('throttle:portal-chat')
             ->name('advisor.messages.store');
 
     });

@@ -85,6 +85,15 @@ class CartSessionController extends Controller
             return $failure;
         }
 
+        // A package with no name check of its own (e.g. a bundle that includes
+        // a company-registration service) still carries a name the visitor
+        // already proved available — the homepage search hands it over — so it
+        // reaches the order and nobody is asked for it again. Optional: an
+        // unverifiable name is simply not carried.
+        if ($checks['name'] === null && $requirements['name'] === null && ! empty($data['name']) && ! empty($data['name_search_id'])) {
+            $checks['name'] = SessionCart::verifiedName($data['name'], (int) $data['name_search_id'], null);
+        }
+
         SessionCart::setPackage($package->id, $checks['domain'], $checks['name']);
 
         return $this->cart();

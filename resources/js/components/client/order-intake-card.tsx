@@ -8,6 +8,8 @@ import CommentThread, {
   ORDER_ROUTES,
   type OrderScope,
 } from "@/components/client/order-comments";
+import { IntakeField } from "@/components/intake/intake-field";
+import type { IntakeGroupField, IntakeQuestion } from "@/lib/intake-questions";
 
 // Mirrors App\Support\OrderComments::intakeRows(). type/options/editable
 // are only sent on the client's own order page — the admin page and the
@@ -19,6 +21,15 @@ export type IntakeRow = {
   type?: string;
   options?: string[] | null;
   editable?: boolean;
+  // Extra schema attributes for the richer field types (repeatable groups,
+  // "Other" choices, ...) — see lib/intake-questions.ts.
+  fields?: IntakeGroupField[] | null;
+  other?: boolean | null;
+  required?: boolean | null;
+  placeholder?: string | null;
+  add_label?: string | null;
+  min_entries?: number | null;
+  max_entries?: number | null;
 };
 
 const INPUT =
@@ -41,12 +52,15 @@ export default function OrderIntakeCard({
   canEdit = false,
   comments = {},
   scope = "service-order",
+  title,
 }: {
   intake: IntakeRow[];
   orderId?: number;
   canEdit?: boolean;
   comments?: CommentMap;
   scope?: OrderScope;
+  /** Heading override. Defaults to "Your responses" for the client (editable card) and "Client Response" for staff. */
+  title?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -54,6 +68,9 @@ export default function OrderIntakeCard({
   const [saving, setSaving] = useState(false);
 
   if (intake.length === 0) return null;
+
+  // The client's own order page passes an orderId; the admin/staff pages don't.
+  const heading = title ?? (orderId !== undefined ? "Your responses" : "Client Response");
 
   const editableRows = intake.filter((row) => row.editable);
   const showEdit = orderId !== undefined && canEdit && editableRows.length > 0;
@@ -84,30 +101,30 @@ export default function OrderIntakeCard({
     const value = answers[row.key] ?? "";
     const set = (next: string) => setAnswers((prev) => ({ ...prev, [row.key]: next }));
 
-    if (row.type === "select") {
-      return (
-        <select value={value} onChange={(e) => set(e.target.value)} className={INPUT}>
-          <option value="">Not provided</option>
-          {(row.options ?? []).map((opt) => (
-            <option key={opt} value={opt}>
-              {opt}
-            </option>
-          ))}
-        </select>
-      );
-    }
+    const question: IntakeQuestion = {
+      key: row.key,
+      label: row.label,
+      type: (row.type as IntakeQuestion["type"]) ?? "text",
+      options: row.options ?? undefined,
+      fields: row.fields ?? undefined,
+      other: row.other ?? undefined,
+      required: row.required ?? undefined,
+      placeholder: row.placeholder ?? undefined,
+      add_label: row.add_label ?? undefined,
+      min_entries: row.min_entries ?? undefined,
+      max_entries: row.max_entries ?? undefined,
+    };
 
-    if (row.type === "textarea") {
-      return <textarea value={value} onChange={(e) => set(e.target.value)} rows={3} className={INPUT} />;
-    }
+    // A checkbox's statement is the row label already shown above it.
+    const shown = question.type === "checkbox" ? { ...question, label: "Confirmed" } : question;
 
-    return <input type="text" value={value} onChange={(e) => set(e.target.value)} className={INPUT} />;
+    return <IntakeField question={shown} value={value} onChange={set} variant="portal" className={INPUT} />;
   };
 
   return (
     <section className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 md:mb-4 md:gap-3">
-        <h2 className="text-[13px] font-semibold text-[#0A1F1C]">Your responses</h2>
+        <h2 className="text-[13px] font-semibold text-[#0A1F1C]">{heading}</h2>
         {showEdit && !editing && (
           <button
             type="button"

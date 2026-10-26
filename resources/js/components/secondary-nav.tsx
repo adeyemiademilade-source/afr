@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { NavCounts } from '@/components/attention';
 import { Button } from '@/components/ui/button';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { cn, toUrl } from '@/lib/utils';
@@ -161,6 +162,7 @@ export function SecondaryNav({
                                     <item.icon className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
                                 )}
                                 {item.title}
+                                <NavCounts href={item.href} />
                             </Link>
                         </Button>
                     );

@@ -73,6 +73,14 @@ class CaseActivityLog
             $log('payment_received', []);
         }
 
+        // Payment::refund() puts the order back to unpaid AND stamps
+        // refunded_at; the stamp is what marks a refund, so an unpaid flip
+        // made any other way isn't reported as one. The refund reason stays
+        // on the payment itself — advisors read this row, and it's staff's note.
+        if ($order->wasChanged('refunded_at') && $order->refunded_at !== null) {
+            $log('payment_refunded', []);
+        }
+
         if ($order->wasChanged('advisor_id')) {
             $log('advisor_assigned', [
                 'from' => self::advisorName($order->getOriginal('advisor_id')),

@@ -32,21 +32,14 @@ class DatabaseSeeder extends Seeder
             DepartmentSeeder::class,
             VendorTypeSeeder::class,
             VendorCategorySeeder::class,
-            ServiceTypeSeeder::class,
-            ServiceSeeder::class,
-            // Must run after both of the above — populates intake_schema
-            // on ServiceType rows that ServiceSeeder's rows already
-            // reference. Built earlier this session but never registered
-            // here until now (see the service-order unification design doc).
-            ServiceTypeIntakeSchemaSeeder::class,
-            // Must run after ServiceSeeder (needs its rows to exist by
-            // slug) and doesn't strictly need to run after
-            // ServiceTypeIntakeSchemaSeeder, but sits right after it
-            // since both populate intake schemas and this one's the
-            // per-service exception list to that one's per-type default.
-            // Also sets search_override for the one service that needs
-            // it — see its own doc comment for which services and why.
-            ServiceIntakeSchemaOverridesSeeder::class,
+            // Replaces the whole service catalogue in the database with the
+            // services defined by the seeders: runs ServiceTypeSeeder,
+            // ServiceSeeder, ServicePhaseSeeder, ServiceTypePhaseSeeder,
+            // ServiceCatalogueSyncSeeder, then the three intake seeders
+            // (ServiceTypeIntakeSchemaSeeder, ServiceIntakeSchemaOverridesSeeder,
+            // ServiceIntakeFormSeeder), and finally removes every service
+            // that is not in them. See its own doc comment.
+            ServiceCatalogueReplaceSeeder::class,
             AdvisorSeeder::class,
             PackageSeeder::class,
             DomainTldPriceSeeder::class,

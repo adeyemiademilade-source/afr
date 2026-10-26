@@ -240,9 +240,25 @@ class SessionCart
     }
 
     /**
+     * Every CAC entity type a name search can have been run under. The CAC
+     * register lookup itself is entity-agnostic (the provider only sends the
+     * company name), so a name proven available under ANY of these counts for
+     * a package of another type — e.g. the name searched in the homepage hero
+     * (business-name) carried into a Private Limited Company package.
+     *
+     * @return list<string>
+     */
+    public static function cacEntityTypes(): array
+    {
+        return array_values(Package::NAME_SEARCH_ENTITY_TYPES);
+    }
+
+    /**
      * Business-name twin of verifiedDomain(): a CAC name check that really
-     * exists for that name AND that entity type, or an "I already have this
-     * name" statement when $own is allowed.
+     * exists for that name, or an "I already have this name" statement when
+     * $own is allowed. $entityType is the type the item asks for (null when
+     * it has no name check of its own); see cacEntityTypes() for why any CAC
+     * type is accepted.
      *
      * @return array{name: string, search_id: int|null, own: bool}|null
      */
@@ -259,7 +275,7 @@ class SessionCart
                 ->where('id', $searchId)
                 ->where('succeeded', true)
                 ->where('available', true)
-                ->when($entityType, fn ($q, $type) => $q->where('entity_type', $type))
+                ->whereIn('entity_type', self::cacEntityTypes())
                 ->first();
 
             if ($search !== null && self::sameName($search->name, $name)) {

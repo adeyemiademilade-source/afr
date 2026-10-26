@@ -3,6 +3,8 @@ import { Head, Link, useForm, router } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import StatusBadge from "@/components/admin/status-badge";
 import ActivityTimeline, { type ActivityItem } from "@/components/admin/activity-timeline";
+import CaseDiscussion, { type DiscussionMessage } from "@/components/admin/case-discussion";
+import RequestDocumentForm, { type DocumentRequestItem } from "@/components/admin/request-document-form";
 import {
   ArrowLeft,
   Calendar,
@@ -11,7 +13,6 @@ import {
   ChevronDown,
   CheckCheck,
   ClipboardList,
-  FilePlus2,
   FileSearch,
   FileText,
   Info,
@@ -37,8 +38,6 @@ type DocumentItem = {
   created_at: string;
 };
 
-type DocumentRequestItem = { id: number; label: string; note: string | null; created_at: string; cancel_url: string };
-
 type ServiceOrderItem = {
   id: number;
   reference: string;
@@ -46,7 +45,10 @@ type ServiceOrderItem = {
   status: "pending_payment" | "in_progress" | "completed" | "cancelled";
   sub_status: string | null;
   paid: boolean;
+  refunded?: boolean;
   notes: string | null;
+  // What the client answered when ordering this filing (answered questions only).
+  intake: IntakeItem[];
   documents_required: number;
   documents: DocumentItem[];
   // Open "please send us X" asks the client hasn't answered yet.
@@ -73,6 +75,7 @@ type CaseDetail = {
     approve_pending: string;
     request_document: string;
     request_case_document: string | null;
+    discussion: string;
   };
   id: number;
   reference: string;
@@ -92,6 +95,8 @@ type CaseDetail = {
   notes: CaseNoteItem[];
   // Audit trail (who changed what) — scoped server-side to what this advisor may see.
   activity: ActivityItem[];
+  // Internal discussion — scoped server-side to what this advisor may read.
+  discussion: DiscussionMessage[];
 };
 
 // ---------------------------------------------------------------------
@@ -347,117 +352,6 @@ function DocumentRow({ doc }: { doc: DocumentItem }) {
   );
 }
 
-// "Please send us X": ask the client for one more document, on a filing or
-// (owner only) on the whole case. Lists what is still open, each cancellable.
-function RequestDocumentForm({
-  url,
-  serviceOrderId,
-  requests,
-  title = "Ask the client for a document",
-}: {
-  url: string;
-  serviceOrderId?: number;
-  requests: DocumentRequestItem[];
-  title?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [label, setLabel] = useState("");
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-
-  function send(e: React.FormEvent) {
-    e.preventDefault();
-    if (!label.trim()) return;
-    setBusy(true);
-    setErrors({});
-    router.post(
-      url,
-      { label, note: note || null, ...(serviceOrderId ? { service_order_id: serviceOrderId } : {}) },
-      {
-        preserveScroll: true,
-        onSuccess: () => {
-          setLabel("");
-          setNote("");
-          setOpen(false);
-        },
-        onError: (errs) => setErrors(errs as Record<string, string>),
-        onFinish: () => setBusy(false),
-      }
-    );
-  }
-
-  return (
-    <div className="mt-4 border-t border-[#0A1F1C]/8 pt-3">
-      {requests.length > 0 && (
-        <div className="mb-3 space-y-2">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-[#0A1F1C]/40">Waiting on the client</div>
-          {requests.map((r) => (
-            <div key={r.id} className="flex items-start justify-between gap-2 rounded-xl bg-[#FBF3E1] px-3 py-2">
-              <div className="min-w-0">
-                <div className="break-words text-[12.5px] font-semibold text-[#8A6D1D]">{r.label}</div>
-                {r.note && <div className="break-words text-[11.5px] text-[#0A1F1C]/60">{r.note}</div>}
-                <div className="text-[10.5px] text-[#0A1F1C]/40">Asked {formatDate(r.created_at)}</div>
-              </div>
-              <button
-                type="button"
-                onClick={() => router.delete(r.cancel_url, { preserveScroll: true })}
-                className="shrink-0 text-[11.5px] font-semibold text-[#B3401F] hover:underline"
-              >
-                Cancel
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {!open ? (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#373461] hover:underline"
-        >
-          <FilePlus2 size={13} /> {title}
-        </button>
-      ) : (
-        <form onSubmit={send} className="space-y-2">
-          <input
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            maxLength={160}
-            placeholder="What do you need? e.g. Proof of address"
-            className={FIELD}
-          />
-          <textarea
-            rows={2}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            maxLength={1000}
-            placeholder="Optional note for the client"
-            className={FIELD}
-          />
-          {(errors.label || errors.note) && <p className="text-[11.5px] text-[#B3401F]">{errors.label ?? errors.note}</p>}
-          <div className="flex gap-2">
-            <button
-              disabled={busy || !label.trim()}
-              className="rounded-xl bg-[#373461] px-4 py-2 text-[12.5px] font-semibold text-white disabled:opacity-50 md:py-1.5"
-            >
-              {busy ? "Sending…" : "Send request"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="rounded-xl px-3 py-2 text-[12.5px] font-semibold text-[#0A1F1C]/60 hover:bg-[#0A1F1C]/[0.05] md:py-1.5"
-            >
-              Close
-            </button>
-          </div>
-        </form>
-      )}
-    </div>
-  );
-}
-
 // The core "work this filing" form — status, sub_status, the
 // documents-required count, and a free-text note. See
 // AdvisorCaseController::updateServiceOrder — status is deliberately
@@ -507,9 +401,14 @@ function OrderUpdateForm({ order }: { order: ServiceOrderItem }) {
             </>
           )}
         </select>
-        {!order.paid && order.status !== "cancelled" && (
+        {!order.paid && !order.refunded && order.status !== "cancelled" && (
           <p className="mt-1 text-[11px] leading-snug text-[#8A6D1D]">
             Awaiting payment — this moves to In progress on its own once the client pays.
+          </p>
+        )}
+        {order.refunded && order.status !== "cancelled" && (
+          <p className="mt-1 text-[11px] leading-snug text-[#8A6D1D]">
+            Refunded — the client's payment for this finished order was returned.
           </p>
         )}
         {order.status === "cancelled" && (
@@ -562,6 +461,9 @@ function ServiceOrderCard({
   sendServiceOrderId: boolean;
 }) {
   const [docsOpen, setDocsOpen] = useState(true);
+  const intake = order.intake ?? [];
+  // A short set of answers opens by default; a long one starts collapsed.
+  const [intakeOpen, setIntakeOpen] = useState(intake.length <= 8);
   const pending = order.documents.filter((d) => d.status === "pending").length;
 
   return (
@@ -579,8 +481,13 @@ function ServiceOrderCard({
           </div>
           <div className="mt-0.5 text-[11.5px] text-[#0A1F1C]/40">{order.reference}</div>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <StatusBadge label={order.paid ? "Paid" : "Unpaid"} tone={order.paid ? "green" : "gold"} />
+            <StatusBadge label={order.paid ? "Paid" : order.refunded ? "Refunded" : "Unpaid"} tone={order.paid ? "green" : order.refunded ? "gray" : "gold"} />
             <StatusBadge label={STATUS_LABEL[order.status] ?? order.status} tone={STATUS_TONE[order.status] ?? "gray"} />
+            {intake.length > 0 && (
+              <span className="inline-flex items-center gap-1 text-[11px] text-[#0A1F1C]/45">
+                <ClipboardList size={12} /> {intake.length}
+              </span>
+            )}
             {order.documents.length > 0 && (
               <span className="inline-flex items-center gap-1 text-[11px] text-[#0A1F1C]/45">
                 <FileText size={12} /> {order.documents.length}
@@ -594,6 +501,31 @@ function ServiceOrderCard({
 
       {/* Kept mounted (hidden) so unsaved edits in the form survive a collapse */}
       <div className={open ? "" : "hidden"}>
+        {/* The client's answers, first — the advisor needs the brief before anything else */}
+        {intake.length > 0 && (
+          <div className="mt-4 border-t border-[#0A1F1C]/8 pt-3">
+            <button
+              type="button"
+              onClick={() => setIntakeOpen((v) => !v)}
+              aria-expanded={intakeOpen}
+              className="flex w-full items-center justify-between gap-2 text-left"
+            >
+              <span className="text-[11px] font-medium uppercase tracking-wide text-[#0A1F1C]/40">
+                Client's answers ({intake.length})
+              </span>
+              <Chevron open={intakeOpen} />
+            </button>
+            <dl className={`mt-2 space-y-2.5 ${intakeOpen ? "" : "hidden"}`}>
+              {intake.map((q, i) => (
+                <div key={i} className="text-[12.5px]">
+                  <dt className="text-[11px] text-[#0A1F1C]/40">{q.label}</dt>
+                  <dd className="whitespace-pre-line break-words text-[#0A1F1C]">{q.answer ?? "—"}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+
         <OrderUpdateForm order={order} />
 
         {order.documents.length > 0 && (
@@ -845,12 +777,12 @@ export default function AdvisorCaseShow({ case: c }: { case: CaseDetail }) {
           )}
 
           {c.intake.length > 0 && (
-            <SectionCard title="Intake" subtitle="Answers the client gave when ordering" collapsible defaultOpen={c.intake.length <= 4}>
+            <SectionCard title="Client Response" subtitle="Answers the client gave when ordering" collapsible defaultOpen={c.intake.length <= 4}>
               <dl className="space-y-2.5">
                 {c.intake.map((q, i) => (
                   <div key={i} className="text-[12.5px]">
                     <dt className="text-[11px] text-[#0A1F1C]/40">{q.label}</dt>
-                    <dd className="break-words text-[#0A1F1C]">{q.answer ?? "—"}</dd>
+                    <dd className="whitespace-pre-line break-words text-[#0A1F1C]">{q.answer ?? "—"}</dd>
                   </div>
                 ))}
               </dl>
@@ -972,6 +904,30 @@ export default function AdvisorCaseShow({ case: c }: { case: CaseDetail }) {
             )}
           </SectionCard>
           )}
+
+          <SectionCard
+            title="Discussion"
+            subtitle={
+              c.kind === "order"
+                ? "Talk to admin and anyone else on this order"
+                : c.partial
+                  ? "With the case owner and the other advisors — you see the case-wide messages and those on your filings"
+                  : "With the other advisors on this case"
+            }
+            collapsible
+            defaultOpen={(c.discussion ?? []).length > 0}
+            badge={(c.discussion ?? []).length > 0 ? <StatusBadge label={String(c.discussion.length)} tone="blue" /> : undefined}
+          >
+            <CaseDiscussion
+              messages={c.discussion ?? []}
+              postUrl={c.urls.discussion}
+              filings={
+                c.kind === "engagement"
+                  ? c.service_orders.map((o) => ({ id: o.id, label: `${o.reference}${o.service_name ? ` · ${o.service_name}` : ""}` }))
+                  : []
+              }
+            />
+          </SectionCard>
 
           <SectionCard
             title="Activity"

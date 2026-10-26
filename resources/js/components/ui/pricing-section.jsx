@@ -189,10 +189,29 @@ function PackageCard({ pkg, index, onGetStarted }) {
   );
 }
 
-export default function PricingSection({ packages: packagesProp, services: servicesProp }) {
+export default function PricingSection({ packages: packagesProp, services: servicesProp, content = {} }) {
   const pageProps = usePage().props;
   const packages = packagesProp ?? pageProps.packages ?? [];
   const services = servicesProp ?? pageProps.services ?? [];
+
+  // Surrounding copy is admin-editable (Website pages > Home > "pricing");
+  // the plan cards themselves stay live from Packages / Services.
+  const label = content.label ?? "Pricing & Plans";
+  const headingLead = content.headingLead ?? "Simple, all-inclusive plans.";
+  const headingEmphasis = content.headingEmphasis ?? "No hidden charges.";
+  const subheading =
+    content.subheading ??
+    "All statutory fees, professional service charges, and document delivery costs are included. What you see is exactly what you pay.";
+  const faqLabel = content.faqLabel ?? "Frequently asked questions";
+  const faqs = content.faqs?.length ? content.faqs : FAQS;
+  const ctaEyebrow = content.ctaEyebrow ?? "Not sure which plan is right for you?";
+  const ctaHeading = content.ctaHeading ?? "Speak with a Formation advisor — free, no obligation.";
+  const ctaBody =
+    content.ctaBody ??
+    "Our corporate services team will assess your business structure, sector, and growth stage and recommend the most cost-effective path to full legal and commercial readiness.";
+  const ctaPrimaryLabel = content.ctaPrimaryLabel ?? "Book a free 15-min call";
+  const ctaSecondaryLabel = content.ctaSecondaryLabel ?? "See full documentation";
+  const ctaSecondaryHref = content.ctaSecondaryHref ?? "/faqs";
 
   const [openGroups, setOpenGroups] = useState({});
   const [showComparison, setShowComparison] = useState(false);
@@ -238,15 +257,15 @@ export default function PricingSection({ packages: packagesProp, services: servi
               style={{ background: "radial-gradient(circle, transparent 0%, transparent 55%, #D4A954 56%, #D4A954 58%, transparent 59%)" }}
             />
             <h1 className="text-xl sm:text-2xl relative block py-5 px-5 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white">
-              Pricing & Plans
+              {label}
             </h1>
           </div>
           <div>
             <h2 className="font-serif text-[1.6rem] font-bold sm:font-normal leading-[1.15] tracking-tight text-[#0A1F1C] sm:text-4xl lg:text-5xl">
-              Simple, all-inclusive plans. <span className="italic">No hidden charges.</span>
+              {headingLead} <span className="italic">{headingEmphasis}</span>
             </h2>
             <p className="mx-auto mt-3 text-[15px] leading-relaxed sm:mt-4 sm:text-[16px] text-[#0A1F1C]/60">
-              All statutory fees, professional service charges, and document delivery costs are included. What you see is exactly what you pay.
+              {subheading}
             </p>
           </div>
         </motion.div>
@@ -381,12 +400,12 @@ export default function PricingSection({ packages: packagesProp, services: servi
                 style={{ background: "radial-gradient(circle, transparent 0%, transparent 55%, #D4A954 56%, #D4A954 58%, transparent 59%)" }}
               />
               <h1 className="text-xl sm:text-2xl relative block py-5 px-5 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white">
-                Frequently asked questions
+                {faqLabel}
               </h1>
             </div>
             <div className="min-w-0 flex-1">
               <div className="mx-auto max-w-3xl overflow-hidden rounded-3xl border border-[#0A1F1C]/8 bg-white px-6 sm:px-8 shadow-sm">
-                {FAQS.map((faq, i) => (
+                {faqs.map((faq, i) => (
                   <FAQItem key={i} faq={faq} index={i} />
                 ))}
               </div>
@@ -403,10 +422,10 @@ export default function PricingSection({ packages: packagesProp, services: servi
             className="pointer-events-none absolute inset-0 opacity-[0.07]"
             style={{ backgroundImage: "radial-gradient(circle at 80% 20%, #D4A954 0%, transparent 50%), radial-gradient(circle at 20% 80%, #373461 0%, transparent 50%)" }}
           />
-          <p className="relative text-xs font-semibold uppercase tracking-widest text-[#ffffff]">Not sure which plan is right for you?</p>
-          <h3 className="relative mt-3 font-serif text-2xl font-semibold text-white sm:text-3xl">Speak with a Formation advisor — free, no obligation.</h3>
+          <p className="relative text-xs font-semibold uppercase tracking-widest text-[#ffffff]">{ctaEyebrow}</p>
+          <h3 className="relative mt-3 font-serif text-2xl font-semibold text-white sm:text-3xl">{ctaHeading}</h3>
           <p className="relative mx-auto mt-3 max-w-lg text-[15px] leading-relaxed text-white/55">
-            Our corporate services team will assess your business structure, sector, and growth stage and recommend the most cost-effective path to full legal and commercial readiness.
+            {ctaBody}
           </p>
           <div className="relative mt-8 flex flex-wrap items-center justify-center gap-4">
             <button
@@ -415,11 +434,11 @@ export default function PricingSection({ packages: packagesProp, services: servi
               className="group flex items-center gap-2 rounded-full bg-blue-500 px-5 py-3 text-sm font-semibold text-white shadow-lg sm:px-6 sm:py-3.5 sm:text-[15px] shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20"
             >
               <Phone size={16} />
-              Book a free 15-min call
+              {ctaPrimaryLabel}
             </button>
-            <a href="/faqs" className="flex items-center gap-2 rounded-full border border-white/15 px-7 py-3.5 text-[15px] font-medium text-white/70 transition-all hover:border-white/30 hover:text-white">
+            <a href={ctaSecondaryHref} className="flex items-center gap-2 rounded-full border border-white/15 px-7 py-3.5 text-[15px] font-medium text-white/70 transition-all hover:border-white/30 hover:text-white">
               <HelpCircle size={16} />
-              See full documentation
+              {ctaSecondaryLabel}
             </a>
           </div>
         </motion.div>

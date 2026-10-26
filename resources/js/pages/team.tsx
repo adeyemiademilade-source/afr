@@ -1,3 +1,4 @@
+import { withDefaults } from "@/lib/section-content";
 import React, { useState, useEffect, useRef } from "react";
 import {
   X, Linkedin, Twitter, Mail, MapPin, Phone,
@@ -193,6 +194,8 @@ He joined Formation in 2023 to build the company's creative studio from the grou
    BIO MODAL
 ══════════════════════════════════════════════════════════ */
 function BioModal({ member, onClose }) {
+  const { sections } = usePage().props as any;
+  const biographyLabel = withDefaults({ biographyLabel: "Biography" }, sections?.labels).biographyLabel;
   const overlayRef = useRef(null);
 
   useEffect(() => {
@@ -291,7 +294,7 @@ function BioModal({ member, onClose }) {
         <div className="p-6 sm:p-8">
           {/* Full bio */}
           <div className="mb-6">
-            <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-[#0A1F1C]/40">Biography</p>
+            <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-[#0A1F1C]/40">{biographyLabel}</p>
             <div className="space-y-3">
               {member.fullBio.split("\n\n").map((para, i) => (
                 <p key={i} className="text-sm leading-relaxed text-[#0A1F1C]/75">{para}</p>
@@ -394,6 +397,10 @@ export default function MeetTheTeamPage() {
     intro: "DAS Formation's team of 30+ lawyers, corporate secretaries, technologists, designers, and operations specialists are the reason your business documents arrive on time, every time.",
   };
   const HERO = sections?.hero?.title ? { ...DEFAULT_HERO, ...sections.hero } : DEFAULT_HERO;
+  const LABELS = withDefaults(
+    { biographyLabel: "Biography", emptyMessage: "No team members found in this department." },
+    sections?.labels,
+  );
 
   const DEPARTMENTS = sections?.departments?.length ? sections.departments : DEFAULT_DEPARTMENTS;
   const TEAM = sections?.team_members?.length ? sections.team_members : DEFAULT_TEAM;
@@ -499,7 +506,7 @@ export default function MeetTheTeamPage() {
 
           {filtered.length === 0 && (
             <div className="py-20 text-center">
-              <p className="text-sm text-[#0A1F1C]/50">No team members found in this department.</p>
+              <p className="text-sm text-[#0A1F1C]/50">{LABELS.emptyMessage}</p>
             </div>
           )}
         </section>

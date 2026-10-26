@@ -1456,7 +1456,7 @@ class ServiceSeeder extends Seeder
                 'name' => 'Full Brand Kit',
                 'description' => 'Logo, brand identity guide, business card, and letterhead as one bundled package.',
                 'detailed_description' => 'Logo, brand identity guide, business card, and letterhead as one bundled package — everything a new business needs to look professional and consistent across every touchpoint from day one, at a combined price lower than buying each piece separately.',
-                'price' => 85000,
+                'price' => 150000,
                 'page_extras' => [
                     'benefits' => [
                         ['title' => 'Everything to look professional from day one', 'body' => 'Logo, brand identity guide, business card, and letterhead bundled together — the core pieces a new business needs to look put-together.'],
@@ -1590,7 +1590,7 @@ class ServiceSeeder extends Seeder
                 'name' => 'Full Digital Marketing Package',
                 'description' => 'SEO, paid ads, and social media management bundled as one monthly package.',
                 'detailed_description' => 'SEO, paid ads, and social media management bundled as one monthly package, coordinated together rather than run as separate services, at a combined price lower than buying each individually.',
-                'price' => 120000,
+                'price' => 150000,
                 'page_extras' => [
                     'benefits' => [
                         ['title' => 'Everything coordinated together', 'body' => 'SEO, paid ads, and social media management run as one coordinated plan, not three separate services pulling in different directions.'],
@@ -1639,7 +1639,7 @@ class ServiceSeeder extends Seeder
         ];
 
         foreach ($services as $index => $service) {
-            Service::updateOrCreate(
+            $row = Service::withTrashed()->updateOrCreate(
                 ['slug' => Str::slug($service['name'])],
                 [
                     'reference' => 'SVC-' . str_pad((string) ($index + 1), 3, '0', STR_PAD_LEFT),
@@ -1654,6 +1654,13 @@ class ServiceSeeder extends Seeder
                     'sort_order' => $index,
                 ]
             );
+
+            // Seeder is the source of truth: bring back anything deleted in admin.
+            if ($row->trashed()) {
+                $row->restore();
+            }
+
+            ServiceCatalogueReplaceSeeder::keep($row);
         }
     }
 }

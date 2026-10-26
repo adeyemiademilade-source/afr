@@ -70,7 +70,7 @@ const DEFAULT_BROCHURE_FEATURES = [
 ];
 
 /* ─── Logo animation panel ─────────────────────────────────────────── */
-function LogoPanel() {
+function LogoPanel({ previewLabel = "Logo concept preview" }) {
   const [idx, setIdx] = useState(0);
   const [fade, setFade] = useState(true);
   const variant = LOGO_VARIANTS[idx];
@@ -118,7 +118,7 @@ function LogoPanel() {
         style={{ opacity: fade ? 1 : 0, transform: fade ? "translateY(0)" : "translateY(6px)" }}
       >
         <p className="text-sm font-semibold text-white/80">{variant.name}</p>
-        <p className="mt-0.5 text-xs text-white/35">Logo concept preview</p>
+        <p className="mt-0.5 text-xs text-white/35">{previewLabel}</p>
       </div>
 
       {/* Colour palette swatches */}
@@ -160,7 +160,7 @@ function LogoPanel() {
 }
 
 /* ─── Browser mockup (website panel) ──────────────────────────────── */
-function BrowserMockup() {
+function BrowserMockup({ url = "www.yourcompany.com.ng" }) {
   return (
     <div className="w-full overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/40">
       {/* Browser chrome */}
@@ -172,7 +172,7 @@ function BrowserMockup() {
         </div>
         <div className="flex flex-1 items-center gap-2 rounded-md bg-white/8 px-3 py-1">
           <div className="h-2 w-2 rounded-full bg-[#0b436e]" />
-          <span className="text-[11px] text-white/40">www.yourcompany.com.ng</span>
+          <span className="text-[11px] text-white/40">{url}</span>
         </div>
       </div>
 
@@ -334,7 +334,51 @@ function ServiceBadge({ icon: Icon, label, color }) {
 }
 
 /* ─── Main export ───────────────────────────────────────────────────── */
+const DEFAULT_CARDS = [
+  {
+    badge: "Logo Design",
+    title: "Bespoke Logo & Visual Identity",
+    body: "Every enduring enterprise begins with a mark that communicates authority, trust, and sector relevance at a glance. Our creative directors craft identity systems rooted in your business narrative — not generic templates.",
+    previewLabel: "Logo concept preview",
+    priceLabel: "Starting from",
+    price: "₦85,000",
+    ctaLabel: "Get started",
+  },
+  {
+    badge: "Website Design",
+    title: "Professional Business Website",
+    body: "In an economy where digital credibility precedes every business conversation, your website is your most persuasive commercial instrument. We design and develop conversion-oriented sites that reflect the full weight of your professional standing.",
+    browserUrl: "www.yourcompany.com.ng",
+    priceLabel: "Starting from",
+    price: "₦180,000",
+    ctaLabel: "Learn more",
+  },
+  {
+    badge: "Business Brochure",
+    title: "Business Development Brochure",
+    body: "When entering boardrooms, tendering for contracts, or approaching institutional partners, your collateral speaks before you do. Our business development brochures are designed to command attention, convey competence, and convert prospects into retained clients.",
+    priceLabel: "Starting from",
+    price: "₦55,000",
+    ctaLabel: "Learn more",
+  },
+];
+
+const DEFAULT_BUNDLE = {
+  title: "Complete Brand Launch Bundle",
+  body: "Logo + Website + Brochure — everything your newly registered company needs to operate with full commercial credibility from day one.",
+  chips: ["3 services, 1 team", "10-day delivery", "Save up to 30%"],
+  wasPrice: "₦320,000",
+  price: "₦225,000",
+  ctaLabel: "Get the full bundle",
+};
+
+const BUNDLE_CHIP_ICONS = [Layers, Zap, Star];
+
 export default function BrandingSection({ content = {} }) {
+  // Cards are matched by position (logo, website, brochure); any field an
+  // admin clears falls back to the original copy.
+  const CARDS = DEFAULT_CARDS.map((d, i) => ({ ...d, ...Object.fromEntries(Object.entries(content.cards?.[i] ?? {}).filter(([, v]) => v !== "" && v != null)) }));
+  const BUNDLE = { ...DEFAULT_BUNDLE, ...Object.fromEntries(Object.entries(content.bundle ?? {}).filter(([, v]) => v !== "" && v != null && !(Array.isArray(v) && v.length === 0))) };
   const overlayTitle = content.overlayTitle ?? "Brand & Identity";
   const heading = content.heading ?? "Your company is registered. Now make it unforgettable.";
   const subtitle = content.subtitle ?? "A legally constituted enterprise demands a brand presence worthy of its ambitions. Formation's creative studio delivers end-to-end identity systems — from the first mark on paper to a live digital presence.";
@@ -434,22 +478,20 @@ export default function BrandingSection({ content = {} }) {
             <div className="flex flex-1 flex-col p-8">
               {/* Badge + number */}
               <div className="flex items-center justify-between">
-                <ServiceBadge icon={Palette} label="Logo Design" color="#fff" />
+                <ServiceBadge icon={Palette} label={CARDS[0].badge} color="#fff" />
                 <span className="font-serif text-4xl font-bold text-white/5 sm:text-5xl select-none">01</span>
               </div>
 
               <h3 className="mt-4 font-serif text-xl font-semibold leading-snug sm:mt-5 sm:text-2xl text-white">
-                Bespoke Logo & Visual Identity
+                {CARDS[0].title}
               </h3>
               <p className="mt-3 text-[14px] leading-relaxed text-white/55">
-                Every enduring enterprise begins with a mark that communicates authority, trust, and
-                sector relevance at a glance. Our creative directors craft identity systems rooted in
-                your business narrative — not generic templates.
+                {CARDS[0].body}
               </p>
 
               {/* Animated logo preview */}
               <div className="my-6 flex-1 rounded-2xl border border-white/8 bg-white/3 px-4 py-4">
-                <LogoPanel />
+                <LogoPanel previewLabel={CARDS[0].previewLabel} />
               </div>
 
               <FeatureList items={LOGO_FEATURES} accentColor="#fff" />
@@ -457,11 +499,11 @@ export default function BrandingSection({ content = {} }) {
               {/* Pricing teaser + CTA */}
               <div className="mt-6 flex items-center justify-between border-t border-white/8 pt-5">
                 <div>
-                  <p className="text-xs text-white/35 uppercase tracking-wide">Starting from</p>
-                  <p className="font-serif text-2xl font-semibold text-white">₦85,000</p>
+                  <p className="text-xs text-white/35 uppercase tracking-wide">{CARDS[0].priceLabel}</p>
+                  <p className="font-serif text-2xl font-semibold text-white">{CARDS[0].price}</p>
                 </div>
                 <button type="button" onClick={() => router.visit("/services")} className="group/btn flex items-center gap-2 group rounded-full border border-white/15 bg-transparent px-5 py-2.5 text-[13px] font-semibold text-white/70 transition-all hover:border-white/30 hover:bg-white/8 hover:text-white">
-                  Get started
+                  {CARDS[0].ctaLabel}
                   <ArrowRight size={14} className="transition-transform group-hover/btn:translate-x-0.5" />
                 </button>
               </div>
@@ -482,17 +524,15 @@ export default function BrandingSection({ content = {} }) {
               {/* Left: copy */}
               <div className="flex flex-col">
                 <div className="flex items-center justify-between">
-                  <ServiceBadge icon={Monitor} label="Website Design" color="#fff" />
+                  <ServiceBadge icon={Monitor} label={CARDS[1].badge} color="#fff" />
                   <span className="font-serif text-4xl font-bold text-white/5 sm:text-5xl select-none">02</span>
                 </div>
 
                 <h3 className="mt-4 font-serif text-xl font-semibold leading-snug sm:mt-5 sm:text-2xl text-white">
-                  Professional Business Website
+                  {CARDS[1].title}
                 </h3>
                 <p className="mt-3 flex-1 text-[14px] leading-relaxed text-white/55">
-                  In an economy where digital credibility precedes every business conversation, your
-                  website is your most persuasive commercial instrument. We design and develop
-                  conversion-oriented sites that reflect the full weight of your professional standing.
+                  {CARDS[1].body}
                 </p>
 
                 <div className="mt-5">
@@ -501,11 +541,11 @@ export default function BrandingSection({ content = {} }) {
 
                 <div className="mt-6 flex items-center justify-between border-t border-white/8 pt-5">
                   <div>
-                    <p className="text-xs text-white/35 uppercase tracking-wide">Starting from</p>
-                    <p className="font-serif text-2xl font-semibold text-white">₦180,000</p>
+                    <p className="text-xs text-white/35 uppercase tracking-wide">{CARDS[1].priceLabel}</p>
+                    <p className="font-serif text-2xl font-semibold text-white">{CARDS[1].price}</p>
                   </div>
                   <a href={route("services")} className="group/btn flex items-center gap-2 group rounded-full border border-white/15 bg-transparent px-5 py-2.5 text-[13px] font-semibold text-white/70 transition-all hover:border-white/30 hover:bg-white/8 hover:text-white">
-                    Learn more
+                    {CARDS[1].ctaLabel}
                     <ChevronRight size={14} className="transition-transform group-hover/btn:translate-x-0.5" />
                   </a>
                 </div>
@@ -514,7 +554,7 @@ export default function BrandingSection({ content = {} }) {
               {/* Right: browser mockup */}
               <div className="flex items-center justify-center">
                 <div className="w-full max-w-sm">
-                  <BrowserMockup />
+                  <BrowserMockup url={CARDS[1].browserUrl} />
                 </div>
               </div>
             </div>
@@ -541,18 +581,15 @@ export default function BrandingSection({ content = {} }) {
               {/* Right: copy */}
               <div className="flex flex-col">
                 <div className="flex items-center justify-between">
-                  <ServiceBadge icon={BookOpen} label="Business Brochure" color="#fff" />
+                  <ServiceBadge icon={BookOpen} label={CARDS[2].badge} color="#fff" />
                   <span className="font-serif text-4xl font-bold text-white/5 sm:text-5xl select-none">03</span>
                 </div>
 
                 <h3 className="mt-4 font-serif text-xl font-semibold leading-snug sm:mt-5 sm:text-2xl text-white">
-                  Business Development Brochure
+                  {CARDS[2].title}
                 </h3>
                 <p className="mt-3 flex-1 text-[14px] leading-relaxed text-white/55">
-                  When entering boardrooms, tendering for contracts, or approaching institutional
-                  partners, your collateral speaks before you do. Our business development brochures
-                  are designed to command attention, convey competence, and convert prospects into
-                  retained clients.
+                  {CARDS[2].body}
                 </p>
 
                 <div className="mt-5">
@@ -561,11 +598,11 @@ export default function BrandingSection({ content = {} }) {
 
                 <div className="mt-6 flex items-center justify-between border-t border-white/8 pt-5">
                   <div>
-                    <p className="text-xs text-white/35 uppercase tracking-wide">Starting from</p>
-                    <p className="font-serif text-2xl font-semibold text-white">₦55,000</p>
+                    <p className="text-xs text-white/35 uppercase tracking-wide">{CARDS[2].priceLabel}</p>
+                    <p className="font-serif text-2xl font-semibold text-white">{CARDS[2].price}</p>
                   </div>
                   <a href={route("services")} className="group/btn flex items-center gap-2 rounded-full border border-white/15 bg-transparent px-5 py-2.5 text-[13px] font-semibold text-white/70 transition-all hover:border-white/30 hover:bg-white/8 hover:text-white">
-                    Learn more
+                    {CARDS[2].ctaLabel}
                     <ChevronRight size={14} className="transition-transform group-hover/btn:translate-x-0.5" />
                   </a>
                 </div>
@@ -584,33 +621,31 @@ export default function BrandingSection({ content = {} }) {
               </span>
               <div>
                 <p className="font-serif text-xl font-semibold text-white">
-                  Complete Brand Launch Bundle
+                  {BUNDLE.title}
                 </p>
                 <p className="mt-1 text-[14px] text-white/55">
-                  Logo + Website + Brochure — everything your newly registered company needs to
-                  operate with full commercial credibility from day one.
+                  {BUNDLE.body}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-3">
-                  {[
-                    { icon: Layers, text: "3 services, 1 team" },
-                    { icon: Zap,    text: "10-day delivery" },
-                    { icon: Star,   text: "Save up to 30%" },
-                  ].map(({ icon: Icon, text }) => (
-                    <span key={text} className="flex items-center gap-1.5 text-[12px] font-medium text-white/50">
+                  {BUNDLE.chips.map((text, ci) => {
+                    const Icon = BUNDLE_CHIP_ICONS[ci % BUNDLE_CHIP_ICONS.length];
+                    return (
+                    <span key={ci} className="flex items-center gap-1.5 text-[12px] font-medium text-white/50">
                       <Icon size={12} className="text-white" />
                       {text}
                     </span>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </div>
             <div className="flex shrink-0 flex-col items-start gap-3 md:items-end">
               <div className="text-right">
-                <p className="text-xs text-white/35 line-through">₦320,000</p>
-                <p className="font-serif text-3xl font-semibold text-white">₦225,000</p>
+                <p className="text-xs text-white/35 line-through">{BUNDLE.wasPrice}</p>
+                <p className="font-serif text-3xl font-semibold text-white">{BUNDLE.price}</p>
               </div>
               <button type="button" onClick={openBundleOrder} className="flex items-center gap-2 rounded-full bg-blue-500 px-5 py-3 text-sm font-semibold text-white shadow-lg sm:px-6 sm:py-3.5 sm:text-[15px] shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20">
-                Get the full bundle
+                {BUNDLE.ctaLabel}
                 <ArrowRight size={16} />
               </button>
             </div>

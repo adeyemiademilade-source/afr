@@ -8,7 +8,9 @@ import { X } from "lucide-react";
 // `size="lg"` is the default (max-w-lg, capped at 90% of the viewport
 // height) used everywhere. `size="xl"` fills 95% of both the viewport
 // width and height — for modals with a lot of content to edit at once,
-// like the pages module's create/edit-section forms.
+// like the pages module's create/edit-section forms. `size="wide"` is a
+// roomier dialog (max-w-3xl, capped at 90% of the viewport height) for
+// settings forms with a grid of fields, like the CAC name search settings.
 export default function Modal({
   title,
   onClose,
@@ -18,7 +20,7 @@ export default function Modal({
   title: string;
   onClose: () => void;
   children: React.ReactNode;
-  size?: "lg" | "xl";
+  size?: "lg" | "xl" | "wide";
 }) {
   useEffect(() => {
     function onKey(e) { if (e.key === "Escape") onClose(); }
@@ -29,7 +31,9 @@ export default function Modal({
   const sizeClasses =
     size === "xl"
       ? "h-[95vh] w-[95vw] max-w-[95vw]"
-      : "max-h-[90vh] w-full max-w-lg";
+      : size === "wide"
+        ? "max-h-[90vh] w-full max-w-3xl"
+        : "max-h-[90vh] w-full max-w-lg";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onMouseDown={onClose}>

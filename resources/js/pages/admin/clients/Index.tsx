@@ -1,4 +1,5 @@
 import { Head, Link, router, useForm } from "@inertiajs/react";
+import { attentionRow, attentionTitle } from "@/components/attention";
 import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 import { useMemo, useState } from "react";
 import Modal from "@/components/admin/modal";
@@ -280,7 +281,7 @@ export default function Index({ clients, filters, advisors }: { clients: any; fi
           </thead>
           <tbody>
             {clients.data.map((c) => (
-              <tr key={c.id} className="border-b border-[#0A1F1C]/6 last:border-0">
+              <tr key={c.id} title={attentionTitle(c)} className={`border-b border-[#0A1F1C]/6 last:border-0 ${attentionRow(c)}`}>
                 <td data-cell="title" className="px-4 py-3">
                   <div className="text-[11px] font-medium text-[#0A1F1C]/40">{c.reference}</div>
                   <Link

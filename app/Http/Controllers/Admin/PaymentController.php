@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\Engagement;
 use App\Models\Payment;
+use App\Support\PaymentProof;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -18,7 +19,7 @@ class PaymentController extends Controller
     public function index(Request $request): Response
     {
         $payments = Payment::query()
-            ->with(['client:id,name', 'payable'])
+            ->with(['client:id,name', 'payable', 'confirmedByUser:id,name', 'refundedByUser:id,name'])
             ->when($request->string('status')->toString(), fn ($q, $status) =>
                 $q->where('status', $status)
             )
@@ -28,6 +29,8 @@ class PaymentController extends Controller
             ->latest()
             ->paginate(20)
             ->withQueryString();
+
+        \App\Support\Attention::flag($payments);
 
         return Inertia::render('admin/payments/Index', [
             'payments' => $payments,
@@ -70,11 +73,15 @@ class PaymentController extends Controller
             'amount' => ['required', 'numeric', 'min:0'],
             'type' => ['required', 'in:full,deposit,balance,refund'],
             'provider' => ['required', 'in:paystack,bank_transfer,other'],
-            'status' => ['required', 'in:pending,success,failed,refunded'],
+            // Not 'refunded': a payment is refunded after it was received —
+            // see refund().
+            'status' => ['required', 'in:pending,success,failed'],
         ]);
 
         $modelClass = Payment::PAYABLE_TYPES[$validated['payable_type']];
         $payable = $modelClass::where('client_id', $validated['client_id'])->findOrFail($validated['payable_id']);
+
+        $successful = $validated['status'] === 'success';
 
         $payment = Payment::create([
             'client_id' => $validated['client_id'],
@@ -85,11 +92,14 @@ class PaymentController extends Controller
             'provider' => $validated['provider'],
             'status' => $validated['status'],
             'transaction_ref' => 'MANUAL_' . strtoupper(uniqid()),
-            'paid_at' => $validated['status'] === 'success' ? now() : null,
+            'paid_at' => $successful ? now() : null,
+            // Recording a payment as already received is confirming it.
+            'confirmed_by_user_id' => $successful ? Auth::id() : null,
+            'confirmed_at' => $successful ? now() : null,
         ]);
 
-        if ($validated['status'] === 'success') {
-            $payable->update(['paid' => true]);
+        if ($successful) {
+            $this->settleIfFullPayment($payment);
         }
 
         return back()->with('status', 'Payment recorded.');
@@ -108,10 +118,50 @@ class PaymentController extends Controller
             'status' => ['sometimes', 'in:pending,success,failed,refunded'],
         ]);
 
+        $wasSuccessful = $payment->status === 'success';
+        $newStatus = $validated['status'] ?? $payment->status;
+
+        // A refunded payment is final — the order it paid was already marked
+        // refunded. If the client pays again, that is a new payment.
+        if ($payment->status === 'refunded' && $newStatus !== 'refunded') {
+            return back()->withErrors(['payment' => "A refunded payment can't be changed back to {$newStatus}. Record a new payment instead."]);
+        }
+
+        // Refunding goes through Payment::refund() so the payment, its
+        // order's label ("Refunded") and who/when are all kept in step —
+        // never a bare status flip.
+        if ($newStatus === 'refunded' && $payment->status !== 'refunded') {
+            if (! $wasSuccessful) {
+                return back()->withErrors(['payment' => 'Only a successful payment can be refunded.']);
+            }
+
+            unset($validated['status']);
+            $payment->update($validated);
+            $payment->refund(Auth::id());
+
+            return back()->with('status', 'Payment refunded.');
+        }
+
+        // A successful payment has already marked its order paid; setting
+        // it back to pending/failed would leave the order paid with no
+        // payment behind it. Refunding it is the legitimate way out.
+        if ($wasSuccessful && ! in_array($newStatus, ['success', 'refunded'], true)) {
+            return back()->withErrors(['payment' => "A successful payment can't be set back to {$newStatus} — its order is already marked paid. Mark it refunded instead."]);
+        }
+
+        $becomesSuccessful = ! $wasSuccessful && $newStatus === 'success';
+
+        if ($becomesSuccessful) {
+            // Same record confirm() keeps: who accepted the money, and when.
+            $validated['confirmed_by_user_id'] = Auth::id();
+            $validated['confirmed_at'] = now();
+            $validated['paid_at'] = now();
+        }
+
         $payment->update($validated);
 
-        if (($validated['status'] ?? null) === 'success') {
-            $payment->payable?->update(['paid' => true]);
+        if ($becomesSuccessful) {
+            $this->settleIfFullPayment($payment);
         }
 
         return back()->with('status', 'Payment updated.');
@@ -128,7 +178,12 @@ class PaymentController extends Controller
         }
 
         $payment->update([
+            // Only an advisor has an Advisor row; admin/staff — who do
+            // nearly all the confirming — don't, so that column alone left
+            // the confirmer unrecorded. confirmed_by_user_id is whoever
+            // clicked Confirm, whatever their role.
             'confirmed_by' => \App\Models\Advisor::where('user_id', Auth::id())->value('id'),
+            'confirmed_by_user_id' => Auth::id(),
             'confirmed_at' => now(),
         ]);
 
@@ -147,5 +202,50 @@ class PaymentController extends Controller
         $payment->markSuccessful();
 
         return back()->with('status', 'Payment confirmed.');
+    }
+
+    /**
+     * Refund a successful payment. The payment reads "refunded", and the
+     * order it paid (if this was the payment that settled it) reads
+     * "Refunded" in the client portal and the admin pages instead of
+     * "Paid" — see Payment::refund(). The reason is optional and kept on
+     * the payment, with who refunded it and when.
+     */
+    public function refund(Request $request, Payment $payment): \Illuminate\Http\RedirectResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        if ($payment->status !== 'success') {
+            return back()->withErrors(['payment' => 'Only a successful payment can be refunded.']);
+        }
+
+        $payment->refund(Auth::id(), $validated['reason'] ?? null);
+
+        return back()->with('status', 'Payment refunded.');
+    }
+
+    /**
+     * A successful payment that settles the order (a full or balance
+     * payment) marks what it paid for as paid — through markSuccessful(),
+     * which cascades onto every non-cancelled ServiceOrder of an
+     * Engagement and moves pending_payment to in_progress. The old
+     * `$payable->update(['paid' => true])` did nothing for an Engagement
+     * (paid is computed there, not a column) and never touched an order's
+     * status. A deposit only records money received, and a refund can't
+     * pay for anything, so neither marks the order paid.
+     */
+    protected function settleIfFullPayment(Payment $payment): void
+    {
+        if (in_array($payment->type, ['full', 'balance'], true)) {
+            $payment->markSuccessful();
+        }
+    }
+
+    /** The proof of payment a client uploaded with their bank transfer. */
+    public function proof(Payment $payment)
+    {
+        return PaymentProof::response($payment);
     }
 }

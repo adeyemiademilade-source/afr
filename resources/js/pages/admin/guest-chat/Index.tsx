@@ -33,7 +33,7 @@ export default function GuestIndex({ conversations: initial, advisorId, isAdmin 
         ) : (
           <div className="divide-y divide-[#0A1F1C]/6">
             {conversations.map((c) => (
-              <div key={c.id} className="flex items-center justify-between px-4 py-3.5">
+              <div key={c.id} title={c.status === "open" ? "Waiting for an advisor" : undefined} className={`flex items-center justify-between px-4 py-3.5 ${c.status === "open" ? "border-l-4 border-l-[#B3401F]" : ""}`}>
                 <div>
                   <div className="text-[14px] font-semibold">{c.name}</div>
                   <div className="text-[12px] text-[#0A1F1C]/40">

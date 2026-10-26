@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class QuoteRequest extends Model
 {
+    use \App\Models\Concerns\FlagsAttention;
+
     use HasReference;
 
     public const STATUS_PENDING = 'pending';
@@ -74,5 +76,16 @@ class QuoteRequest extends Model
     public function getServiceCountAttribute(): int
     {
         return count($this->services ?? []);
+    }
+
+    /** Staff "needs attention" rule — see FlagsAttention. */
+    public function attentionReason(): ?string
+    {
+        return ($this->attributes['status'] ?? null) === self::STATUS_PENDING ? 'New request' : null;
+    }
+
+    public function scopeNeedsAttention($query)
+    {
+        return $query->where('status', self::STATUS_PENDING);
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\CacNameSearchProvider;
+use App\Services\Concerns\CapturesApiResponse;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -10,6 +11,8 @@ use Illuminate\Support\Str;
 
 class MonoService implements CacNameSearchProvider
 {
+    use CapturesApiResponse;
+
     private string $baseUrl;
     private string $secretKey;
 
@@ -48,6 +51,8 @@ class MonoService implements CacNameSearchProvider
                     'search' => $name,
                     'exact' => 'true',
                 ]);
+
+            $this->captureApiResponse($response);
 
             if (! $response->successful()) {
                 Log::warning('Mono CAC name search failed', [

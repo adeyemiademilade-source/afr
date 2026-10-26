@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Client;
 use App\Http\Controllers\Concerns\InitializesPaystackPayment;
 use App\Http\Controllers\Controller;
 use App\Models\CacNameSearch;
+use App\Models\Client;
 use App\Models\DomainNameSearch;
 use App\Models\DomainTldPrice;
 use App\Models\Document;
@@ -16,7 +17,9 @@ use App\Support\AddonSuggestions;
 use App\Support\IntakeDedupe;
 use App\Support\SessionCart;
 use App\Services\PaystackService;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -67,6 +70,13 @@ class CartController extends Controller
 
     /** How long a carried name/domain availability check stays trusted at checkout. */
     protected const CHECK_MAX_AGE_HOURS = 24;
+
+    /**
+     * An unpaid cart order nobody ever tried to pay is cancelled by the next
+     * checkout once it is this old — see retireStaleCartEngagements().
+     * The grace period keeps a checkout still in flight in another tab safe.
+     */
+    protected const STALE_CART_MINUTES = 10;
 
     public function __construct(protected PaystackService $paystack) {}
 
@@ -178,6 +188,11 @@ class CartController extends Controller
                 if ($packageName === null) {
                     $problems[] = "{$package->name} — business name check";
                 }
+            } elseif (SessionCart::packageName() !== null) {
+                // No name check of its own, but a name was carried in (see
+                // CartSessionController::setPackage()). Keep it when it still
+                // verifies; never block payment over it.
+                $packageName = $this->resolveNameCheck($request, SessionCart::packageName(), null, false);
             }
         }
 
@@ -198,32 +213,25 @@ class CartController extends Controller
         $engagementDomain = $packageDomain ?? $this->soleCheck($checks, 'domain');
 
         $engagement = DB::transaction(function () use ($client, $services, $package, $checks, $engagementName, $engagementDomain) {
-            $engagement = Engagement::create([
-                'client_id' => $client->id,
-                'package_id' => $package?->id,
-                'source' => 'cart',
-                'sla_status' => 'on_track',
-                'proposed_name' => $engagementName['name'] ?? null,
-                'cac_name_search_id' => $engagementName['search_id'] ?? null,
-                'proposed_domain' => $engagementDomain['name'] ?? null,
-                'domain_name_search_id' => $engagementDomain['search_id'] ?? null,
-            ]);
+            // Serialise this client's checkouts: a double-click or a second
+            // tab waits here for the first to commit, so it finds that
+            // order below instead of creating its own.
+            Client::query()->whereKey($client->id)->lockForUpdate()->first();
 
-            // One ServiceOrder per Service in the package, same pricing
-            // math (price_override/quantity pivot, falling back to the
-            // service's own price) as EngagementController::store() and
-            // Package::computed_services_total.
+            // What this cart becomes: one line per ServiceOrder. Package
+            // lines use the same pricing math (price_override/quantity
+            // pivot, falling back to the service's own price) as
+            // EngagementController::store() and Package::
+            // computed_services_total.
+            $lines = [];
+
             if ($package) {
                 foreach ($package->services as $service) {
-                    ServiceOrder::create([
-                        'client_id' => $client->id,
-                        'engagement_id' => $engagement->id,
+                    $lines[] = [
                         'service_id' => $service->id,
-                        'status' => 'pending_payment',
                         'amount' => $service->packageLineAmount(),
-                        'paid' => false,
                         'details' => ['documents_required' => 0],
-                    ]);
+                    ];
                 }
             }
 
@@ -261,16 +269,49 @@ class CartController extends Controller
                     $details['answers'] = $answers;
                 }
 
-                ServiceOrder::create([
-                    'client_id' => $client->id,
-                    'engagement_id' => $engagement->id,
+                $lines[] = [
                     'service_id' => $service->id,
-                    'status' => 'pending_payment',
                     'amount' => ($domain['price'] ?? null) !== null && $service->slug === Service::DOMAIN_ONLY_SLUG
                         ? $domain['price']
                         : $service->price,
-                    'paid' => false,
                     'details' => $details !== [] ? $details : null,
+                ];
+            }
+
+            // Each click used to create a brand-new Engagement, so an
+            // abandoned or double-clicked checkout left a pile of unpaid
+            // orders in My Orders. If this exact cart already has an
+            // unpaid, untouched order, carry on with that one (the payment
+            // step settles any earlier card attempt on it); and clear out
+            // older unpaid orders nobody ever tried to pay.
+            $existing = $this->reusableCartEngagement($client, $package, $engagementName, $engagementDomain, $lines);
+
+            $this->retireStaleCartEngagements($client, $existing);
+
+            if ($existing) {
+                return $existing;
+            }
+
+            $engagement = Engagement::create([
+                'client_id' => $client->id,
+                'package_id' => $package?->id,
+                'source' => 'cart',
+                'sla_status' => 'on_track',
+                'proposed_name' => $engagementName['name'] ?? null,
+                'cac_name_search_id' => $engagementName['search_id'] ?? null,
+                'proposed_domain' => $engagementDomain['name'] ?? null,
+                'domain_name_search_id' => $engagementDomain['search_id'] ?? null,
+            ]);
+
+            foreach ($lines as $line) {
+                ServiceOrder::create([
+                    'client_id' => $client->id,
+                    'engagement_id' => $engagement->id,
+                    'service_id' => $line['service_id'],
+                    'status' => 'pending_payment',
+                    'amount' => $line['amount'],
+                    'paid' => false,
+                    'details' => $line['details'],
                 ]);
             }
 
@@ -359,7 +400,7 @@ class CartController extends Controller
      *
      * @return array{name: string, search_id: int|null, own: bool}|null
      */
-    protected function resolveNameCheck(Request $request, ?array $carried, string $entityType, bool $allowOwn): ?array
+    protected function resolveNameCheck(Request $request, ?array $carried, ?string $entityType, bool $allowOwn): ?array
     {
         if ($carried === null) {
             return null;
@@ -375,7 +416,7 @@ class CartController extends Controller
 
         $search = CacNameSearch::query()
             ->where('id', $carried['search_id'])
-            ->where('entity_type', $entityType)
+            ->whereIn('entity_type', SessionCart::cacEntityTypes())
             ->where('succeeded', true)
             ->where('available', true)
             ->where('created_at', '>=', now()->subHours(self::CHECK_MAX_AGE_HOURS))
@@ -416,11 +457,15 @@ class CartController extends Controller
      * time this loads — this step only ever collects information, it
      * never re-touches payment state.
      */
-    public function intake(Request $request, Engagement $engagement): InertiaResponse
+    public function intake(Request $request, Engagement $engagement): InertiaResponse|RedirectResponse
     {
         $client = $request->user()->client;
         abort_unless($client, 403, 'No client profile found for this account.');
         abort_unless($engagement->client_id === $client->id, 403);
+
+        if ($blocked = $this->intakeBlocked($request, $engagement)) {
+            return $blocked;
+        }
 
         $engagement->load(['package', 'documents', 'serviceOrders.service.serviceType:id,name,intake_schema', 'serviceOrders.documents']);
 
@@ -442,7 +487,7 @@ class CartController extends Controller
             ],
             'package' => $engagement->package ? [
                 'name' => $engagement->package->name,
-                'needs_name' => $engagement->package->name_search_entity_type !== null,
+                'needs_name' => $engagement->package->name_search_entity_type !== null || filled($engagement->proposed_name),
                 'needs_domain' => $engagement->package->needs_domain_search,
                 'proposed_name' => $engagement->proposed_name,
                 'proposed_domain' => $engagement->proposed_domain,
@@ -501,19 +546,23 @@ class CartController extends Controller
         abort_unless($client, 403, 'No client profile found for this account.');
         abort_unless($engagement->client_id === $client->id, 403);
 
+        if ($blocked = $this->intakeBlocked($request, $engagement)) {
+            return $blocked;
+        }
+
         // Same loose "trust the JSON, degrade gracefully" validation
         // ServiceOrderController::store() already uses for `answers` —
         // not checked key-by-key against each service's intake_schema
         // here either.
         $validated = $request->validate([
-            'orders' => ['required', 'array', 'min:1'],
+            'orders' => ['required', 'array', 'min:1', 'max:50'],
             'orders.*.service_order_id' => [
                 'required',
                 Rule::exists('service_orders', 'id')->where('engagement_id', $engagement->id),
             ],
-            'orders.*.answers' => ['nullable', 'array'],
-            'orders.*.answers.*' => ['nullable', 'string'],
-            'orders.*.documents' => ['nullable', 'array'],
+            'orders.*.answers' => ['nullable', 'array', 'max:100'],
+            'orders.*.answers.*' => ['nullable', 'string', 'max:5000'],
+            'orders.*.documents' => ['nullable', 'array', 'max:20'],
             'orders.*.documents.*.type' => ['nullable', 'string', 'max:255'],
             'orders.*.documents.*.description' => ['nullable', 'string', 'max:500'],
             'orders.*.documents.*.file' => ['nullable', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png'],
@@ -524,9 +573,9 @@ class CartController extends Controller
             // Package-level intake (see intake()'s 'package' prop) — same
             // shape/contract as EngagementController::store()'s `answers`
             // and `documents`. Only honoured for a package Engagement.
-            'answers' => ['nullable', 'array'],
-            'answers.*' => ['nullable', 'string'],
-            'documents' => ['nullable', 'array'],
+            'answers' => ['nullable', 'array', 'max:100'],
+            'answers.*' => ['nullable', 'string', 'max:5000'],
+            'documents' => ['nullable', 'array', 'max:20'],
             'documents.*.type' => ['nullable', 'string', 'max:255'],
             'documents.*.description' => ['nullable', 'string', 'max:500'],
             'documents.*.file' => ['nullable', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png'],
@@ -537,122 +586,15 @@ class CartController extends Controller
             'addon_service_ids.*' => ['integer'],
         ]);
 
-        $engagement->load(['package', 'serviceOrders.service.serviceType:id,name,intake_schema']);
-        $plan = $this->intakePlan($engagement);
+        // One submit at a time per order: the row lock makes a double-click
+        // or a retried request wait for the first save to commit, so its
+        // duplicate check (see attachIntakeDocument()) sees what was saved,
+        // and a failure part-way rolls the whole save back.
+        DB::transaction(function () use ($engagement, $client, $validated) {
+            Engagement::query()->whereKey($engagement->id)->lockForUpdate()->first();
 
-        // A name/domain confirmed before payment (checkout() stores it on
-        // the Engagement) is locked: whatever the form posts back can't
-        // replace it. Only a blank one (a cart from before checks were
-        // collected up front) can still be typed in here.
-        if (array_key_exists('proposed_name', $validated) || array_key_exists('proposed_domain', $validated)) {
-            $engagement->update([
-                'proposed_name' => filled($engagement->proposed_name)
-                    ? $engagement->proposed_name
-                    : ($validated['proposed_name'] ?? null),
-                'proposed_domain' => filled($engagement->proposed_domain)
-                    ? $engagement->proposed_domain
-                    : ($validated['proposed_domain'] ?? null),
-            ]);
-        }
-
-        $headlineValues = [
-            'proposed_name' => $engagement->proposed_name,
-            'proposed_domain' => $engagement->proposed_domain,
-        ];
-
-        // Answers as they'll be stored, so hidden duplicate questions can
-        // be filled from the copy the client actually saw (see IntakeDedupe).
-        $packageAnswers = $engagement->answers ?? [];
-
-        if ($engagement->package_id !== null) {
-            if (! empty($validated['answers'])) {
-                $packageAnswers = array_merge($packageAnswers, $validated['answers']);
-            }
-
-            foreach ($plan['package_mirrors'] as $key => $from) {
-                $value = $this->mirroredValue($from, $headlineValues, $packageAnswers, []);
-
-                if (filled($value) && blank($packageAnswers[$key] ?? null)) {
-                    $packageAnswers[$key] = $value;
-                }
-            }
-
-            if ($packageAnswers !== ($engagement->answers ?? [])) {
-                $engagement->update(['answers' => $packageAnswers]);
-            }
-
-            foreach ($validated['documents'] ?? [] as $doc) {
-                if (empty($doc['file'])) {
-                    continue;
-                }
-
-                $file = $doc['file'];
-                $path = $file->store('documents/engagement/' . $engagement->id, 'local');
-
-                Document::create([
-                    'client_id' => $client->id,
-                    'documentable_type' => Engagement::class,
-                    'documentable_id' => $engagement->id,
-                    'type' => $doc['type'] ?? 'other',
-                    'description' => $doc['description'] ?? null,
-                    'file_path' => $path,
-                    'original_filename' => $file->getClientOriginalName(),
-                    'mime_type' => $file->getMimeType(),
-                    'size_bytes' => $file->getSize(),
-                    'status' => 'pending',
-                ]);
-            }
-        }
-
-        // First pass: each order's own (visible) answers, so a question
-        // asked on one service card can feed the hidden copies on others.
-        $orderAnswers = [];
-        foreach ($validated['orders'] as $input) {
-            $order = $engagement->serviceOrders->firstWhere('id', (int) $input['service_order_id']);
-            $orderAnswers[$order->id] = array_merge($order->details['answers'] ?? [], $input['answers'] ?? []);
-        }
-
-        foreach ($validated['orders'] as $input) {
-            $order = ServiceOrder::where('engagement_id', $engagement->id)
-                ->where('id', $input['service_order_id'])
-                ->firstOrFail();
-
-            $answers = $orderAnswers[$order->id];
-
-            foreach ($plan['mirrors'][$order->id] ?? [] as $key => $from) {
-                $value = $this->mirroredValue($from, $headlineValues, $packageAnswers, $orderAnswers);
-
-                if (filled($value) && blank($answers[$key] ?? null)) {
-                    $answers[$key] = $value;
-                }
-            }
-
-            if (! empty($answers)) {
-                $order->update(['details' => array_merge($order->details ?? [], ['answers' => $answers])]);
-            }
-
-            foreach ($input['documents'] ?? [] as $doc) {
-                if (empty($doc['file'])) {
-                    continue;
-                }
-
-                $file = $doc['file'];
-                $path = $file->store('documents/service-order/' . $order->id, 'local');
-
-                Document::create([
-                    'client_id' => $client->id,
-                    'documentable_type' => ServiceOrder::class,
-                    'documentable_id' => $order->id,
-                    'type' => $doc['type'] ?? 'other',
-                    'description' => $doc['description'] ?? null,
-                    'file_path' => $path,
-                    'original_filename' => $file->getClientOriginalName(),
-                    'mime_type' => $file->getMimeType(),
-                    'size_bytes' => $file->getSize(),
-                    'status' => 'pending',
-                ]);
-            }
-        }
+            $this->saveIntake($engagement, $client, $validated);
+        });
 
         if (! empty($validated['addon_service_ids'])) {
             return $this->startAddonCheckout($request, $engagement, $validated['addon_service_ids']);
@@ -714,6 +656,278 @@ class CartController extends Controller
         );
     }
 
+    /**
+     * The intake form only exists for an order that has been paid for.
+     * Paystack's callback sends the client here after a successful
+     * payment, but nothing else stops a client (or a bookmark, or an
+     * abandoned checkout) opening /portal/cart/{id}/intake or POSTing to
+     * it directly — and a cancelled order has nothing left to collect.
+     *
+     * Redirects to My Orders with a message instead of a bare 403. Any
+     * flash the payment callback set (e.g. "Payment was not successful.")
+     * is carried over so that redirect hop doesn't swallow it.
+     */
+    protected function intakeBlocked(Request $request, Engagement $engagement): ?RedirectResponse
+    {
+        $engagement->load('serviceOrders');
+
+        $message = match (true) {
+            // Refunding cancels the order, so check it first to say "refunded".
+            $engagement->refunded => 'This order was refunded, so there is nothing more to fill in.',
+            $engagement->status === 'cancelled' => 'This order was cancelled, so there is nothing more to fill in.',
+            ! $engagement->paid => "Order {$engagement->reference} hasn't been paid yet. Complete payment from My Orders, then you can fill in the details.",
+            default => null,
+        };
+
+        if ($message === null) {
+            return null;
+        }
+
+        $request->session()->reflash();
+
+        return redirect()->route('portal.services.index')->with('error', $message);
+    }
+
+    /**
+     * The write half of storeIntake(), run inside its transaction: merge
+     * the confirmed name/domain, store package- and order-level answers,
+     * and attach uploads. Never touches payment state.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    protected function saveIntake(Engagement $engagement, Client $client, array $validated): void
+    {
+        $engagement->load(['package', 'serviceOrders.service.serviceType:id,name,intake_schema']);
+        $plan = $this->intakePlan($engagement);
+
+        // A name/domain confirmed before payment (checkout() stores it on
+        // the Engagement) is locked: whatever the form posts back can't
+        // replace it. Only a blank one (a cart from before checks were
+        // collected up front) can still be typed in here.
+        if (array_key_exists('proposed_name', $validated) || array_key_exists('proposed_domain', $validated)) {
+            $engagement->update([
+                'proposed_name' => filled($engagement->proposed_name)
+                    ? $engagement->proposed_name
+                    : ($validated['proposed_name'] ?? null),
+                'proposed_domain' => filled($engagement->proposed_domain)
+                    ? $engagement->proposed_domain
+                    : ($validated['proposed_domain'] ?? null),
+            ]);
+        }
+
+        $headlineValues = [
+            'proposed_name' => $engagement->proposed_name,
+            'proposed_domain' => $engagement->proposed_domain,
+        ];
+
+        // Answers as they'll be stored, so hidden duplicate questions can
+        // be filled from the copy the client actually saw (see IntakeDedupe).
+        $packageAnswers = $engagement->answers ?? [];
+
+        if ($engagement->package_id !== null) {
+            if (! empty($validated['answers'])) {
+                $packageAnswers = array_merge($packageAnswers, $validated['answers']);
+            }
+
+            foreach ($plan['package_mirrors'] as $key => $from) {
+                $value = $this->mirroredValue($from, $headlineValues, $packageAnswers, []);
+
+                if (filled($value) && blank($packageAnswers[$key] ?? null)) {
+                    $packageAnswers[$key] = $value;
+                }
+            }
+
+            if ($packageAnswers !== ($engagement->answers ?? [])) {
+                $engagement->update(['answers' => $packageAnswers]);
+            }
+
+            foreach ($validated['documents'] ?? [] as $doc) {
+                if (empty($doc['file'])) {
+                    continue;
+                }
+
+                $this->attachIntakeDocument($client->id, $engagement, 'documents/engagement/' . $engagement->id, $doc);
+            }
+        }
+
+        // First pass: each order's own (visible) answers, so a question
+        // asked on one service card can feed the hidden copies on others.
+        $orderAnswers = [];
+        foreach ($validated['orders'] as $input) {
+            $order = $engagement->serviceOrders->firstWhere('id', (int) $input['service_order_id']);
+            $orderAnswers[$order->id] = array_merge($order->details['answers'] ?? [], $input['answers'] ?? []);
+        }
+
+        foreach ($validated['orders'] as $input) {
+            $order = ServiceOrder::where('engagement_id', $engagement->id)
+                ->where('id', $input['service_order_id'])
+                ->firstOrFail();
+
+            // A finished or cancelled order is closed to the client — same
+            // rule ServiceOrderController::updateAnswers()/replace() apply.
+            if (! $order->isClientEditable()) {
+                continue;
+            }
+
+            $answers = $orderAnswers[$order->id];
+
+            foreach ($plan['mirrors'][$order->id] ?? [] as $key => $from) {
+                $value = $this->mirroredValue($from, $headlineValues, $packageAnswers, $orderAnswers);
+
+                if (filled($value) && blank($answers[$key] ?? null)) {
+                    $answers[$key] = $value;
+                }
+            }
+
+            // Stamp the order as having been through intake, even when
+            // there was nothing to answer — see ServiceOrder::hasIntake().
+            $order->update(['details' => array_merge(
+                $order->details ?? [],
+                $answers !== [] ? ['answers' => $answers] : [],
+                ['intake_submitted_at' => now()->toIso8601String()],
+            )]);
+
+            foreach ($input['documents'] ?? [] as $doc) {
+                if (empty($doc['file'])) {
+                    continue;
+                }
+
+                $this->attachIntakeDocument($client->id, $order, 'documents/service-order/' . $order->id, $doc);
+            }
+        }
+
+    }
+
+    /**
+     * Attach one uploaded intake file to an Engagement or ServiceOrder,
+     * unless the same file is already there. The intake page can be
+     * submitted more than once (double-click, retry after a timeout, a
+     * second visit), and every submit re-posts the files in its slots —
+     * without this check each one adds another copy for the advisor to
+     * wade through (and another "document received" notification).
+     * "Same" = same slot type, filename and size on the same record; a
+     * rejected document doesn't count, so a client can re-send a file the
+     * advisor turned down.
+     *
+     * @param  array{file: UploadedFile, type?: ?string, description?: ?string}  $doc
+     */
+    protected function attachIntakeDocument(int $clientId, Model $documentable, string $directory, array $doc): void
+    {
+        /** @var UploadedFile $file */
+        $file = $doc['file'];
+        $type = $doc['type'] ?? 'other';
+
+        $alreadyThere = Document::query()
+            ->where('documentable_type', $documentable::class)
+            ->where('documentable_id', $documentable->getKey())
+            ->where('type', $type)
+            ->where('original_filename', $file->getClientOriginalName())
+            ->where('size_bytes', $file->getSize())
+            ->where('status', '!=', 'rejected')
+            ->exists();
+
+        if ($alreadyThere) {
+            return;
+        }
+
+        $path = $file->store($directory, 'local');
+
+        Document::create([
+            'client_id' => $clientId,
+            'documentable_type' => $documentable::class,
+            'documentable_id' => $documentable->getKey(),
+            'type' => $type,
+            'description' => $doc['description'] ?? null,
+            'file_path' => $path,
+            'original_filename' => $file->getClientOriginalName(),
+            'mime_type' => $file->getMimeType(),
+            'size_bytes' => $file->getSize(),
+            'status' => 'pending',
+        ]);
+    }
+
+    /** "service id : amount" — how an order line is compared with a cart line. */
+    protected function lineKey(int $serviceId, mixed $amount): string
+    {
+        return $serviceId . ':' . ($amount === null ? 'null' : number_format((float) $amount, 2, '.', ''));
+    }
+
+    /**
+     * An order is "untouched" while nothing has been paid or is waiting on
+     * staff: every line still pending_payment and unpaid, no successful
+     * payment, and no bank transfer awaiting confirmation. Abandoned card
+     * attempts (pending Paystack payments) don't count against it — the
+     * payment step re-verifies and retires those itself.
+     */
+    protected function isUntouchedUnpaid(Engagement $engagement): bool
+    {
+        $orders = $engagement->serviceOrders;
+
+        if ($orders->isEmpty() || $orders->contains(fn (ServiceOrder $o) => $o->paid || $o->status !== 'pending_payment')) {
+            return false;
+        }
+
+        return ! $engagement->payments()
+            ->where(fn ($q) => $q
+                ->where('status', 'success')
+                ->orWhere(fn ($q) => $q->where('status', 'pending')->where('provider', '!=', 'paystack')))
+            ->exists();
+    }
+
+    /**
+     * The client's existing unpaid cart order for exactly this cart —
+     * same package, same confirmed name/domain checks, same services at the
+     * same prices — or null. A cart that changed (or a price that moved)
+     * gets a fresh order instead of silently reusing stale amounts.
+     *
+     * @param  array{name: string, search_id: int|null, own: bool}|null  $name
+     * @param  array{name: string, search_id: int|null, own: bool}|null  $domain
+     * @param  list<array{service_id: int, amount: mixed, details: mixed}>  $lines
+     */
+    protected function reusableCartEngagement(Client $client, ?Package $package, ?array $name, ?array $domain, array $lines): ?Engagement
+    {
+        $wanted = collect($lines)->map(fn ($l) => $this->lineKey($l['service_id'], $l['amount']))->sort()->values()->all();
+
+        return Engagement::query()
+            ->where('client_id', $client->id)
+            ->where('source', 'cart')
+            ->where('package_id', $package?->id)
+            ->where('proposed_name', $name['name'] ?? null)
+            ->where('cac_name_search_id', $name['search_id'] ?? null)
+            ->where('proposed_domain', $domain['name'] ?? null)
+            ->where('domain_name_search_id', $domain['search_id'] ?? null)
+            ->with('serviceOrders')
+            ->latest('id')
+            ->get()
+            ->first(fn (Engagement $e) => $this->isUntouchedUnpaid($e)
+                && $e->serviceOrders
+                    ->map(fn (ServiceOrder $o) => $this->lineKey($o->service_id, $o->amount))
+                    ->sort()->values()->all() === $wanted);
+    }
+
+    /**
+     * Cancel the client's other unpaid cart orders that were never even
+     * attempted — no Payment row of any kind — once they are
+     * STALE_CART_MINUTES old. An order with any payment attempt on it is
+     * left alone on purpose: a "failed" or abandoned card attempt can still
+     * be completed later and the webhook would mark the order paid, so it
+     * must not be cancelled out from under it.
+     */
+    protected function retireStaleCartEngagements(Client $client, ?Engagement $keep): void
+    {
+        Engagement::query()
+            ->where('client_id', $client->id)
+            ->where('source', 'cart')
+            ->when($keep, fn ($q) => $q->whereKeyNot($keep->id))
+            ->where('created_at', '<', now()->subMinutes(self::STALE_CART_MINUTES))
+            ->whereDoesntHave('payments')
+            ->with('serviceOrders')
+            ->get()
+            ->filter(fn (Engagement $e) => $e->serviceOrders->isNotEmpty()
+                && $e->serviceOrders->every(fn (ServiceOrder $o) => ! $o->paid && $o->status === 'pending_payment'))
+            ->each(fn (Engagement $e) => $e->serviceOrders()->update(['status' => 'cancelled']));
+    }
+
     /** An add-on is a further charge, so the order it joins must be fully paid and still live. */
     protected function canBuyAddons(Engagement $engagement): bool
     {
@@ -733,7 +947,7 @@ class CartController extends Controller
 
         // Fields the package card asks outright, above its own questions.
         $headline = [];
-        if ($package?->name_search_entity_type !== null || ($package === null && filled($engagement->proposed_name))) {
+        if ($package?->name_search_entity_type !== null || filled($engagement->proposed_name)) {
             $headline['proposed_name'] = 'Proposed business name';
         }
         if ($package?->needs_domain_search || ($package === null && filled($engagement->proposed_domain))) {

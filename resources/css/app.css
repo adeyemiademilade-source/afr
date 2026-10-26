@@ -399,3 +399,163 @@
     pointer-events: auto;
   }
 }
+
+
+/* ── Admin list tables, desktop (card rows) ──────────────────────────────
+   Gives the main <ResponsiveTable> lists in the admin portal the same look as
+   the advisor "My Cases" list: small uppercase column labels, then every row
+   as its own rounded, bordered card with a gap between rows. Pure styling, so
+   the markup (and the phone card layout above) is unchanged.
+
+   - Screen + 768px and up only. Phones and print keep what they had.
+   - Scoped to `.admin-lists` (set on the admin layout), so client pages and
+     the small tables embedded in Show pages are untouched. Only tables sitting
+     directly in a `rounded-2xl` wrapper (the main list card) are restyled;
+     the `rounded-xl` wrappers used for sub-tables on Show pages are skipped.
+   - Un-layered on purpose, like the block above, to beat the Tailwind
+     utilities on the pages (px-4, border-b, bg-…). */
+@media screen and (min-width: 768px) {
+  /* The outer card dissolves; each row becomes the card instead. */
+  .admin-lists [class*="rounded-2xl"]:has(> table.rt) {
+    overflow: visible;
+    border-width: 0;
+    border-radius: 0;
+    background: transparent;
+    /* Matches the table's negative margin below, so the table fits inside this
+       box exactly. Without it the last row's gap spills out of the box and the
+       scrolling admin section grows a vertical scrollbar. */
+    padding-bottom: 0.5rem;
+  }
+
+  .admin-lists [class*="rounded-2xl"] > table.rt {
+    width: 100%;
+    border-collapse: separate;
+    /* The vertical gap between rows; the negative margin cancels the extra
+       gap this would otherwise add above the header and below the last row. */
+    border-spacing: 0 0.5rem;
+    margin-block: -0.5rem;
+  }
+
+  /* Column labels: plain text on the page background. */
+  .admin-lists [class*="rounded-2xl"] > table.rt thead {
+    border: 0;
+    background: transparent;
+  }
+  .admin-lists [class*="rounded-2xl"] > table.rt thead th {
+    border: 0;
+    background: transparent;
+    padding-block: 0.25rem;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: rgb(10 31 28 / 0.35);
+  }
+
+  /* Row cards. Borders/radius on a <tr> do not render in a separated table,
+     so the card is drawn by its cells: top + bottom edges on every cell,
+     the side edges and rounded corners on the first and last. */
+  .admin-lists [class*="rounded-2xl"] > table.rt tbody tr:not([data-rt-detail]) > td {
+    border: 0 solid rgb(10 31 28 / 0.08);
+    border-block-width: 1px;
+    background-color: #fff;
+    padding-block: 0.875rem;
+    vertical-align: middle;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .admin-lists [class*="rounded-2xl"] > table.rt tbody tr:not([data-rt-detail]) > td:first-child {
+    border-inline-start-width: 1px;
+    border-start-start-radius: 0.75rem;
+    border-end-start-radius: 0.75rem;
+  }
+  .admin-lists [class*="rounded-2xl"] > table.rt tbody tr:not([data-rt-detail]) > td:last-child {
+    border-inline-end-width: 1px;
+    border-start-end-radius: 0.75rem;
+    border-end-end-radius: 0.75rem;
+  }
+
+  /* A little extra air on the outer edges of the card and header. */
+  .admin-lists [class*="rounded-2xl"] > table.rt tr > :first-child {
+    padding-inline-start: 1.25rem;
+  }
+  .admin-lists [class*="rounded-2xl"] > table.rt tr > :last-child {
+    padding-inline-end: 1.25rem;
+  }
+
+  /* Hover: only real data rows (the "no results" row has no data-cell). */
+  .admin-lists [class*="rounded-2xl"] > table.rt tbody tr:has(> td[data-cell]):hover > td {
+    border-color: rgb(10 31 28 / 0.2);
+    box-shadow: 0 1px 2px rgb(10 31 28 / 0.06);
+  }
+
+  /* Primary field reads as the row's title, with a muted line beneath. */
+  .admin-lists [class*="rounded-2xl"] > table.rt td[data-cell="title"] {
+    font-size: 14px;
+  }
+  .admin-lists [class*="rounded-2xl"] > table.rt td[data-cell="title"] a:first-of-type {
+    font-weight: 600;
+  }
+  .admin-lists [class*="rounded-2xl"] > table.rt td[data-cell="title"] [data-rt-sub] {
+    margin-top: 0.125rem;
+    font-size: 12px;
+    font-weight: 400;
+    color: rgb(10 31 28 / 0.5);
+  }
+
+  /* Click-through rows. Where the title cell holds a link (the show page), the
+     whole card opens it: the link stretches over the row, and plain text in
+     the other cells lets clicks fall through to it. Real controls (the "⋯"
+     menu, inline selects, other links) stay clickable. Rows with no title link
+     are left alone, so their text stays selectable. */
+  .admin-lists [class*="rounded-2xl"] > table.rt tbody tr:has(> td[data-cell="title"] a) {
+    position: relative;
+  }
+  .admin-lists [class*="rounded-2xl"] > table.rt tbody tr:has(> td[data-cell="title"] a) > td {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .admin-lists [class*="rounded-2xl"] > table.rt tbody tr:has(> td[data-cell="title"] a) > td[data-cell="title"] {
+    /* Not positioned, so the stretched link anchors to the row. */
+    position: static;
+    z-index: auto;
+  }
+  .admin-lists [class*="rounded-2xl"] > table.rt tbody tr:has(> td[data-cell="title"] a) :is(a, button, select, input, label, summary, [role="menuitem"]) {
+    pointer-events: auto;
+  }
+  .admin-lists [class*="rounded-2xl"] > table.rt td[data-cell="title"] a:first-of-type::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+  .admin-lists [class*="rounded-2xl"] > table.rt td[data-cell="title"] button {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Expanded panels (call bookings, quotes, enquiries, documents) sit under
+     their row as a card of their own and keep the background they set. */
+  .admin-lists [class*="rounded-2xl"] > table.rt tr[data-rt-detail] > td {
+    border: 1px solid rgb(10 31 28 / 0.08);
+    border-radius: 0.75rem;
+  }
+}
+
+/* ── Rows that need attention ────────────────────────────────────────────
+   attentionRow() (components/attention.tsx) puts .attention-row on the <tr>.
+   Background stays as the table's own (white); the row is marked by a thick
+   brick accent bar on the leading edge and a faint brick border that is kept
+   on hover. Admin list "cards" are drawn by their cells, so those are
+   targeted at higher specificity to beat the card + hover border rules. */
+table tr.attention-row > td:first-child {
+  border-inline-start: 4px solid #b3401f;
+}
+.admin-lists [class*="rounded-2xl"] > table.rt tbody tr.attention-row:not([data-rt-detail]) > td,
+.admin-lists [class*="rounded-2xl"] > table.rt tbody tr.attention-row:not([data-rt-detail]):hover > td {
+  border-color: rgb(179 64 31 / 0.3);
+}
+.admin-lists [class*="rounded-2xl"] > table.rt tbody tr.attention-row:not([data-rt-detail]) > td:first-child,
+.admin-lists [class*="rounded-2xl"] > table.rt tbody tr.attention-row:not([data-rt-detail]):hover > td:first-child {
+  border-inline-start: 4px solid #b3401f;
+}

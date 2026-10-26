@@ -1,30 +1,34 @@
 import { Head, router, useForm } from "@inertiajs/react";
+import { attentionRow, attentionTitle } from "@/components/attention";
 import ResponsiveTable, { RowMenu } from "@/components/responsive-table";
 import React, { useState } from "react";
 import Modal from "@/components/admin/modal";
 import Pagination from "@/components/admin/pagination";
 import { route } from "ziggy-js";
 import StatusBadge from "@/components/admin/status-badge";
-import { BookCheck, Check, Download, Pencil, Receipt, Save, } from "lucide-react";
 
 const STATUS_TONE: Record<string, string> = { pending: "gray", success: "green", failed: "red", refunded: "gold" };
 const STATUS_OPTIONS = Object.keys(STATUS_TONE);
+// A payment is *refunded* with the Refund action (it also relabels the order it paid), never by picking a status.
+const FORM_STATUS_OPTIONS = STATUS_OPTIONS.filter((s) => s !== "refunded");
 const TYPE_OPTIONS = ["full", "deposit", "balance", "refund"];
 const PROVIDER_OPTIONS = ["paystack", "bank_transfer", "other"];
 
+// Mirrors Payment::PAYABLE_TYPES — branding / virtual-address /
+// digital-marketing orders are ServiceOrders now.
 const PAYABLE_TYPE_OPTIONS = [
-  { value: "engagement", label: "Business registration (engagement)" },
-  { value: "branding-order", label: "Branding order" },
-  { value: "virtual-address-order", label: "Virtual address order" },
-  { value: "digital-marketing-order", label: "Digital marketing order" },
+  { value: "engagement", label: "Order (package or cart checkout)" },
+  { value: "service-order", label: "Standalone service order" },
 ];
 
 const fieldClass = "w-full rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13.5px] outline-none focus:border-blue-500";
 
-export default function Index({ payments, filters, stats, clients, engagements, brandingOrders, virtualAddressOrders, digitalMarketingOrders }: { payments: any; filters: any; stats: any; clients: any[]; engagements: any[]; brandingOrders: any[]; virtualAddressOrders: any[]; digitalMarketingOrders: any[] }) {
+export default function Index({ payments, filters, stats, clients, engagements, serviceOrders }: { payments: any; filters: any; stats: any; clients: any[]; engagements: any[]; serviceOrders: any[] }) {
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState(null);
 
+  const refundForm = useForm({ reason: "" });
+  const [refunding, setRefunding] = useState<any>(null);
   const createForm = useForm({ client_id: "", payable_type: "engagement", payable_id: "", amount: "", type: "full", provider: "paystack", status: "pending" });
   const editForm = useForm({ amount: "", type: "full", provider: "paystack", status: "pending" });
 
@@ -57,12 +61,25 @@ export default function Index({ payments, filters, stats, clients, engagements, 
     });
   }
 
+  function openRefund(payment: any) {
+    refundForm.reset();
+    refundForm.clearErrors();
+    setRefunding(payment);
+  }
+
+  function submitRefund(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!refunding) return;
+    refundForm.patch(route("admin.payments.refund", refunding.id), {
+      preserveScroll: true,
+      onSuccess: () => setRefunding(null),
+    });
+  }
+
   function payableOptions(): any[] {
     const map: Record<string, any[]> = {
       "engagement": engagements,
-      "branding-order": brandingOrders,
-      "virtual-address-order": virtualAddressOrders,
-      "digital-marketing-order": digitalMarketingOrders,
+      "service-order": serviceOrders,
     };
     return (map[createForm.data.payable_type] || []).filter((r) => String(r.client_id) === String(createForm.data.client_id));
   }
@@ -110,37 +127,31 @@ export default function Index({ payments, filters, stats, clients, engagements, 
           </thead>
           <tbody>
             {payments?.data.map((p: any) => (
-              <tr key={p.id} className="border-b border-[#0A1F1C]/6 last:border-0">
+              <tr key={p.id} title={attentionTitle(p)} className={`border-b border-[#0A1F1C]/6 last:border-0 ${attentionRow(p)}`}>
                 <td data-cell="title" className="px-4 py-3 font-medium">{p.reference}</td>
                 <td data-cell="meta" data-label="Client" className="px-4 py-3">{p.client?.name}</td>
                 <td data-cell="meta" data-label="For" className="px-4 py-3 text-[#0A1F1C]/60">{p.payable?.reference || "—"}</td>
                 <td data-cell="meta" data-label="Amount" className="px-4 py-3">₦{Number(p.amount).toLocaleString()}</td>
                 <td data-cell="meta" data-label="Provider" className="px-4 py-3 capitalize">{p.provider.replace("_", " ")}</td>
-                <td data-cell="status" className="px-4 py-3"><StatusBadge label={p.status} tone={STATUS_TONE[p.status]} /></td>
+                <td data-cell="status" className="px-4 py-3">
+                  <StatusBadge label={p.status} tone={STATUS_TONE[p.status]} />
+                  {p.status === "refunded" ? (
+                    (p.refunded_by_user?.name || p.refund_reason) && (
+                      <div className="mt-1 text-[11.5px] text-[#0A1F1C]/55">
+                        {p.refunded_by_user?.name ? `Refunded by ${p.refunded_by_user.name}` : "Refunded"}
+                        {p.refund_reason ? ` — ${p.refund_reason}` : ""}
+                      </div>
+                    )
+                  ) : (
+                    p.confirmed_by_user?.name && (
+                      <div className="mt-1 text-[11.5px] text-[#0A1F1C]/55">Confirmed by {p.confirmed_by_user.name}</div>
+                    )
+                  )}
+                </td>
                 <td data-cell="actions" className="px-4 py-3 text-right">
-                  <div className="hidden justify-end gap-3 md:flex">
-                    {p.status === "success" && (
-                      <>
-                        <a href={route("admin.payments.invoice.preview", p.id)} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]" title="Preview Invoice">
-                          <Save className="h-4 w-4" />
-                        </a>
-                        {/* <a href={route("admin.payments.invoice.download", p.id)} className="font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]" title="Download Invoice">
-                          <Download className="h-4 w-4" />
-                        </a> */}
-                      </>
-                    )}
-                    <button onClick={() => openEdit(p)} className="font-semibold text-[#0A1F1C]/60 hover:text-[#0A1F1C]">
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    {p.provider === "bank_transfer" && p.status === "pending" && (
-                      <button onClick={() => confirm(p)} className="rounded-lg bg-[#EAE9F4] px-2.5 py-1 text-[12px] font-semibold text-[#373461]">
-                        <Check className="h-4 w-4" />
-                      </button>
-                    )}
-                    
-                  </div>
-                  {/* Phones: every action lives in the "⋯" menu. */}
+                  {/* Every action lives in the "⋯" menu. */}
                   <RowMenu
+                    always
                     label={`Actions for ${p.reference}`}
                     actions={[
                       {
@@ -148,6 +159,12 @@ export default function Index({ payments, filters, stats, clients, engagements, 
                         hidden: p.status !== "success",
                         onClick: () => window.open(route("admin.payments.invoice.preview", p.id), "_blank", "noopener,noreferrer"),
                       },
+                      {
+                        label: "View proof of payment",
+                        hidden: !(p.provider === "bank_transfer" && p.meta?.proof),
+                        onClick: () => window.open(route("admin.payments.proof", p.id), "_blank", "noopener,noreferrer"),
+                      },
+                      { label: "Refund", hidden: p.status !== "success", onClick: () => openRefund(p) },
                       { label: "Edit", onClick: () => openEdit(p) },
                       {
                         label: "Confirm payment",
@@ -212,7 +229,7 @@ export default function Index({ payments, filters, stats, clients, engagements, 
               {PROVIDER_OPTIONS.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
             <select value={createForm.data.status} onChange={(e) => createForm.setData("status", e.target.value)} className={fieldClass}>
-              {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+              {FORM_STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
 
             <button disabled={createForm.processing} className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50">
@@ -233,10 +250,36 @@ export default function Index({ payments, filters, stats, clients, engagements, 
               {PROVIDER_OPTIONS.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
             <select value={editForm.data.status} onChange={(e) => editForm.setData("status", e.target.value)} className={fieldClass}>
-              {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+              {(editing?.status === "refunded" ? STATUS_OPTIONS : FORM_STATUS_OPTIONS).map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
             <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50">
               {editForm.processing ? "Saving…" : "Save changes"}
+            </button>
+          </form>
+        </Modal>
+      )}
+
+      {refunding && (
+        <Modal title={`Refund ${refunding.reference}`} onClose={() => setRefunding(null)}>
+          <form onSubmit={submitRefund} className="space-y-3">
+            <p className="text-[13px] text-[#0A1F1C]/70">
+              This marks the ₦{Number(refunding.amount).toLocaleString()} payment as refunded, and the order it paid will read
+              “Refunded” instead of “Paid”. It does not send any money back — return the funds to the client yourself.
+            </p>
+            <textarea
+              rows={3}
+              maxLength={500}
+              placeholder="Reason (optional)"
+              value={refundForm.data.reason}
+              onChange={(e) => refundForm.setData("reason", e.target.value)}
+              className={fieldClass}
+            />
+            {refundForm.errors.reason && <p className="text-[13px] text-[#B3401F]">{refundForm.errors.reason}</p>}
+            {(refundForm.errors as Record<string, string>).payment && (
+              <p className="text-[13px] text-[#B3401F]">{(refundForm.errors as Record<string, string>).payment}</p>
+            )}
+            <button disabled={refundForm.processing} className="w-full rounded-lg bg-[#B3401F] py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50 md:py-2 md:text-[13.5px]">
+              {refundForm.processing ? "Refunding…" : "Refund payment"}
             </button>
           </form>
         </Modal>

@@ -11,6 +11,7 @@ use App\Models\JobAssignmentReport;
 use App\Models\ServiceOrder;
 use App\Models\Vendor;
 use App\Models\VendorPayment;
+use App\Support\VendorJobs;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -48,33 +49,14 @@ class VendorJobController extends Controller
 
         abort_if(! $vendor, 403, 'No vendor profile is linked to this account.');
 
-        return Inertia::render('admin/dashboards/vendor-jobs', [
-            'jobs' => $vendor->jobAssignments()
-                // Only what the vendor needs to identify and act on their
-                // own job — client name + reference for context, plus
-                // whatever operational detail the job type carries
-                // (e.g. ServiceOrder.details holds the domain/server for
-                // a hosting job). Deliberately NOT selecting
-                // amount/paid/notes/advisor_id — those are internal
-                // billing/staffing columns, irrelevant to doing the job
-                // and not this vendor's business. This relation is
-                // already scoped to *this* vendor's own JobAssignments
-                // via $vendor->jobAssignments() above, so there's no
-                // cross-vendor or cross-client leakage risk here — this
-                // is purely about trimming irrelevant columns.
-                ->with(['assignable' => function ($morphTo) {
-                    $morphTo->constrain([
-                        Engagement::class => fn ($q) => $q
-                            ->select('id', 'reference', 'client_id', 'sla_status')
-                            ->with('client:id,name'),
-                        ServiceOrder::class => fn ($q) => $q
-                            ->select('id', 'reference', 'client_id', 'service_id', 'status', 'details')
-                            ->with(['client:id,name', 'service:id,name']),
-                    ]);
-                }])
-                ->latest()
-                ->get(),
-        ]);
+        // Search / filter / sort / paging happen in VendorJobs::listing so
+        // the page only ever receives one page of rows (same approach as
+        // AdvisorCaseController::index). Rows are explicit arrays — no
+        // internal billing/staffing columns reach the browser.
+        return Inertia::render(
+            'admin/dashboards/vendor-jobs',
+            VendorJobs::listing($vendor, $request->only(['q', 'status', 'sort', 'page']))
+        );
     }
 
     public function show(Request $request, JobAssignment $jobAssignment): Response

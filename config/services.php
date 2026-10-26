@@ -41,9 +41,30 @@ return [
         'api_key' => env('PREMBLY_API_KEY'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | CAC VAS (name search driver: 'vas_premium')
+    |--------------------------------------------------------------------------
+    |
+    | CAC's own Value Added Services API. Used by App\Services\VasPremiumService
+    | for business-name availability via Open Search > Company Search
+    | (POST /api/vas/validation/open-search/company), authenticated with an
+    | `X_API_KEY` header. Base URLs: production https://vasapp.cac.gov.ng,
+    | staging https://vasapp.oasisproducts.ng (each has its own API key).
+    |
+    | `search_type` is how the name is matched: PREFIX, CONTAINS or SUFFIX.
+    | Calls are billed against your VAS balance (an empty balance returns a
+    | 403, which the driver records as a failed search).
+    |
+    */
     'cac_vas' => [
         'base_url' => env('CAC_VAS_BASE_URL'),
         'api_key' => env('CAC_VAS_API_KEY'),
+        'search_path' => env('CAC_VAS_SEARCH_PATH', '/api/vas/validation/open-search/company'),
+        'search_type' => env('CAC_VAS_SEARCH_TYPE', 'PREFIX'),
+        'auth_header' => env('CAC_VAS_AUTH_HEADER', 'X_API_KEY'),
+        'auth_scheme' => env('CAC_VAS_AUTH_SCHEME', ''),
+        'timeout' => (int) env('CAC_VAS_TIMEOUT', 15),
     ],
     'mono' => [
         'base_url' => env('MONO_BASE_URL', 'https://api.withmono.com'),
@@ -84,13 +105,23 @@ return [
     |--------------------------------------------------------------------------
     |
     | Which API powers the business-name availability check: 'prembly',
-    | 'mono', or 'interswitch'. Bound in CacNameSearchServiceProvider — see
+    | 'mono', 'interswitch' or 'vas_premium'. Bound in CacNameSearchServiceProvider — see
     | that file for how this value resolves to a concrete
     | App\Contracts\CacNameSearchProvider.
     |
     */
     'cac_name_search' => [
         'driver' => env('CAC_NAME_SEARCH_DRIVER', 'prembly'),
+
+        // Free searches per visitor on the public name-search widgets
+        // before they're asked to buy a package that includes name
+        // registration (see App\Support\NameSearchQuota).
+        'free_limit' => (int) env('CAC_FREE_SEARCH_LIMIT', 2),
+
+        // Ceiling on the order wizard's own name searches per visitor per
+        // 24h. Those are exempt from the free limit (the guest is buying),
+        // so this only stops the wizard being used as a free search tool.
+        'checkout_daily_limit' => (int) env('CAC_CHECKOUT_DAILY_LIMIT', 15),
     ],
 
     'namecheap' => [

@@ -39,6 +39,7 @@ type FilingOrder = {
   sub_status: string | null;
   amount: number | string | null;
   paid: boolean;
+  refunded?: boolean;
   documents_required: number;
   documents_uploaded: number;
 };
@@ -90,6 +91,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function filingPayment(order: FilingOrder): string {
+  if (order.refunded) return "Refunded";
   if (order.paid) return "Paid";
   if (order.status === "cancelled") return "Cancelled";
   if (order.amount == null) return "Awaiting quote";

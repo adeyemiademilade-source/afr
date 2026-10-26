@@ -47,6 +47,8 @@ class QuoteRequestController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        \App\Support\Attention::flag($requests);
+
         return Inertia::render('admin/quote-requests/Index', [
             'requests' => $requests,
             'filters' => $filters,

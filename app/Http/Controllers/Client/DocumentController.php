@@ -18,7 +18,7 @@ class DocumentController extends Controller
         $validated = $request->validate([
             'documentable_type' => ['required', 'string', 'in:' . implode(',', array_keys(Document::DOCUMENTABLE_TYPES))],
             'documentable_id' => ['required', 'integer'],
-            'type' => ['required', 'string'],
+            'type' => ['required', 'string', 'max:255'],
             // Free-text label for a client-added extra (type 'other'),
             // same field the order wizard's "+" button sends.
             'description' => ['nullable', 'string', 'max:500'],

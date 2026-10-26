@@ -19,11 +19,30 @@ namespace App\Support;
  *
  * Two questions are "the same" when their labels match (ignoring case and
  * punctuation), or their keys match AND they are the same kind of field
- * (same type and options) — a shared key with a different shape (say a
- * free-text "size" vs a select "size") is deliberately kept visible.
+ * (same type and options) AND the key is one of SHARED_KEYS — the
+ * identity/contact fields the intake forms deliberately reuse across
+ * services. A shared key with a different shape (say a free-text "size"
+ * vs a select "size") is kept visible, and so is a generic key that
+ * merely happens to repeat with different wording ("declaration",
+ * "terms_acknowledgement", "constraints" ...): those are different
+ * questions, and collapsing them showed the client another service's
+ * question (and copied its answer — even a consent tick — into the
+ * hidden one). Consent checkboxes only ever dedupe on identical wording.
  */
 class IntakeDedupe
 {
+    /**
+     * Keys that mean the same thing on every form that uses them, so a
+     * differently-worded copy ("Contact person" vs "Full name") is still
+     * the same question.
+     */
+    public const SHARED_KEYS = [
+        'full_name', 'email', 'phone', 'preferred_contact',
+        'business_name', 'cac_rc_number', 'business_address',
+        'nature_of_business', 'business_activity', 'business_description',
+        'employee_count',
+    ];
+
     /**
      * @param  array<int, array<string, mixed>>  $packageQuestions  the package's resolved questions ([] when none)
      * @param  array<int, array<int, array<string, mixed>>>  $orderQuestions  service order id => that order's questions, in display order
@@ -104,11 +123,18 @@ class IntakeDedupe
         }
 
         $key = $question['key'] ?? null;
-        if ($key !== null && isset($byKey[$key])) {
-            return $byKey[$key]['*'] ?? $byKey[$key][self::shape($question)] ?? null;
+        if ($key === null || ! isset($byKey[$key])) {
+            return null;
         }
 
-        return null;
+        // Headline fields (proposed_name / proposed_domain) always win.
+        if (isset($byKey[$key]['*'])) {
+            return $byKey[$key]['*'];
+        }
+
+        return self::keyIsShared($question)
+            ? ($byKey[$key][self::shape($question)] ?? null)
+            : null;
     }
 
     protected static function register(array $question, array $source, array &$byLabel, array &$byKey): void
@@ -120,6 +146,13 @@ class IntakeDedupe
         if (($key = $question['key'] ?? null) !== null) {
             $byKey[$key][self::shape($question)] ??= $source;
         }
+    }
+
+    /** May this question be matched to an earlier one by key alone (i.e. despite different wording)? */
+    protected static function keyIsShared(array $question): bool
+    {
+        return ($question['type'] ?? 'text') !== 'checkbox'
+            && in_array($question['key'] ?? null, self::SHARED_KEYS, true);
     }
 
     protected static function labelSig(string $label): string

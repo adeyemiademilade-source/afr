@@ -5,6 +5,8 @@ import Modal from "@/components/admin/modal";
 import { FloatingInput, FloatingSelect, FloatingTextarea } from "@/components/admin/floating-field";
 import StatusBadge from "@/components/admin/status-badge";
 import ActivityTimeline, { type ActivityItem } from "@/components/admin/activity-timeline";
+import CaseDiscussion, { type DiscussionFiling, type DiscussionMessage } from "@/components/admin/case-discussion";
+import RequestDocumentForm, { type DocumentRequestItem } from "@/components/admin/request-document-form";
 import { Pencil, Trash2, Truck } from "lucide-react";
 import { documentTypeLabel } from "@/lib/document-requirements";
 import OrderIntakeCard, { type IntakeRow } from "@/components/client/order-intake-card";
@@ -68,7 +70,7 @@ interface Payment {
   status: string;
   provider: string;
   amount?: number;
-  meta?: { submitted_transaction_ref?: string };
+  meta?: { submitted_transaction_ref?: string; proof?: { original_filename?: string } };
 }
 
 interface DocumentItem {
@@ -105,6 +107,7 @@ interface FilingOrder {
   sub_status: string | null;
   amount: number | string | null;
   paid: boolean;
+  refunded?: boolean;
   notes: string | null;
   service?: { id: number; name: string };
   advisor?: { id: number; user?: { id: number; name: string } } | null;
@@ -133,6 +136,7 @@ interface Engagement {
   sla_status: string;
   amount: number | string;
   paid: boolean;
+  refunded?: boolean;
   notes: string | null;
   created_at: string;
   documents_required: number;
@@ -157,6 +161,13 @@ interface ShowProps {
   comment_threads: CommentThreadData[];
   // Audit trail — empty for vendors (admin/staff only, server-side).
   activity?: ActivityItem[];
+  // Internal discussion with the advisors on the case — admin/staff only (can_discuss).
+  can_discuss?: boolean;
+  discussion?: DiscussionMessage[];
+  discussion_filings?: DiscussionFiling[];
+  // Documents asked of the client and still unanswered — admin/staff only (can_request_documents).
+  can_request_documents?: boolean;
+  document_requests?: DocumentRequestItem[];
   advisors: AdvisorOption[];
   vendors: VendorOption[];
 }
@@ -184,7 +195,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export default function Show({ engagement, intake, comment_threads, activity = [], advisors, vendors }: ShowProps) {
+export default function Show({ engagement, intake, comment_threads, activity = [], can_discuss = false, discussion = [], discussion_filings = [], can_request_documents = false, document_requests = [], advisors, vendors }: ShowProps) {
   const [editing, setEditing] = useState(false);
   const [assigning, setAssigning] = useState(false);
 
@@ -341,7 +352,7 @@ export default function Show({ engagement, intake, comment_threads, activity = [
             </div>
           )}
 
-          {!engagement.paid && !anyUnpricedFiling && (
+          {!engagement.paid && !engagement.refunded && !anyUnpricedFiling && (
             <div className="mb-6 rounded-xl border border-[#0A1F1C]/8 p-4">
               <div className="mb-3 text-[13px] font-semibold text-[#0A1F1C]/70">
                 Awaiting payment — {naira(engagement.amount)} due.
@@ -356,6 +367,19 @@ export default function Show({ engagement, intake, comment_threads, activity = [
                     {pendingPayment.provider !== "paystack" && (
                       <p className="mt-1 text-[12px] text-[#0A1F1C]/50">
                         Ref submitted: {pendingPayment.meta?.submitted_transaction_ref ?? "—"}
+                        {" · "}
+                        {pendingPayment.meta?.proof ? (
+                          <a
+                            href={route("admin.payments.proof", pendingPayment.id)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-semibold text-[#373461] hover:underline"
+                          >
+                            View proof of payment
+                          </a>
+                        ) : (
+                          <span className="font-semibold text-[#B3401F]">No proof of payment uploaded</span>
+                        )}
                       </p>
                     )}
                   </div>
@@ -371,6 +395,15 @@ export default function Show({ engagement, intake, comment_threads, activity = [
               ) : (
                 <p className="text-[13px] text-[#0A1F1C]/50">No payment has been submitted for this order yet.</p>
               )}
+            </div>
+          )}
+
+          {engagement.refunded && (
+            <div className="mb-6 rounded-xl border border-[#0A1F1C]/8 p-4">
+              <span className="text-[13px] font-semibold text-[#8A6D1D]">Refunded</span>
+              <p className="mt-1 text-[12px] text-[#0A1F1C]/50">
+                The payment for this order was refunded. It is not payable again; record a new payment if the client pays again.
+              </p>
             </div>
           )}
 
@@ -452,7 +485,7 @@ export default function Show({ engagement, intake, comment_threads, activity = [
                     <p className="text-[11px] text-[#0A1F1C]/40">
                       {so.reference} · {so.advisor?.user?.name ?? "Not assigned"} ·{" "}
                       {so.amount == null ? "Awaiting quote" : naira(so.amount)}
-                      {so.paid ? " · Paid" : ""}
+                      {so.paid ? " · Paid" : so.refunded ? " · Refunded" : ""}
                       {so.sub_status ? ` · ${so.sub_status.replace(/_/g, " ")}` : ""}
                     </p>
                   </div>
@@ -630,6 +663,31 @@ export default function Show({ engagement, intake, comment_threads, activity = [
           <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-4 md:p-6">
             <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Notes</div>
             <p className="mt-1 text-[14px] text-[#0A1F1C]/80">{engagement.notes}</p>
+          </div>
+        )}
+
+        {can_request_documents && (
+          <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-4 md:p-6">
+            <div className="mb-1 text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Documents from the client</div>
+            <p className="text-[12.5px] text-[#0A1F1C]/55">
+              Ask for something that isn&apos;t one of the standard slots. The client is notified and uploads it from their order page.
+            </p>
+            <RequestDocumentForm
+              url={`/admin/engagements/${engagement.id}/document-requests`}
+              filings={discussion_filings}
+              requests={document_requests}
+            />
+          </div>
+        )}
+
+        {can_discuss && (
+          <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-4 md:p-6">
+            <div className="mb-3 text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Discussion with the advisors</div>
+            <CaseDiscussion
+              messages={discussion}
+              postUrl={`/admin/engagements/${engagement.id}/discussion`}
+              filings={discussion_filings}
+            />
           </div>
         )}
 

@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class ComplianceObligation extends Model
 {
+    use \App\Models\Concerns\FlagsAttention;
+
     use HasFactory, HasReference, SoftDeletes;
 
     protected $fillable = [
@@ -60,5 +62,20 @@ class ComplianceObligation extends Model
     public function serviceOrder(): BelongsTo
     {
         return $this->belongsTo(ServiceOrder::class);
+    }
+
+    /** Staff "needs attention" rule — see FlagsAttention. */
+    public function attentionReason(): ?string
+    {
+        return match ($this->attributes['status'] ?? null) {
+            'overdue' => 'Overdue',
+            'due_soon' => 'Due soon',
+            default => null,
+        };
+    }
+
+    public function scopeNeedsAttention($query)
+    {
+        return $query->whereIn('status', ['overdue', 'due_soon']);
     }
 }

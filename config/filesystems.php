@@ -47,6 +47,22 @@ return [
             'report' => false,
         ],
 
+        // Publicly viewable uploads (team photos, article images). Lives
+        // inside the web-served folder instead of behind the
+        // public/storage symlink, so it works on hosts where the symlink
+        // can't be served. Locally it resolves to public/uploads. On a
+        // host whose document root is not Laravel's public/ folder (e.g.
+        // cPanel public_html), set UPLOADS_PATH in .env to the served
+        // folder's uploads directory, e.g. /home/USER/public_html/uploads.
+        'uploads' => [
+            'driver' => 'local',
+            'root' => env('UPLOADS_PATH', public_path('uploads')),
+            'url' => '/uploads',
+            'visibility' => 'public',
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

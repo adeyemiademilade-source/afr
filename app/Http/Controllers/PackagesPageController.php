@@ -109,9 +109,21 @@ class PackagesPageController extends Controller
     public static function activeServices(): Collection
     {
         return Service::where('is_active', true)
-            ->with('serviceType:id,name,slug,description,sort_order,intake_schema')
+            ->with([
+                // service_phase_id + the nested servicePhase let the dropdown
+                // list a type directly under its primary category when its
+                // services have no explicit service group (see buildPhases()).
+                'serviceType:id,name,slug,description,sort_order,intake_schema,service_phase_id',
+                'serviceType.servicePhase:id,name,slug,tagline,description,accent,is_active,sort_order',
+                // START / OPERATE / GROW nav tree for the Services dropdown
+                // (service-drop-down.jsx). service_phase_id must stay
+                // selected on the group — Eloquent needs it to attach the
+                // nested servicePhase relation.
+                'serviceGroup:id,service_phase_id,name,slug,description,is_active,sort_order',
+                'serviceGroup.servicePhase:id,name,slug,tagline,description,accent,is_active,sort_order',
+            ])
             ->orderBy('sort_order')
             ->orderBy('name')
-            ->get(['id', 'reference', 'name', 'slug', 'icon', 'description', 'detailed_description', 'price', 'service_type_id', 'intake_schema', 'search_override', 'page_extras']);
+            ->get(['id', 'reference', 'name', 'slug', 'icon', 'description', 'detailed_description', 'price', 'service_type_id', 'service_group_id', 'group_sort_order', 'intake_schema', 'search_override', 'page_extras']);
     }
 }

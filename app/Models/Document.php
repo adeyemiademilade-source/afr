@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Document extends Model
 {
+    use \App\Models\Concerns\FlagsAttention;
+
     use HasFactory, HasReference, SoftDeletes;
 
     protected $fillable = [
@@ -104,5 +106,16 @@ class Document extends Model
     public function uploadedByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by_user_id');
+    }
+
+    /** Staff "needs attention" rule — see FlagsAttention. */
+    public function attentionReason(): ?string
+    {
+        return ($this->attributes['status'] ?? null) === 'pending' ? 'Awaiting review' : null;
+    }
+
+    public function scopeNeedsAttention($query)
+    {
+        return $query->where('status', 'pending');
     }
 }

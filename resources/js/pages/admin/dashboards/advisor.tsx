@@ -352,7 +352,7 @@ export default function AdvisorDashboard(props: Partial<AdvisorDashboardProps>) 
       ? "Your profile was not approved. Update it and resubmit for review."
       : advisor.verification_status === "pending" && advisor.profile_complete
         ? "Your profile is awaiting admin verification."
-        : "Complete your profile — title, department, location, bio and photo — so admin can verify you.";
+        : "Complete your profile — title, department, location, bio, photo and your CV/certification — so admin can verify you.";
 
   return (
     <>
@@ -371,6 +371,14 @@ export default function AdvisorDashboard(props: Partial<AdvisorDashboardProps>) 
           {new Date().toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
         </div>
       </div>
+
+      {/* Agent account admin hasn't added as an advisor yet */}
+      {!advisor && (
+        <div className="mb-4 flex items-center gap-2.5 rounded-2xl bg-[#FBF3E1] px-4 py-3 text-[12.5px] font-medium text-[#8A6D1D] md:mb-5 md:text-[13px]">
+          <IdCard size={16} className="shrink-0" />
+          Your advisor account is being set up by admin. You'll be asked to complete your profile once it's ready.
+        </div>
+      )}
 
       {/* Profile / verification nudge */}
       {profileNeedsWork && profileMessage && (

@@ -54,6 +54,8 @@ interface Attention {
   compliance_overdue: number;
   compliance_due_soon: number;
   vendors_pending_verification: number;
+  advisors_pending_verification: number;
+  agents_awaiting_setup: number;
   quote_requests_pending: number;
   unpaid_orders: number;
   vendor_payments_disputed: number;
@@ -551,6 +553,8 @@ const DEFAULT_ATTENTION: Attention = {
   compliance_overdue: 0,
   compliance_due_soon: 0,
   vendors_pending_verification: 0,
+  advisors_pending_verification: 0,
+  agents_awaiting_setup: 0,
   quote_requests_pending: 0,
   unpaid_orders: 0,
   vendor_payments_disputed: 0,
@@ -590,6 +594,8 @@ export default function Dashboard(props: Partial<DashboardProps>) {
     { label: "Compliance obligations overdue", count: attention.compliance_overdue, href: route("admin.compliance-obligations.index"), tone: "red" },
     { label: "Compliance due soon", count: attention.compliance_due_soon, href: route("admin.compliance-obligations.index"), tone: "gold" },
     { label: "Vendors awaiting verification", count: attention.vendors_pending_verification, href: route("admin.vendors.index"), tone: "gold" },
+    { label: "Advisor accounts awaiting setup", count: attention.agents_awaiting_setup, href: route("admin.advisors.index"), tone: "gold" },
+    { label: "Advisors awaiting verification", count: attention.advisors_pending_verification, href: route("admin.advisors.index"), tone: "gold" },
     { label: "Quote requests pending", count: attention.quote_requests_pending, href: route("admin.quote-requests.index"), tone: "gold" },
     { label: "Unpaid service orders", count: attention.unpaid_orders, href: route("admin.service-orders.index"), tone: "red" },
     { label: "Vendor payments disputed", count: attention.vendor_payments_disputed, href: route("admin.vendors.index"), tone: "red" },

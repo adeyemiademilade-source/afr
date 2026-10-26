@@ -1,10 +1,13 @@
-import { router, useForm } from "@inertiajs/react";
-import { FormEvent, ReactNode, useMemo, useState } from "react";
+import { router, useForm, usePage } from "@inertiajs/react";
+import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { route } from "ziggy-js";
 import * as Icons from "lucide-react";
 import { Package as PackageIcon, LucideIcon, Building2, ListChecks, Palette, MapPin, Megaphone, Check, Globe, Server, Zap, Crown } from "lucide-react";
 import DomainSearchField, { DomainSearchResult } from "@/components/client/domain-search-field";
 import CacNameSearchField, { CacNameSearchResult } from "@/components/client/cac-name-search-field";
+import { IntakeQuestionList } from "@/components/intake/intake-field";
+import { IntakeProgress } from "@/components/intake/intake-progress";
+import { IntakeQuestion, PrefillContext, applyPrefill, dropHiddenAnswers, missingRequired, segmentQuestions } from "@/lib/intake-questions";
 
 /**
  * The step-by-step "what do you need / choose one / review" flow —
@@ -42,13 +45,6 @@ function resolveIcon(name: string | null | undefined): LucideIcon {
   if (!name) return PackageIcon;
   const icon = (Icons as unknown as Record<string, LucideIcon>)[name];
   return icon ?? PackageIcon;
-}
-
-interface IntakeQuestion {
-  key: string;
-  label: string;
-  type: "text" | "textarea" | "select";
-  options?: string[];
 }
 
 interface IntakeRequiredDocument {
@@ -686,7 +682,39 @@ export function OrderWizard({ packages, services, engagements, preselect, resume
     return Array.from(groups.entries()).sort(([a], [b]) => a.localeCompare(b));
   }, [track, filteredCatalog]);
 
-  const intakeQuestions = selected?.intake_questions ?? [];
+  const intakeQuestions: IntakeQuestion[] = selected?.intake_questions ?? [];
+
+  // Pre-fill (still editable) name/email/phone from the client's account and
+  // business name / domain from the search step they just completed. Keys the
+  // client has typed in (or cleared) are never refilled.
+  const authUser = (usePage().props.auth as { user?: PrefillContext["user"] } | undefined)?.user ?? null;
+  const touchedAnswers = useRef<Set<string>>(new Set());
+  const onQuestionStep = (step === "questions" && track === "service") || (step === "package-questions" && track === "package");
+  useEffect(() => {
+    if (!onQuestionStep || intakeQuestions.length === 0) return;
+    setAnswers((prev) =>
+      applyPrefill(
+        intakeQuestions,
+        prev,
+        { user: authUser, proposedName, proposedDomain },
+        touchedAnswers.current
+      )
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onQuestionStep, selected?.id, proposedName, proposedDomain]);
+
+  const missingAnswers = onQuestionStep ? missingRequired(intakeQuestions, answers) : [];
+
+  // Long forms are shown one section at a time (progress bar + Back/Next);
+  // documents ride on the last section. Forms without sections stay on one page.
+  const [questionSegment, setQuestionSegment] = useState(0);
+  useEffect(() => setQuestionSegment(0), [selected?.id, onQuestionStep]);
+  const questionSegments = onQuestionStep ? segmentQuestions(intakeQuestions, answers) : [];
+  const segmentTotal = Math.max(questionSegments.length, 1);
+  const segmentIndex = Math.min(questionSegment, segmentTotal - 1);
+  const currentSegment = questionSegments[segmentIndex];
+  const onLastSegment = segmentIndex >= segmentTotal - 1;
+  const missingInSegment = currentSegment ? missingRequired(currentSegment.questions, answers) : [];
 
   // Real pricing + copy for the 'hosting_plan' intake question, matched
   // off the same `services` prop this component already receives — see
@@ -883,6 +911,7 @@ export function OrderWizard({ packages, services, engagements, preselect, resume
   }
 
   function setAnswer(key: string, value: string) {
+    touchedAnswers.current.add(key);
     setAnswers((prev) => ({ ...prev, [key]: value }));
   }
 
@@ -970,7 +999,8 @@ export function OrderWizard({ packages, services, engagements, preselect, resume
       // own dedicated, independently-verified columns for those (see
       // verifyNameSearch()/verifyDomainSearch()), so `answers` only ever
       // carries the package's OWN intake_questions.
-      if (Object.keys(answers).length > 0) payload.answers = answers;
+      const packageAnswers = dropHiddenAnswers(intakeQuestions, answers);
+      if (Object.keys(packageAnswers).length > 0) payload.answers = packageAnswers;
 
       const attachedPackageDocuments = documents.filter((d) => d.file);
       if (attachedPackageDocuments.length > 0) {
@@ -983,6 +1013,14 @@ export function OrderWizard({ packages, services, engagements, preselect, resume
     } else {
       payload.service_id = selected.id;
       if (form.data.engagement_id) payload.engagement_id = form.data.engagement_id;
+      // A registration service's name check: send its id so the server can
+      // verify it and record it on the order (details.cac_name_search_id).
+      // That record is what makes this order count as "name searched and
+      // paid for" for the free-search allowance; the "I already have a name"
+      // path has no search to record.
+      if (searchKind === "name" && nameSearchChoice !== "own" && cacResult) {
+        payload.cac_name_search_id = cacResult.id;
+      }
 
       // ServiceOrder still has no proposed_name/cac_name_search_id
       // columns the way Engagement does — see the StepKey comment
@@ -995,7 +1033,7 @@ export function OrderWizard({ packages, services, engagements, preselect, resume
       // order sees exactly what name/domain the client wants, same trust
       // level as every other intake answer, just not independently
       // re-verified server-side the way a package's is.
-      const finalAnswers = { ...answers };
+      const finalAnswers = { ...dropHiddenAnswers(intakeQuestions, answers) };
       if (searchKind === "name" && proposedName.trim()) {
         finalAnswers.proposed_name = proposedName.trim();
       } else if (searchKind === "domain" && proposedDomain.trim()) {
@@ -1223,88 +1261,71 @@ export function OrderWizard({ packages, services, engagements, preselect, resume
                   re-attach any documents below before continuing.
                 </p>
               )}
+              {segmentTotal > 1 && (
+                <div className="mb-5">
+                  <IntakeProgress current={segmentIndex} total={segmentTotal} group={selected.name} title={currentSegment?.title} />
+                </div>
+              )}
               <div className="mb-5 space-y-4">
-                {intakeQuestions.map((q) => (
-                  <div key={q.key}>
-                    <label className="mb-1 block text-[13px] font-medium text-[#0A1F1C]/70">{q.label}</label>
-                    {q.type === "textarea" ? (
-                      <textarea
-                        value={answers[q.key] ?? ""}
-                        onChange={(e) => setAnswer(q.key, e.target.value)}
-                        rows={3}
-                        className="w-full rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13.5px] outline-none focus:border-[#373461]"
-                      />
-                    ) : q.type === "select" && q.key === "hosting_plan" ? (
+                <IntakeQuestionList
+                  questions={currentSegment ? currentSegment.questions : []}
+                  answers={answers}
+                  onChange={setAnswer}
+                  variant="wizard"
+                  hideSections
+                  renderOverride={(q) =>
+                    q.type === "select" && q.key === "hosting_plan" ? (
                       <div className="grid gap-3 sm:grid-cols-3">
-                        {hostingPlanOptions.map((plan) => {
-                          const Icon = plan.icon;
-                          const isSelected = answers[q.key] === plan.value;
-                          return (
-                            <button
-                              key={plan.value}
-                              type="button"
-                              onClick={() => setAnswer(q.key, plan.value)}
-                              className={`relative flex flex-col items-start gap-2.5 rounded-2xl border p-4 pt-5 text-left transition-all ${
-                                isSelected
-                                  ? "border-[#373461] bg-gradient-to-b from-[#373461]/[0.06] to-transparent shadow-lg shadow-[#373461]/10 ring-1 ring-[#373461]/25"
-                                  : "border-[#0A1F1C]/10 hover:border-[#373461]/30 hover:bg-[#373461]/[0.02]"
-                              }`}
-                            >
-                              {plan.badge && (
-                                <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#D4A954] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#0A1F1C] shadow-sm shadow-black/10">
-                                  {plan.badge}
-                                </span>
-                              )}
-                              <div className="flex w-full items-start justify-between">
-                                <div
-                                  className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
-                                    isSelected ? "bg-[#373461] text-white" : "bg-[#373461]/8 text-[#373461]"
-                                  }`}
-                                >
-                                  <Icon size={17} />
+                          {hostingPlanOptions.map((plan) => {
+                            const Icon = plan.icon;
+                            const isSelected = answers[q.key] === plan.value;
+                            return (
+                              <button
+                                key={plan.value}
+                                type="button"
+                                onClick={() => setAnswer(q.key, plan.value)}
+                                className={`relative flex flex-col items-start gap-2.5 rounded-2xl border p-4 pt-5 text-left transition-all ${
+                                  isSelected
+                                    ? "border-[#373461] bg-gradient-to-b from-[#373461]/[0.06] to-transparent shadow-lg shadow-[#373461]/10 ring-1 ring-[#373461]/25"
+                                    : "border-[#0A1F1C]/10 hover:border-[#373461]/30 hover:bg-[#373461]/[0.02]"
+                                }`}
+                              >
+                                {plan.badge && (
+                                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#D4A954] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#0A1F1C] shadow-sm shadow-black/10">
+                                    {plan.badge}
+                                  </span>
+                                )}
+                                <div className="flex w-full items-start justify-between">
+                                  <div
+                                    className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
+                                      isSelected ? "bg-[#373461] text-white" : "bg-[#373461]/8 text-[#373461]"
+                                    }`}
+                                  >
+                                    <Icon size={17} />
+                                  </div>
+                                  <span
+                                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                                      isSelected ? "border-[#373461] bg-[#373461]" : "border-[#0A1F1C]/20"
+                                    }`}
+                                  >
+                                    {isSelected && <Check size={12} className="text-white" strokeWidth={3} />}
+                                  </span>
                                 </div>
-                                <span
-                                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                                    isSelected ? "border-[#373461] bg-[#373461]" : "border-[#0A1F1C]/20"
-                                  }`}
-                                >
-                                  {isSelected && <Check size={12} className="text-white" strokeWidth={3} />}
-                                </span>
-                              </div>
-                              <div className="text-[14px] font-semibold text-[#0A1F1C]">{plan.value}</div>
-                              <div className="text-[18px] font-bold tracking-tight text-[#373461]">
-                                {plan.price == null ? "Custom" : `₦${Number(plan.price).toLocaleString()}`}
-                              </div>
-                              <p className="text-[12px] leading-snug text-[#0A1F1C]/50">{plan.description}</p>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : q.type === "select" ? (
-                      <select
-                        value={answers[q.key] ?? ""}
-                        onChange={(e) => setAnswer(q.key, e.target.value)}
-                        className="w-full rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13.5px] outline-none focus:border-[#373461]"
-                      >
-                        <option value="">Select…</option>
-                        {(q.options ?? []).map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        type="text"
-                        value={answers[q.key] ?? ""}
-                        onChange={(e) => setAnswer(q.key, e.target.value)}
-                        className="w-full rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13.5px] outline-none focus:border-[#373461]"
-                      />
-                    )}
-                  </div>
-                ))}
+                                <div className="text-[14px] font-semibold text-[#0A1F1C]">{plan.value}</div>
+                                <div className="text-[18px] font-bold tracking-tight text-[#373461]">
+                                  {plan.price == null ? "Custom" : `₦${Number(plan.price).toLocaleString()}`}
+                                </div>
+                                <p className="text-[12px] leading-snug text-[#0A1F1C]/50">{plan.description}</p>
+                              </button>
+                            );
+                          })}
+                        </div>
+                    ) : null
+                  }
+                />
               </div>
 
+              {onLastSegment && (
               <div className="mb-5">
                   <div className="mb-2 text-[13px] font-medium text-[#0A1F1C]/70">Documents</div>
                   <div className="space-y-3">
@@ -1351,21 +1372,43 @@ export function OrderWizard({ packages, services, engagements, preselect, resume
                     + Add another document
                   </button>
               </div>
+              )}
 
               <div className="flex justify-between">
                 <button
-                  onClick={() => setStep(searchKind ? "name-search" : "catalog")}
+                  onClick={() =>
+                    segmentIndex > 0 ? setQuestionSegment(segmentIndex - 1) : setStep(searchKind ? "name-search" : "catalog")
+                  }
                   className="text-[13px] font-semibold text-[#0A1F1C]/50 hover:text-[#0A1F1C]"
                 >
                   ← Back
                 </button>
-                <button
-                  onClick={() => setStep("review")}
-                  className="rounded-lg bg-[#373461] px-4 py-2 text-[13px] font-semibold text-white"
-                >
-                  Continue
-                </button>
+                {onLastSegment ? (
+                  <button
+                    onClick={() => setStep("review")}
+                    disabled={missingAnswers.length > 0}
+                    className="rounded-lg bg-[#373461] px-4 py-2 text-[13px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Continue
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setQuestionSegment(segmentIndex + 1)}
+                    disabled={missingInSegment.length > 0}
+                    className="rounded-lg bg-[#373461] px-4 py-2 text-[13px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                )}
               </div>
+              {(onLastSegment ? missingAnswers : missingInSegment).length > 0 && (
+                <p className="mt-2 text-right text-[12px] text-[#B3401F]">
+                  Still needed: {(onLastSegment ? missingAnswers : missingInSegment).slice(0, 4).map((q) => q.label).join("; ")}
+                  {(onLastSegment ? missingAnswers : missingInSegment).length > 4
+                    ? ` and ${(onLastSegment ? missingAnswers : missingInSegment).length - 4} more`
+                    : ""}
+                </p>
+              )}
             </div>
           )}
 

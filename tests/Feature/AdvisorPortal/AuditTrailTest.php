@@ -126,6 +126,62 @@ class AuditTrailTest extends AdvisorPortalTestCase
         $this->assertSame(['from' => 'pending_payment', 'to' => 'in_progress'], $status->properties);
     }
 
+    public function test_a_refund_is_recorded_against_the_filing_and_names_who_did_it(): void
+    {
+        $advisor = $this->makeAdvisor();
+        $case = $this->makeEngagement(null, $advisor);
+        $filing = $this->makeOrder(['engagement' => $case, 'advisor_id' => $advisor->id]);
+        $admin = $this->makeUser('admin');
+
+        // What Payment::refund() does to each order it covers.
+        $this->actingAs($admin);
+        $filing->update(['paid' => false, 'refunded_at' => now()]);
+
+        $row = $this->rows($filing, 'payment_refunded')->last();
+
+        $this->assertNotNull($row);
+        $this->assertSame($admin->id, (int) $row->actor_user_id);
+        $this->assertSame('admin', $row->actor_role);
+        $this->assertSame($case->id, (int) $row->engagement_id);
+        $this->assertSame('Payment refunded — marked unpaid again', $row->summary);
+        // The refund reason lives on the payment, not on a row advisors can read.
+        $this->assertNull($row->properties);
+    }
+
+    public function test_going_unpaid_without_a_refund_stamp_is_not_reported_as_a_refund(): void
+    {
+        $order = $this->makeOrder();
+
+        $order->update(['paid' => false]);
+        $this->assertCount(0, $this->rows($order, 'payment_refunded'));
+
+        // Later edits to an already-refunded order don't repeat the row either.
+        $order->update(['refunded_at' => now()]);
+        $order->update(['notes' => 'Waiting on the client']);
+
+        $this->assertCount(1, $this->rows($order, 'payment_refunded'));
+    }
+
+    public function test_a_partial_advisor_sees_the_refund_on_their_own_filing_only(): void
+    {
+        $owner = $this->makeAdvisor();
+        $partial = $this->makeAdvisor();
+        $case = $this->makeEngagement(null, $owner);
+        $mine = $this->makeOrder(['engagement' => $case, 'advisor_id' => $partial->id]);
+        $notMine = $this->makeOrder(['engagement' => $case, 'advisor_id' => $owner->id]);
+
+        $mine->update(['paid' => false, 'refunded_at' => now()]);
+        $notMine->update(['paid' => false, 'refunded_at' => now()]);
+
+        $this->actingAs($partial->user)
+            ->get("/admin/my-cases/{$case->id}")
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('case.activity', fn ($activity) => collect($activity)
+                    ->where('event', 'payment_refunded')
+                    ->every(fn ($a) => str_starts_with((string) $a['filing'], $mine->reference))
+                    && collect($activity)->where('event', 'payment_refunded')->count() === 1));
+    }
+
     public function test_an_admin_reassigning_an_order_records_the_old_and_new_advisor(): void
     {
         $first = $this->makeAdvisor();
@@ -269,6 +325,7 @@ class AuditTrailTest extends AdvisorPortalTestCase
         $this->assertSame('Unassigned from Ada', $summary('advisor_assigned', ['from' => 'Ada', 'to' => null]));
         $this->assertSame('Notes cleared', $summary('notes_changed', ['from' => 'x', 'to' => '']));
         $this->assertSame('Payment received', $summary('payment_received'));
+        $this->assertSame('Payment refunded — marked unpaid again', $summary('payment_refunded'));
     }
 
     // ---- who can read what --------------------------------------------

@@ -23,6 +23,7 @@ class Service extends Model
     protected $fillable = [
         'reference',
         'service_type_id',
+        'service_group_id',
         'name',
         'slug',
         'icon',
@@ -34,6 +35,7 @@ class Service extends Model
         'search_override',
         'is_active',
         'sort_order',
+        'group_sort_order',
     ];
 
     protected $casts = [
@@ -43,6 +45,7 @@ class Service extends Model
         'page_extras' => 'array',
         'is_active' => 'boolean',
         'sort_order' => 'integer',
+        'group_sort_order' => 'integer',
     ];
 
     /**
@@ -105,6 +108,16 @@ class Service extends Model
     public function serviceType(): BelongsTo
     {
         return $this->belongsTo(ServiceType::class);
+    }
+
+    /**
+     * The nav group this service is listed under in the Services dropdown
+     * (START / OPERATE / GROW -> group -> service). Independent of
+     * serviceType() above, which drives intake and search behaviour.
+     */
+    public function serviceGroup(): BelongsTo
+    {
+        return $this->belongsTo(ServiceGroup::class);
     }
 
     /**

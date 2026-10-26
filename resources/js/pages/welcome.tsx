@@ -75,7 +75,7 @@ export default function Welcome({
                 <VirtualAddressCTA content={s.virtual_address_cta} />
                 <BrandingSection content={s.branding_teaser} />
                 <DomainSearchBlock content={s.domain_search} />
-                <PricingSection />
+                <PricingSection content={s.pricing} />
                 <CtaFooter />
             </div>
 

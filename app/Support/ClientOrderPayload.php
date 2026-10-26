@@ -73,6 +73,7 @@ class ClientOrderPayload
             'status' => $payment->status,
             'amount' => $payment->amount,
             'submitted_ref' => $payment->meta['submitted_transaction_ref'] ?? null,
+            'has_proof' => PaymentProof::has($payment),
             'created_at' => $payment->created_at,
             'paid_at' => $payment->paid_at,
         ];

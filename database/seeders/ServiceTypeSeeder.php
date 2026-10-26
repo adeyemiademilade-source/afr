@@ -53,10 +53,17 @@ class ServiceTypeSeeder extends Seeder
             'Export Licence',
             'Free Trade Enterprise',
             'Compliance, License & Regulatory',
+
+            // Business Technology and Business Growth & Advisory services
+            // (DASformation_Services_Business_Phases.docx) had no type at all.
+            'Business Technology',
+            'Business Growth & Advisory',
         ];
 
         foreach ($types as $index => $name) {
-            ServiceType::updateOrCreate(
+            // withTrashed(): a type deleted in admin still owns its unique slug,
+            // so a plain updateOrCreate would try to insert it again and fail.
+            $type = ServiceType::withTrashed()->updateOrCreate(
                 ['slug' => Str::slug($name)],
                 [
                     'name' => $name,
@@ -64,6 +71,12 @@ class ServiceTypeSeeder extends Seeder
                     'sort_order' => $index,
                 ]
             );
+
+            if ($type->trashed()) {
+                $type->restore();
+            }
+
+            ServiceCatalogueReplaceSeeder::keepType($type);
         }
     }
 }

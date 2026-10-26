@@ -129,6 +129,7 @@ export default function ServicesSection({ content = {} }) {
 
   const overlayTitle = content.overlayTitle ?? "What we do";
   const heading = content.heading ?? "Everything your business needs — in one place.";
+  const seeAllLabel = content.seeAllLabel ?? "See all services";
   const SERVICES = content.services?.length
     ? content.services.map((s) => ({ ...s, icon: SERVICE_ICON_MAP[s.icon] || FileText }))
     : DEFAULT_SERVICES;
@@ -256,7 +257,7 @@ export default function ServicesSection({ content = {} }) {
             </span>
           </p>
           <a href="/services" className="group flex items-center gap-2 rounded-full bg-blue-500 px-5 py-3 text-sm font-semibold text-white shadow-lg sm:px-6 sm:py-3.5 sm:text-[15px] shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20">
-            See all services
+            {seeAllLabel}
             <ArrowRight size={14} />
           </a>
         </motion.div>

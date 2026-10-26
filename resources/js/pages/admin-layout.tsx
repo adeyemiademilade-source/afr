@@ -5,7 +5,7 @@ import {
   LogOut, Menu, X, ArrowRight, ArrowUpRight, AlertTriangle,
   CheckCircle2, Clock, TrendingUp, TrendingDown, Eye,
   MoreHorizontal, Filter, Download, Plus, RefreshCw,
-  Shield, Zap, Mail, Phone, MapPin, Check, Star,
+  Shield, Zap, Mail, Phone, MapPin, Check, Star, Briefcase,
   ChevronRight, Building2, Award, Circle, XCircle,
   AlertCircle, BarChart2, PieChart, Activity, Inbox,
   Send, Stamp, Globe2, Pencil, Trash2, Lock, Unlock,

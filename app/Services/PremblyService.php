@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\CacNameSearchProvider;
+use App\Services\Concerns\CapturesApiResponse;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -10,6 +11,8 @@ use Illuminate\Support\Str;
 
 class PremblyService implements CacNameSearchProvider
 {
+    use CapturesApiResponse;
+
     private string $baseUrl;
     private string $apiKey;
     private string $appId;
@@ -50,6 +53,8 @@ class PremblyService implements CacNameSearchProvider
                     'company_name' => $name,
                     'country_code' => 'ng',
                 ]);
+
+            $this->captureApiResponse($response);
 
             if (! $response->successful()) {
                 Log::warning('Prembly CAC name search failed', [

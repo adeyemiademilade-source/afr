@@ -27,7 +27,13 @@ trait HasReference
      */
     protected function generateReference(): string
     {
-        $next = (int) (static::max('id') ?? 0) + 1;
+        // Count soft-deleted rows too: their references still occupy the
+        // unique index, so skipping them re-issues a taken reference.
+        $query = in_array(\Illuminate\Database\Eloquent\SoftDeletes::class, class_uses_recursive(static::class), true)
+            ? static::withTrashed()
+            : static::query();
+
+        $next = (int) ($query->max('id') ?? 0) + 1;
 
         return sprintf('%s-%03d', static::referencePrefix(), $next);
     }

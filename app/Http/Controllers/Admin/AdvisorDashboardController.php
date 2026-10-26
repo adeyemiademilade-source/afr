@@ -51,7 +51,8 @@ class AdvisorDashboardController extends Controller
                 'verification_status' => $advisor->verification_status,
                 'max_cases' => (int) $advisor->max_cases,
                 'profile_complete' => filled($advisor->title) && filled($advisor->department)
-                    && filled($advisor->location) && filled($advisor->bio),
+                    && filled($advisor->location) && filled($advisor->bio)
+                    && filled($advisor->document_path),
             ] : null,
             'kpis' => [
                 'open_cases' => $open->count(),

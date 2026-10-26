@@ -1,4 +1,5 @@
 import { Head, Link, router, useForm } from "@inertiajs/react";
+import { attentionRow, attentionTitle } from "@/components/attention";
 import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Modal from "@/components/admin/modal";
@@ -689,7 +690,7 @@ export default function VendorsIndex({
               </tr>
             )}
             {filteredVendors.map((v) => (
-              <tr key={v.id} className="border-b border-[#0A1F1C]/6 last:border-0">
+              <tr key={v.id} title={attentionTitle(v)} className={`border-b border-[#0A1F1C]/6 last:border-0 ${attentionRow(v)}`}>
                 <td data-cell="title" className="px-4 py-3">
                   <div className="font-medium text-[#0A1F1C]">
                     <Link href={route("admin.vendors.show", v.id)} className="hover:underline">

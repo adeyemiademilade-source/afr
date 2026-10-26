@@ -80,6 +80,14 @@ export default function VirtualAddressCTA({ content = {} }) {
   const STATS = content.stats?.length ? content.stats : DEFAULT_STATS;
   const eyebrow = content.eyebrow ?? "Virtual address service";
   const heading = content.heading ?? "A prestigious Nigerian address — without the office cost";
+  const description =
+    content.description ??
+    "Keep your home address off public CAC records. Get a prime business address in Lagos, Abuja, or Port Harcourt, with every letter scanned and in your inbox the same day.";
+  const mailReceivedLabel = content.mailReceivedLabel ?? "New mail received";
+  const mailStatusText = content.mailStatusText ?? "Scanned · Forwarded to your email";
+  const mailTimeText = content.mailTimeText ?? "Just now";
+  const primaryCtaLabel = content.primaryCtaLabel ?? "Get my {city} address";
+  const secondaryCtaLabel = content.secondaryCtaLabel ?? "See all packages";
 
   const { props: pageProps } = usePage();
   const [selectedLocation, setSelectedLocation] = useState(LOCATIONS[0]);
@@ -208,7 +216,7 @@ export default function VirtualAddressCTA({ content = {} }) {
                 <div className="flex items-center gap-1.5">
                   <span className="h-2 w-2 animate-pulse rounded-full bg-blue-500" />
                   <span className="text-[11px] font-semibold uppercase tracking-wide text-[#0A1F1C]/50">
-                    New mail received
+                    {mailReceivedLabel}
                   </span>
                 </div>
                 <Bell size={13} className="text-[#D4A954]" />
@@ -230,8 +238,8 @@ export default function VirtualAddressCTA({ content = {} }) {
                 </div>
               </div>
               <div className="mt-3 flex items-center justify-between border-t border-[#0A1F1C]/8 pt-2.5">
-                <span className="text-xs text-[#0A1F1C]/45">Scanned · Forwarded to your email</span>
-                <span className="text-xs font-medium text-blue-500">Just now</span>
+                <span className="text-xs text-[#0A1F1C]/45">{mailStatusText}</span>
+                <span className="text-xs font-medium text-blue-500">{mailTimeText}</span>
               </div>
             </div>
             {/* CTA row */}
@@ -241,14 +249,14 @@ export default function VirtualAddressCTA({ content = {} }) {
                   onClick={openVirtualAddressOrder}
                   className="group flex items-center gap-2 rounded-full bg-blue-500 px-5 py-3 text-sm font-semibold text-white shadow-lg sm:px-6 sm:py-3.5 sm:text-[15px] shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20"
                 >
-                Get my {selectedLocation.city} address
+                {primaryCtaLabel.replace("{city}", selectedLocation.city)}
                 <ArrowRight
                     size={16}
                     className="transition-transform group-hover:translate-x-0.5"
                 />
                 </button>
                 <button type="button" onClick={openGenericOrder} className="flex items-center gap-1.5 text-[15px] font-medium text-white/60 transition-colors hover:text-white">
-                See all packages
+                {secondaryCtaLabel}
                 <ChevronRight size={15} />
                 </button>
             </div>
@@ -269,9 +277,7 @@ export default function VirtualAddressCTA({ content = {} }) {
           
 
           <p className="mt-3 text-[15px] leading-relaxed sm:mt-5 sm:text-[17px] text-white/65">
-            Keep your home address off public CAC records. Get a prime business
-            address in Lagos, Abuja, or Port Harcourt, with every letter scanned
-            and in your inbox the same day.
+            {description}
           </p>
 
           {/* Location selector */}

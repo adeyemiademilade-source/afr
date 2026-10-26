@@ -89,74 +89,58 @@ function isServicesNav(item) {
 }
 
 /**
- * "Formation packages" > Register a business / More registration types
- * link to anchors like "/business-registration#private-ltd" — this maps
- * each of those anchor fragments to the service_types.slug that
- * represents the same registration type in the live catalogue (see
- * service-drop-down.jsx's CATEGORY_ICONS "registration-type catalogue"
- * comment, which documents these exact slugs). Matching on the anchor
- * fragment (already present on every nav item, admin-edited content
- * included) instead of adding a new data field means this works for
- * content already saved via Admin > Website Pages > Site Header
- * (Global), not just the DEFAULT_NAV_ITEMS fallback below.
+ * "Formation packages" > Register a business / More registration types.
+ * Each item opens ONE specific service's /services/{slug} detail page — the
+ * filing a visitor actually buys for that registration type — and shows its
+ * live "From ₦X" price. Matched explicitly, by service slug, rather than by
+ * "cheapest service in the type": most types also carry cheaper add-ons
+ * (share certificates, MEMART / partnership-agreement / constitution
+ * drafting, a trademark search), so the cheapest row is rarely the right one.
+ *
+ * Two ways an item can name its service:
+ *   1. Its href is already "/services/{slug}" (the default content, and what
+ *      an admin should enter in Admin > Website Pages > Site Header).
+ *   2. Its href is a legacy "/business-registration#anchor" saved before that —
+ *      LEGACY_ANCHOR_TO_SERVICE_SLUG maps each such anchor to the same service,
+ *      so older saved content upgrades without being re-edited.
+ * Slugs are Str::slug() of the service name in ServiceSeeder. An item whose
+ * service is inactive/missing keeps its own href.
  */
-const HREF_ANCHOR_TO_TYPE_SLUG = {
-  "business-name": "business-name",
-  "private-ltd": "private-limited-company",
-  "plc": "public-limited-company",
-  "reservation": "name-reservation",
-  "llp": "limited-liability-partnership",
-  "ngo": "incorporated-trustees-ngo",
-  "trademark": "trademark",
-  "tin-vat": "tin-vat",
+const LEGACY_ANCHOR_TO_SERVICE_SLUG = {
+  "business-name": "business-name-registration-filing",
+  "private-ltd": "private-ltd-incorporation-filing",
+  "plc": "plc-incorporation-filing",
+  "reservation": "name-reservation-60-days",
+  "llp": "llp-registration-filing",
+  "ngo": "incorporated-trustees-registration-filing",
+  "trademark": "trademark-registration-filing",
+  "tin-vat": "tin-registration",
 };
 
-function typeSlugForHref(href) {
-  const anchor = (href || "").split("#")[1];
-  return anchor ? HREF_ANCHOR_TO_TYPE_SLUG[anchor] ?? null : null;
+function serviceSlugForHref(href) {
+  const value = href || "";
+  if (value.startsWith("/services/")) return value.slice("/services/".length).split(/[?#]/)[0] || null;
+  const anchor = value.split("#")[1];
+  return anchor ? LEGACY_ANCHOR_TO_SERVICE_SLUG[anchor] ?? null : null;
+}
+
+/** The active service with this slug (needs a slug to route to), or null. */
+function serviceBySlug(services, slug) {
+  if (!slug) return null;
+  return (services ?? []).find((s) => s.slug === slug) ?? null;
 }
 
 /**
- * Cheapest active, fixed-price service under a given service type —
- * used both as the "from" price AND as the link target for a
- * registration-type nav item, since a type can have more than one
- * service (e.g. several private-limited packages) and the nav only
- * shows/links to one row. Services with no fixed price
- * (Service::hasFixedPrice() === false, price === null — quote-only
- * work) are excluded rather than shown/linked as "From ₦0". Returns
- * the whole service (need both `slug`, to route straight to its
- * /services/{slug} detail page — same destination the "Services" nav
- * dropdown's own rows already link to, see service-drop-down.jsx's
- * CategoryColumn — and `price`, for the "From ₦X" label), or null if
- * no matching priced service exists (subItem then keeps its original
- * href, e.g. the /business-registration#anchor fallback).
- */
-function cheapestServiceForType(services, typeSlug) {
-  if (!typeSlug) return null;
-
-  const matches = (services ?? []).filter(
-    (s) => s.service_type?.slug === typeSlug && s.slug && s.price !== null && s.price !== undefined
-  );
-  if (!matches.length) return null;
-
-  return matches.reduce((cheapest, s) => (Number(s.price) < Number(cheapest.price) ? s : cheapest));
-}
-
-/**
- * Attaches a live `priceLabel` AND a live `href` to every "Formation
- * packages" nav item that maps to a registration type (see
- * typeSlugForHref above) — pointing it straight at that type's
- * cheapest matching service's own /services/{slug} detail page instead
- * of the generic /business-registration#anchor, same "menu item ->
- * individual detail page" pattern the "Services" nav dropdown already
- * uses (service-drop-down.jsx). Also replaces the "Compare plans"
- * group's placeholder items with the actual active packages (name +
- * real price + billing cycle + a link to that package's own
- * /packages/{slug} detail page, see PackageDetailController) — instead
- * of the hand-maintained figures that used to live in DEFAULT_NAV_ITEMS
- * and could drift out of sync with what packages.tsx actually charges.
- * Runs after resolveNavItem() on every nav item, admin-edited or
- * default, so it never depends on which source produced them.
+ * Resolves every "Formation packages" registration item to its service (see
+ * serviceSlugForHref above): href -> that service's /services/{slug} detail
+ * page, plus a live "From ₦X" label when the service has a fixed price
+ * (quote-only services, price === null, get the link but no price). Also
+ * replaces the "Compare plans" group's placeholder items with the actual
+ * active packages (name + real price + billing cycle + a link to that
+ * package's own /packages/{slug} detail page, see PackageDetailController)
+ * instead of hand-maintained figures that could drift out of sync with what
+ * packages.tsx charges. Runs after resolveNavItem() on every nav item,
+ * admin-edited or default, so it never depends on which source produced them.
  */
 function withLivePricing(navItems, services, packages) {
   return navItems.map((item) => {
@@ -187,10 +171,15 @@ function withLivePricing(navItems, services, packages) {
         return {
           ...group,
           items: group.items.map((subItem) => {
-            const match = cheapestServiceForType(services, typeSlugForHref(subItem.href));
-            return match === null
-              ? subItem
-              : { ...subItem, href: "/services/" + match.slug, priceLabel: `From ${formatNaira(match.price)}` };
+            const match = serviceBySlug(services, serviceSlugForHref(subItem.href));
+            if (match === null) return subItem;
+
+            const hasPrice = match.price !== null && match.price !== undefined;
+            return {
+              ...subItem,
+              href: "/services/" + match.slug,
+              ...(hasPrice ? { priceLabel: `From ${formatNaira(match.price)}` } : {}),
+            };
           }),
         };
       }),
@@ -223,19 +212,19 @@ const DEFAULT_NAV_ITEMS = [
       {
         heading: "Register a business",
         items: [
-          { icon: FileText, label: "Business Name Registration", sub: "CAC cert in 24–48 hrs", href: "/business-registration#business-name" },
-          { icon: Building2, label: "Private Limited Company (Ltd)", sub: "Full RC incorporation", href: "/business-registration#private-ltd", badge: "Popular" },
-          { icon: Users, label: "Public Limited Company (Plc)", sub: "For publicly traded entities", href: "/business-registration#plc" },
-          { icon: Globe2, label: "Business Name Reservation", sub: "Check CAC availability instantly", href: "/business-registration#reservation" },
+          { icon: FileText, label: "Business Name Registration", sub: "CAC cert in 24–48 hrs", href: "/services/business-name-registration-filing" },
+          { icon: Building2, label: "Private Limited Company (Ltd)", sub: "Full RC incorporation", href: "/services/private-ltd-incorporation-filing", badge: "Popular" },
+          { icon: Users, label: "Public Limited Company (Plc)", sub: "For publicly traded entities", href: "/services/plc-incorporation-filing" },
+          { icon: Globe2, label: "Business Name Reservation", sub: "Check CAC availability instantly", href: "/services/name-reservation-60-days" },
         ],
       },
       {
         heading: "More registration types",
         items: [          
-          { icon: Globe2, label: "Limited Liability Partnership (LLP)", sub: "Full incorporation", href: "/business-registration#llp" },
-          { icon: BookMarked, label: "Incorporated Trustee (NGO)", sub: "Non-profit & faith organisations", href: "/business-registration#ngo" },
-          { icon: Star, label: "Trademark Registration", sub: "Protect your brand", href: "/business-registration#trademark" },
-          { icon: FileText, label: "TIN & VAT Registration", sub: "Compliance for businesses", href: "/business-registration#tin-vat" },
+          { icon: Globe2, label: "Limited Liability Partnership (LLP)", sub: "Full incorporation", href: "/services/llp-registration-filing" },
+          { icon: BookMarked, label: "Incorporated Trustee (NGO)", sub: "Non-profit & faith organisations", href: "/services/incorporated-trustees-registration-filing" },
+          { icon: Star, label: "Trademark Registration", sub: "Protect your brand", href: "/services/trademark-registration-filing" },
+          { icon: FileText, label: "TIN & VAT Registration", sub: "Compliance for businesses", href: "/services/tin-registration" },
         ],
       },
       {
@@ -345,6 +334,11 @@ function CartLink({ count, className = "" }) {
 
 /* ─── Dropdown panel ─────────────────────────────────────────────────── */
 function DropdownPanel({ item, onClose, onBookCall }) {
+  // Same backend value the header's own call button uses: Admin > Website
+  // Pages > Site Header > "Header CTA button" > mobilePhone (shared as the
+  // `header` prop). No phone set -> the "Call ..." line is simply omitted.
+  const phone = usePage().props.header?.cta?.mobilePhone;
+
   return (
     <motion.div
       initial={{ opacity: 0, y: -8 }}
@@ -358,7 +352,7 @@ function DropdownPanel({ item, onClose, onBookCall }) {
         {item.imgSrc && (<img src={item.imgSrc} className="max-w-52 h-fit rounded-lg" />)}
         <div className={`grid gap-0 divide-x divide-[#0A1F1C]/6 ${item.groups.length === 1 ? "grid-cols-1" : item.groups.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
           {item.groups.map((group) => (
-            <div key={group.heading} className="p-5">
+            <div key={group.heading} className="min-w-[230px] p-5">
               <p className="mb-3 text-[10px] font-bold uppercase tracking-widest text-[#0A1F1C]/35">
                 {group.heading}
               </p>
@@ -392,14 +386,16 @@ function DropdownPanel({ item, onClose, onBookCall }) {
                               </span>
                             )}
                           </span>
-                          <span className="flex items-center justify-between gap-2">
-                            <span className="block text-[12px] text-[#0A1F1C]/45 mt-0.5">{subItem.sub}</span>
-                            {subItem.priceLabel && (
-                              <span className="shrink-0 rounded-full bg-[#373461]/8 px-2 py-0.5 text-[11px] font-bold text-[#373461]">
+                          {/* Description on its own line(s); the price sits underneath it so
+                              neither is squeezed into one row. */}
+                          <span className="mt-0.5 block text-[12px] leading-snug text-[#0A1F1C]/45">{subItem.sub}</span>
+                          {subItem.priceLabel && (
+                            <span className="mt-1.5 block">
+                              <span className="inline-block rounded-full bg-[#373461]/8 px-2 py-0.5 text-[11px] font-bold text-[#373461]">
                                 {subItem.priceLabel}
                               </span>
-                            )}
-                          </span>
+                            </span>
+                          )}
                         </span>
                       </a>
                     </li>
@@ -414,8 +410,14 @@ function DropdownPanel({ item, onClose, onBookCall }) {
       {/* Footer CTA strip */}
       <div className="flex items-center justify-between border-t border-[#0A1F1C]/6 bg-gray-100 px-6 py-3">
         <span className="text-[12px] text-[#0A1F1C]/40">
-          Need help choosing? Call{" "}
-          <span className="font-semibold text-[#0A1F1C]/60">0800 123 4567</span>
+          {phone ? (
+            <>
+              Need help choosing? Call{" "}
+              <span className="font-semibold text-[#0A1F1C]/60">{phone}</span>
+            </>
+          ) : (
+            "Need help choosing? Talk to an advisor."
+          )}
         </span>
         <a
           href={item.cta.href}

@@ -1,3 +1,4 @@
+import { withDefaults } from "@/lib/section-content";
 import { Head, Link, usePage } from '@inertiajs/react';
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -303,6 +304,7 @@ export default function FullServicesPage() {
     );
 
     const HERO = sections?.hero?.title ? { ...DEFAULT_HERO, ...sections.hero } : DEFAULT_HERO;
+  const LABELS = withDefaults({ directoryLabel: "Services directory" }, sections?.labels);
     const heroIntro = (HERO.intro || '').replace('{count}', String(CATEGORIES.length));
     const SIDEBAR_CTA = sections?.sidebar_cta?.title
         ? { ...DEFAULT_SIDEBAR_CTA, ...sections.sidebar_cta }
@@ -353,7 +355,7 @@ export default function FullServicesPage() {
                     <aside className="sticky top-28 left-4 hidden h-[calc(100vh-8rem)] w-64 shrink-0 overflow-y-auto bg-gray-100 rounded-2xl lg:block xl:w-72 my-6 ml-6">
                         <div className="px-5 py-6">
                             <p className="mb-4 text-[10px] font-bold uppercase tracking-widest text-[#0A1F1C]/35">
-                                Services directory
+                                {LABELS.directoryLabel}
                             </p>
                             <nav className="space-y-0.5">
                                 {CATEGORIES.map((cat) => {

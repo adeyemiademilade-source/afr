@@ -1,11 +1,10 @@
-import React, { useState, useMemo, useRef, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { motion } from "motion/react";
 import { Search, ChevronDown, Menu, X, ShieldCheck, BadgeCheck, Star } from "lucide-react";
 import ImgSided from "../../../assets/img/right-img.png";
 // NOTE: adjust this path to wherever business-registration.tsx actually lives
 // in your Pages directory relative to this file.
 import { RegisterModal, ENTITY_TYPES, consumeResumeParams } from "@/pages/business-registration";
-import { checkBusinessNameAvailability } from "@/lib/checkBusinessName";
 
 const DEFAULT_ENTITY = ENTITY_TYPES.find((e) => e.id === "business-name") || ENTITY_TYPES[0];
 
@@ -34,11 +33,8 @@ const DEFAULT_TRUST_POINTS = [
 export default function FormationHero({ content = {} }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [businessName, setBusinessName] = useState("");
-  const [checkState, setCheckState] = useState("idle"); // idle | checking | available | taken | error
   const [registerOpen, setRegisterOpen] = useState(false);
   const [modalStep, setModalStep] = useState("search");
-  const debounceRef = useRef(null);
-  const abortRef = useRef(null);
 
   // If a mid-registration login/signup redirected back here (see
   // RegisterModal's redirect_to), reopen the modal at the payment step
@@ -52,29 +48,10 @@ export default function FormationHero({ content = {} }) {
     }
   }, []);
 
-  const statusCopy = useMemo(() => {
-    switch (checkState) {
-      case "checking":
-        return { text: "Checking with CAC…", tone: "checking" };
-      case "available":
-        return { text: `"${businessName}" looks available`, tone: "available" };
-      case "taken":
-        return { text: `"${businessName}" is already registered`, tone: "taken" };
-      case "error":
-        return { text: "Couldn't reach the CAC register — try again", tone: "taken" };
-      default:
-        return null;
-    }
-  }, [checkState, businessName]);
-
-  // Clean up any in-flight request/timer on unmount
-  useEffect(() => {
-    return () => {
-      window.clearTimeout(debounceRef.current);
-      abortRef.current?.abort();
-    };
-  }, []);
-
+  // Typing never calls the CAC API — every lookup costs a Prembly call and
+  // the endpoint is throttled. The one lookup happens when the guest presses
+  // "Check name" (or Enter): that opens the register modal, which checks the
+  // name once on open.
   function handleCheckName() {
     if (!businessName.trim()) {
       document.getElementById("business-name")?.focus();
@@ -84,39 +61,11 @@ export default function FormationHero({ content = {} }) {
     setRegisterOpen(true);
   }
 
-  function runCheck(value) {
-    setCheckState("checking");
-    window.clearTimeout(debounceRef.current);
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    (async () => {
-      try {
-        const result = await checkBusinessNameAvailability(value.trim(), {
-          signal: controller.signal,
-        });
-        setCheckState(result.available ? "available" : "taken");
-      } catch (err) {
-        if (err.name === "AbortError" || err.name === "CanceledError") return;
-        setCheckState("error");
-      }
-    })();
-  }
-
-  function handleNameChange(e) {
-    const value = e.target.value;
-    setBusinessName(value);
-
-    window.clearTimeout(debounceRef.current);
-    abortRef.current?.abort();
-
-    if (!value.trim()) {
-      setCheckState("idle");
-      return;
+  function handleNameKeyDown(e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleCheckName();
     }
-
-    setCheckState("checking");
-    debounceRef.current = window.setTimeout(() => runCheck(value), 450);
   }
 
   const title = content.title ?? "Register your business name in Nigeria, the easy way";
@@ -128,6 +77,8 @@ export default function FormationHero({ content = {} }) {
   const verifiedBadge = content.verifiedBadge ?? { title: "CAC Verified", subtitle: "Accredited agent" };
   const activityBadge = content.activityBadge ?? { title: "Registered this week", subtitle: "147 new businesses" };
   const heroImage = content.heroImage || ImgSided;
+  const searchPlaceholder = content.searchPlaceholder ?? "e.g. Adaeze Foods Limited";
+  const searchButtonLabel = content.searchButtonLabel ?? "Check name";
 
   return (
     <>
@@ -182,8 +133,9 @@ export default function FormationHero({ content = {} }) {
                     id="business-name"
                     type="text"
                     value={businessName}
-                    onChange={handleNameChange}
-                    placeholder="e.g. Adaeze Foods Limited"
+                    onChange={(e) => setBusinessName(e.target.value)}
+                    onKeyDown={handleNameKeyDown}
+                    placeholder={searchPlaceholder}
                     className="w-full rounded-xl border border-[#0A1F1C]/15 bg-white py-3 pl-10 pr-3 text-base text-[#0A1F1C] sm:py-3.5 sm:pl-11 sm:pr-4 sm:text-[15px] placeholder:text-[#0A1F1C]/35 shadow-sm outline-none transition-shadow focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15"
                   />
                 </div>
@@ -191,42 +143,8 @@ export default function FormationHero({ content = {} }) {
                   onClick={handleCheckName}
                   className="w-full shrink-0 whitespace-nowrap rounded-xl bg-blue-500 px-4 py-3 text-sm font-semibold sm:w-auto sm:px-6 sm:py-3.5 sm:text-[15px] text-white shadow-sm transition-colors hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/15"
                 >
-                  Check name
+                  {searchButtonLabel}
                 </button>
-              </div>
-
-              {/* Live status row */}
-              <div className="mt-2 min-h-[20px] sm:mt-3 sm:min-h-[24px]">
-                {statusCopy && (
-                  <p
-                    className={`flex items-center gap-2 text-[13px] font-medium sm:text-sm ${
-                      statusCopy.tone === "available"
-                        ? "text-[#373461]"
-                        : statusCopy.tone === "taken"
-                        ? "text-[#B3401F]"
-                        : "text-[#0A1F1C]/50"
-                    }`}
-                  >
-                    {statusCopy.tone === "available" && (
-                      <span className="h-2 w-2 rounded-full bg-[#373461]" />
-                    )}
-                    {statusCopy.tone === "taken" && (
-                      <span className="h-2 w-2 rounded-full bg-[#B3401F]" />
-                    )}
-                    {statusCopy.tone === "checking" && (
-                      <span className="h-2 w-2 animate-pulse rounded-full bg-[#0A1F1C]/40" />
-                    )}
-                    {statusCopy.text}
-                    {checkState === "error" && (
-                      <button
-                        onClick={() => runCheck(businessName)}
-                        className="font-semibold text-blue-500 hover:text-blue-600"
-                      >
-                        Try again
-                      </button>
-                    )}
-                  </p>
-                )}
               </div>
             </div>
 

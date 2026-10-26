@@ -29,6 +29,8 @@ export const CATEGORY_ICONS = {
   "export-licence": Plane,
   "free-trade-enterprise": Globe2,
   "compliance-license-regulatory": Gavel,
+  "business-technology": Monitor,
+  "business-growth-advisory": Briefcase,
   "branding": Palette,
   "digital-marketing": Megaphone,
   // registration-type catalogue

@@ -12,12 +12,16 @@ use Illuminate\Database\Eloquent\Model;
 
 class Advisor extends Model
 {
+    use \App\Models\Concerns\FlagsAttention;
+
     use HasFactory, HasReference, SoftDeletes;
 
     protected $fillable = [
         'reference', 'user_id', 'title', 'department',
         'location', 'status', 'max_cases', 'last_seen_at',
         'bio', 'photo_url',
+        // CV / certification — see 2026_10_10_000000_add_document_to_advisors_table.
+        'document_path', 'document_original_name',
         // Onboarding/verification workflow — see
         // 2026_09_16_000004_add_verification_to_advisors_table and
         // AdvisorController::verify()/reject() /
@@ -40,6 +44,18 @@ class Advisor extends Model
     protected static function referencePrefix(): string
     {
         return 'ADV';
+    }
+
+    /**
+     * HasReference's default uses max('id') which skips soft-deleted rows, so
+     * after an advisor is removed the next one is given the same ADV-xxx
+     * (still held by the trashed row) and the unique index rejects the insert.
+     */
+    protected function generateReference(): string
+    {
+        $next = (int) (static::withTrashed()->max('id') ?? 0) + 1;
+
+        return sprintf('%s-%03d', static::referencePrefix(), $next);
     }
 
     public function user(): BelongsTo
@@ -157,5 +173,18 @@ class Advisor extends Model
     public function serviceOrders(): HasMany
     {
         return $this->hasMany(ServiceOrder::class);
+    }
+
+    /** Staff "needs attention" rule — see FlagsAttention. */
+    public function attentionReason(): ?string
+    {
+        return ($this->attributes['verification_status'] ?? null) === 'pending' && ! empty($this->attributes['profile_submitted_at'])
+            ? 'Profile awaiting verification'
+            : null;
+    }
+
+    public function scopeNeedsAttention($query)
+    {
+        return $query->where('verification_status', 'pending')->whereNotNull('profile_submitted_at');
     }
 }

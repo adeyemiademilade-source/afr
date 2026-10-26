@@ -1,4 +1,5 @@
 import { Head, router, useForm } from "@inertiajs/react";
+import { attentionRow, attentionTitle } from "@/components/attention";
 import ResponsiveTable, { RowMenu } from "@/components/responsive-table";
 import { useState } from "react";
 import Modal from "@/components/admin/modal";
@@ -72,7 +73,7 @@ export default function Index({ obligations, filters, clients, engagements }: { 
             </thead>
             <tbody>
                 {obligations.data.map((o) => (
-                <tr key={o.id} className="border-b border-[#0A1F1C]/6 last:border-0">
+                <tr key={o.id} title={attentionTitle(o)} className={`border-b border-[#0A1F1C]/6 last:border-0 ${attentionRow(o)}`}>
                     <td data-cell="title" className="px-4 py-3 font-medium">{o.reference}</td>
                     <td data-cell="meta" data-label="Client" className="px-4 py-3">{o.client?.name}</td>
                     <td data-cell="meta" data-label="Type" className="px-4 py-3 capitalize">{o.type.replace("_", " ")}</td>
@@ -89,14 +90,9 @@ export default function Index({ obligations, filters, clients, engagements }: { 
                     <td data-cell="status" className="px-4 py-3"><StatusBadge label={o.status} tone={STATUS_TONE[o.status]} /></td>
                     <td data-cell="meta" data-label="Reminders" className="px-4 py-3">{o.reminder_count}</td>
                     <td data-cell="actions" className="px-4 py-3 text-right">
-                    {o.status !== "completed" && (
-                        <div className="hidden justify-end gap-2 md:flex">
-                        <button onClick={() => sendReminder(o)} className="rounded-lg bg-[#FBF3E1] px-2.5 py-1 text-[12px] font-semibold text-[#8A6D1D]">Send Reminder</button>
-                        <button onClick={() => markDone(o)} className="rounded-lg bg-[#EAE9F4] px-2.5 py-1 text-[12px] font-semibold text-[#373461]">Mark done</button>
-                        </div>
-                    )}
-                    {/* Phones: both actions live in the "⋯" menu. */}
+                    {/* Both actions live in the "⋯" menu. */}
                     <RowMenu
+                        always
                         label={`Actions for ${o.reference}`}
                         actions={[
                             { label: "Send reminder", hidden: o.status === "completed", onClick: () => sendReminder(o) },

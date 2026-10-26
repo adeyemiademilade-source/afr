@@ -8,6 +8,7 @@ import {
   History,
   RefreshCw,
   StickyNote,
+  Undo2,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -35,6 +36,7 @@ const ICONS: Record<string, LucideIcon> = {
   sub_status_changed: ArrowRightLeft,
   documents_required_changed: ArrowRightLeft,
   payment_received: CircleDollarSign,
+  payment_refunded: Undo2,
   document_uploaded: FilePlus2,
   document_replaced: RefreshCw,
   document_approved: BadgeCheck,

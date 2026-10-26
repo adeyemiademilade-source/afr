@@ -14,7 +14,8 @@ import Header3 from "@/components/ui/header-3";
 import CTAFooter from '@/components/ui/cta-footer';
 import BookCallModal from "@/components/ui/book-call-modal";
 import OrderModal from "@/components/ui/order-modal";
-import { checkBusinessNameAvailability } from "../lib/checkBusinessName";
+import { checkBusinessNameAvailability, NameSearchLimitError } from "../lib/checkBusinessName";
+import NameSearchPaywall, { type PaywallPackage } from "@/components/name-search-paywall";
 
 /* ══════════════════════════════════════════════════════════
    SCROLL ANIMATION HELPER COMPONENT
@@ -457,11 +458,8 @@ export function consumeResumeParams(entityId: string) {
 ══════════════════════════════════════════════════════════ */
 function NameSearch() {
   const [query, setQuery] = useState("");
-  const [state, setState] = useState("idle"); 
   const [registerOpen, setRegisterOpen] = useState(false);
   const [modalStep, setModalStep] = useState("search");
-  const timerRef = useRef<any>(null);
-  const abortRef = useRef<any>(null);
 
   const defaultEntity = ENTITY_TYPES.find((e) => e.id === "business-name") || ENTITY_TYPES[0];
 
@@ -474,53 +472,9 @@ function NameSearch() {
     }
   }, []);
 
-  useEffect(() => {
-    return () => {
-      clearTimeout(timerRef.current);
-      abortRef.current?.abort();
-    };
-  }, []);
-
-  function runCheck(val: string) {
-    setState("checking");
-    clearTimeout(timerRef.current);
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    (async () => {
-      try {
-        const result = await checkBusinessNameAvailability(val.trim(), { signal: controller.signal });
-        setState(result.available ? "available" : "taken");
-      } catch (err: any) {
-        if (err.name === "AbortError" || err.name === "CanceledError") return;
-        setState("error");
-      }
-    })();
-  }
-
-  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const val = e.target.value;
-    setQuery(val);
-
-    clearTimeout(timerRef.current);
-    abortRef.current?.abort();
-
-    if (!val.trim() || val.trim().length < 3) { setState("idle"); return; }
-
-    setState("checking");
-    timerRef.current = setTimeout(() => runCheck(val), 450);
-  }
-
-  const STATUS: Record<string, { text: string; color: string; dot: string } | null> = {
-    idle:      null,
-    checking:  { text: "Checking CAC register…",                  color: "#ffffff", dot: "animate-pulse bg-gray-400" },
-    available: { text: `"${query}" appears to be available`,      color: "#ffffff", dot: "bg-[#373461]"             },
-    taken:     { text: `"${query}" is already registered`,        color: "#fffeee", dot: "bg-[#B3401F]"             },
-    error:     { text: "Couldn't reach the CAC register — try again", color: "#ffffff", dot: "bg-[#B3401F]"             },
-  };
-
-  const status = STATUS[state];
-
+  // Typing never calls the CAC API — every lookup costs a Prembly call and
+  // the endpoint is throttled. The one lookup happens when the guest presses
+  // "Search name" (or Enter): the register modal checks the name once on open.
   function handleSearchClick() {
     if (!query.trim()) {
       document.getElementById("name-search")?.focus();
@@ -528,6 +482,13 @@ function NameSearch() {
     }
     setModalStep("search");
     setRegisterOpen(true);
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleSearchClick();
+    }
   }
 
   return (
@@ -542,7 +503,8 @@ function NameSearch() {
             id="name-search"
             type="text"
             value={query}
-            onChange={handleChange}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={handleKeyDown}
             placeholder="e.g. Adaeze Foods Limited"
             className="w-full rounded-xl border border-white/15 bg-white/10 py-3.5 sm:py-4 pl-11 pr-4 text-sm sm:text-[15px] text-white placeholder:text-white/30 outline-none backdrop-blur-sm transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
           />
@@ -553,32 +515,6 @@ function NameSearch() {
         >
           Search name
         </button>
-      </div>
-
-      {/* Status */}
-      <div className="mt-3 min-h-[24px]">
-        {status && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={`h-2 w-2 rounded-full ${status.dot}`} />
-            <p className="text-xs sm:text-[14px] font-medium" style={{ color: status.color }}>{status.text}</p>
-            {state === "available" && (
-              <button
-                onClick={() => { setModalStep("search"); setRegisterOpen(true); }}
-                className="ml-0 sm:ml-2 rounded-full bg-blue-500 px-3 py-0.5 text-xs font-semibold text-white transition hover:bg-blue-600"
-              >
-                Register this name →
-              </button>
-            )}
-            {state === "error" && (
-              <button
-                onClick={() => runCheck(query)}
-                className="ml-0 sm:ml-2 text-xs font-semibold text-blue-400 hover:text-blue-300"
-              >
-                Try again
-              </button>
-            )}
-          </div>
-        )}
       </div>
 
       <p className="mt-2 text-[11px] sm:text-[12px] text-white/40">
@@ -647,8 +583,51 @@ function FloatingInput({
 /* ══════════════════════════════════════════════════════════
    REGISTER MODAL — Responsive Popup
 ══════════════════════════════════════════════════════════ */
+// Registered names the CAC lookup found that resemble the searched one. The
+// API can return a long list, so keep a handful: unique, not the searched name
+// itself, and best matches first (names sharing the searched text lead).
+const MAX_SIMILAR_NAMES = 4;
+const MAX_NAME_SERVICES = 6;
+
+// Packages that include a CAC name registration — mirrors
+// Package::scopeIncludingNameRegistration(): the package IS one of these
+// registration types, or it bundles a service of one of those types.
+const NAME_REGISTRATION_PACKAGE_TYPES = ["business_name", "private_ltd", "plc", "llp", "ngo_trustee", "trademark"];
+const NAME_REGISTRATION_SERVICE_SLUGS = [
+  "business-name",
+  "private-limited-company",
+  "public-limited-company",
+  "limited-liability-partnership",
+  "incorporated-trustees-ngo",
+  "trademark",
+];
+
+function includesNameRegistration(pkg: any): boolean {
+  if (NAME_REGISTRATION_PACKAGE_TYPES.includes(pkg?.service_type)) return true;
+  return (pkg?.services ?? []).some((s: any) => NAME_REGISTRATION_SERVICE_SLUGS.includes(s?.service_type?.slug));
+}
+
+function pickSimilarNames(similar: unknown, searched: string): string[] {
+  if (!Array.isArray(similar)) return [];
+  const target = searched.trim().toLowerCase();
+  const seen = new Set<string>([target]);
+  const names: string[] = [];
+  for (const item of similar) {
+    if (typeof item !== "string") continue;
+    const name = item.trim();
+    const key = name.toLowerCase();
+    if (!name || seen.has(key)) continue;
+    seen.add(key);
+    names.push(name);
+  }
+  names.sort((a, b) => Number(b.toLowerCase().includes(target)) - Number(a.toLowerCase().includes(target)));
+  return names.slice(0, MAX_SIMILAR_NAMES);
+}
+
 export function RegisterModal({ entity, onClose, initialQuery = "", initialStep = "search" }: any) {
   const Icon = entity.icon;
+  // The modal calls the business-name product "Company Name" registration.
+  const entityLabel = entity.id === "business-name" ? "Company Name" : entity.label;
   const page: any = usePage();
   const isAuthenticated = !!page?.props?.auth?.user;
   const authedUser = page?.props?.auth?.user;
@@ -656,9 +635,24 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
   const [step, setStep] = useState(initialStep);
   const [query, setQuery] = useState(initialQuery);
   const [nameState, setNameState] = useState("idle");
+  // Set once the server says this visitor has used their free searches — the
+  // search step then shows the packages instead (see NameSearchPaywall).
+  const [limitInfo, setLimitInfo] = useState<{ limit: number; packages: PaywallPackage[] } | null>(null);
+  // Free searches left after the last check; null/undefined = no limit.
+  const [freeLeft, setFreeLeft] = useState<number | null>(null);
+  // A few registered names similar to the one just checked.
+  const [similar, setSimilar] = useState<string[]>([]);
+  // The cac_name_searches row that proved the name available — handed to the
+  // package page so the cart (and checkout) can re-verify it.
+  const [searchId, setSearchId] = useState<number | null>(null);
+  const packages: any[] = Array.isArray(page?.props?.packages) ? page.props.packages : [];
+  const namePackages = packages.filter(includesNameRegistration);
+  // Standalone services that also need a company name (the same services whose
+  // "Add to cart" asks for a CAC name check — Service::name_search_entity_type).
+  const services: any[] = Array.isArray(page?.props?.services) ? page.props.services : [];
+  const nameServices = services.filter((s: any) => !!s?.name_search_entity_type).slice(0, MAX_NAME_SERVICES);
   const [showPassword, setShowPassword] = useState(false);
   const [showSignupPassword, setShowSignupPassword] = useState(false);
-  const timerRef = useRef<any>(null);
   const abortRef = useRef<any>(null);
   const inputRef = useRef<any>(null);
 
@@ -683,7 +677,6 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
 
   useEffect(() => {
     return () => {
-      clearTimeout(timerRef.current);
       abortRef.current?.abort();
     };
   }, []);
@@ -699,27 +692,47 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
 
   async function runCheck(val: string) {
     setNameState("checking");
-    clearTimeout(timerRef.current);
+    setSimilar([]);
+    setSearchId(null);
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
     try {
       const result = await checkBusinessNameAvailability(val.trim(), { signal: controller.signal, entityType: entity.id });
+      setFreeLeft(typeof result.free_searches_remaining === "number" ? result.free_searches_remaining : null);
+      setSimilar(pickSimilarNames(result.similar, val));
+      setSearchId(typeof result.id === "number" ? result.id : null);
       setNameState(result.available ? "available" : "taken");
     } catch (err: any) {
       if (err.name === "AbortError" || err.name === "CanceledError") return;
+      if (err instanceof NameSearchLimitError) {
+        setLimitInfo({ limit: err.limit, packages: err.packages });
+        setNameState("limit");
+        return;
+      }
       setNameState("error");
     }
   }
 
+  // Typing never calls the CAC API (each lookup costs a Prembly call and the
+  // endpoint is throttled) — it only drops any earlier result, so "Continue"
+  // can't be used with a name that hasn't been checked. The lookup happens
+  // when the guest presses "Check name" (or Enter).
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const val = e.target.value;
-    setQuery(val);
-    clearTimeout(timerRef.current);
+    setQuery(e.target.value);
     abortRef.current?.abort();
-    if (!val.trim() || val.trim().length < 3) { setNameState("idle"); return; }
-    setNameState("checking");
-    timerRef.current = setTimeout(() => runCheck(val), 450);
+    setSimilar([]);
+    setSearchId(null);
+    setNameState("idle");
+  }
+
+  function handleCheckSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (query.trim().length < 3) {
+      setNameState("short");
+      return;
+    }
+    runCheck(query);
   }
 
   function resolveRoute(name: string, fallback: string) {
@@ -734,9 +747,17 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
     return window.location.pathname + "?" + params.toString();
   }
 
+  // Next: pick a package that includes company name registration. The checked
+  // name travels in the link to the package page (see packageHref()).
   function handleContinue() {
-    payForm.setData("business_name", query);
-    setStep(isAuthenticated ? "payment" : "login");
+    setStep("packages");
+  }
+
+  // Same hand-over for packages (/packages/{slug}) and services (/services/{slug}).
+  function carryHref(basePath: string, slug: string) {
+    const params = new URLSearchParams({ name: query.trim() });
+    if (searchId !== null) params.set("name_search_id", String(searchId));
+    return `${basePath}/${slug}?${params.toString()}`;
   }
 
   function handleLoginSubmit(e: React.FormEvent) {
@@ -776,6 +797,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
 
   const STATUS: Record<string, { text: string; color: string; dot: string } | null> = {
     idle:      null,
+    short:     { text: "Enter at least 3 characters.",        color: "#B3401F",             dot: "bg-[#B3401F]"             },
     checking:  { text: "Checking CAC register…",              color: "rgba(10,31,28,0.45)", dot: "animate-pulse bg-gray-400" },
     available: { text: `"${query}" appears to be available`,  color: "#373461",             dot: "bg-[#373461]"             },
     taken:     { text: `"${query}" is already registered`,     color: "#B3401F",             dot: "bg-[#B3401F]"             },
@@ -785,6 +807,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
 
   const STEP_META: Record<string, { title: string }> = {
     search:  { title: "Search a name to begin your registration" },
+    packages: { title: "Choose a package or service to register your company name" },
     login:   { title: "Sign in to continue your registration" },
     signup:  { title: "Create an account to continue your registration" },
     payment: { title: "Complete payment to finish your registration" },
@@ -802,7 +825,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
           onMouseDown={(e) => e.stopPropagation()}
           role="dialog"
           aria-modal="true"
-          aria-label={`Register ${entity.label} ${entity.sublabel}`}
+          aria-label={`Register ${entityLabel} ${entity.sublabel}`}
         >
           <div className="overflow-y-auto p-4 sm:p-6 my-auto">
               <button
@@ -832,7 +855,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                 </span>
                 <div>
                   <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-widest" style={{ color: entity.color }}>
-                    {entity.label} {entity.sublabel}
+                    {entityLabel} {entity.sublabel}
                   </p>
                   <h3 className="mt-0.5 font-serif text-lg sm:text-xl font-semibold text-[#0A1F1C] leading-snug">
                     {STEP_META[step].title}
@@ -853,17 +876,31 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
               </div>
 
               {/* STEP: SEARCH */}
-              {step === "search" && (
+              {step === "search" && nameState === "limit" && limitInfo && (
+                <NameSearchPaywall limit={limitInfo.limit} packages={limitInfo.packages} />
+              )}
+              {step === "search" && nameState !== "limit" && (
                 <>
                   <div className="mt-5 sm:mt-6">
-                    <FloatingInput
-                      id="register-modal-search"
-                      label="Proposed business name"
-                      icon={Search}
-                      inputRef={inputRef}
-                      value={query}
-                      onChange={handleChange}
-                    />
+                    <form onSubmit={handleCheckSubmit} className="flex items-stretch gap-2">
+                      <div className="min-w-0 flex-1">
+                        <FloatingInput
+                          id="register-modal-search"
+                          label="Proposed business name"
+                          icon={Search}
+                          inputRef={inputRef}
+                          value={query}
+                          onChange={handleChange}
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={nameState === "checking" || !query.trim()}
+                        className="shrink-0 rounded-xl bg-blue-500 px-4 text-sm sm:text-[15px] font-semibold text-white transition-all hover:bg-blue-600 active:scale-95 disabled:opacity-50"
+                      >
+                        {nameState === "checking" ? "Checking…" : "Check name"}
+                      </button>
+                    </form>
 
                     <div className="mt-3 min-h-[24px]">
                       {status && (
@@ -882,6 +919,30 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                       )}
                     </div>
 
+                    {(nameState === "available" || nameState === "taken") && similar.length > 0 && (
+                      <div className="mt-3 rounded-xl border border-[#0A1F1C]/10 bg-[#0A1F1C]/[0.03] px-3.5 py-3">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-[#0A1F1C]/45">
+                          {nameState === "taken" ? "Similar registered names" : "Similar names already on the register"}
+                        </p>
+                        <ul className="mt-2 space-y-1.5">
+                          {similar.map((name) => (
+                            <li key={name} className="flex items-center gap-2 text-xs sm:text-[13px] text-[#0A1F1C]/75">
+                              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#0A1F1C]/25" />
+                              <span className="min-w-0 truncate" title={name}>{name}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {freeLeft !== null && (nameState === "available" || nameState === "taken") && (
+                      <p className="mt-3 text-[11px] sm:text-[12px] font-medium text-[#8A6D1D]">
+                        {freeLeft === 0
+                          ? "That was your last free search."
+                          : `${freeLeft} free search${freeLeft === 1 ? "" : "es"} left.`}
+                      </p>
+                    )}
+
                     <p className="mt-1 text-[11px] sm:text-[12px] text-[#0A1F1C]/35">
                       Searches the live CAC database · Results are indicative and subject to final CAC review
                     </p>
@@ -890,15 +951,16 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                   <button
                     onClick={handleContinue}
                     disabled={nameState !== "available"}
-                    className="mt-5 sm:mt-6 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 sm:py-3.5 text-sm sm:text-[15px] font-semibold text-white transition-all enabled:hover:opacity-90 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="mt-5 sm:mt-6 flex w-full items-center justify-between gap-3 rounded-xl px-5 py-2.5 sm:py-3 text-left text-white transition-all enabled:hover:opacity-90 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                     style={{ background: entity.color }}
                   >
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="shrink-0">Continue with "</span>
-                      <span className="min-w-0 truncate" title={query}>{query || "…"}</span>
-                      <span className="shrink-0">"</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[11px] font-medium leading-none text-white/75">Continue with</span>
+                      <span className="mt-1 block truncate text-sm sm:text-[15px] font-semibold leading-tight" title={query}>
+                        {query || "…"}
+                      </span>
                     </span>
-                    <ArrowRight size={15} className="shrink-0" />
+                    <ArrowRight size={16} className="shrink-0" />
                   </button>
                   {nameState === "error" && (
                     <p className="mt-2.5 text-center text-[11px] text-[#B3401F]">
@@ -912,17 +974,89 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                   )}
                   {(nameState === "available" || nameState === "checking" || nameState === "idle") && (
                     <p className="mt-2.5 text-center text-[11px] text-[#0A1F1C]/35">
-                      All CAC statutory fees for {entity.label} {entity.sublabel} are included · No hidden charges
+                      All CAC statutory fees for {entityLabel} {entity.sublabel} are included · No hidden charges
                     </p>
                   )}
                 </>
+              )}
+
+              {/* STEP: PACKAGES */}
+              {step === "packages" && (
+                <div className="mt-5 sm:mt-6">
+                  <div className="rounded-xl bg-[#0A1F1C]/[0.04] px-4 py-2.5">
+                    <p className="text-[11px] font-medium leading-none text-[#0A1F1C]/50">Registering</p>
+                    <p className="mt-1 truncate text-sm sm:text-[15px] font-semibold leading-tight text-[#0A1F1C]" title={query}>
+                      {query}
+                    </p>
+                  </div>
+
+                  {namePackages.length > 0 ? (
+                    <div className="mt-3 max-h-[42vh] space-y-2.5 overflow-y-auto pr-0.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#0A1F1C]/45">Packages</p>
+                      {namePackages.map((pkg: any) => (
+                        <a
+                          key={pkg.id}
+                          href={carryHref("/packages", pkg.slug)}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-[#0A1F1C]/10 bg-white px-4 py-3 transition-colors hover:border-[#373461]/40 hover:bg-[#373461]/[0.03]"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate text-sm font-semibold text-[#0A1F1C]">{pkg.name}</span>
+                              {pkg.is_featured && (
+                                <span className="shrink-0 rounded-full bg-[#373461]/10 px-2 py-0.5 text-[10px] font-semibold text-[#373461]">
+                                  Popular
+                                </span>
+                              )}
+                            </div>
+                            {pkg.tagline && <p className="mt-0.5 truncate text-xs text-[#0A1F1C]/50">{pkg.tagline}</p>}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <span className="text-sm font-semibold text-[#0A1F1C]">₦{Number(pkg.price).toLocaleString()}</span>
+                            <ArrowRight size={14} className="text-[#373461]" />
+                          </div>
+                        </a>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-4 text-center text-xs sm:text-[13px] text-[#0A1F1C]/55">
+                      No packages are available right now.
+                    </p>
+                  )}
+
+                  {nameServices.length > 0 && (
+                    <div className="mt-4">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#0A1F1C]/45">Related services</p>
+                      <div className="mt-2 max-h-[30vh] space-y-2.5 overflow-y-auto pr-0.5">
+                        {nameServices.map((svc: any) => (
+                          <a
+                            key={svc.id}
+                            href={carryHref("/services", svc.slug)}
+                            className="flex items-center justify-between gap-3 rounded-xl border border-[#0A1F1C]/10 bg-white px-4 py-3 transition-colors hover:border-[#373461]/40 hover:bg-[#373461]/[0.03]"
+                          >
+                            <span className="min-w-0 truncate text-sm font-semibold text-[#0A1F1C]">{svc.name}</span>
+                            <div className="flex shrink-0 items-center gap-2">
+                              <span className="text-sm font-semibold text-[#0A1F1C]">
+                                {svc.price === null || svc.price === undefined ? "Get a quote" : `₦${Number(svc.price).toLocaleString()}`}
+                              </span>
+                              <ArrowRight size={14} className="text-[#373461]" />
+                            </div>
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <a href="/packages" className="mt-4 block text-center text-xs font-semibold text-[#373461] hover:underline sm:text-[13px]">
+                    Compare all packages
+                  </a>
+                </div>
               )}
 
               {/* STEP: LOGIN */}
               {step === "login" && (
                 <form onSubmit={handleLoginSubmit} className="mt-5 sm:mt-6">
                   <p className="mb-4 text-xs sm:text-[13px] text-[#0A1F1C]/55">
-                    Sign in to continue registering <span className="font-semibold text-[#0A1F1C]/75">"{query}"</span> as a {entity.label} {entity.sublabel}.
+                    Sign in to continue registering <span className="font-semibold text-[#0A1F1C]/75">"{query}"</span> as a {entityLabel} {entity.sublabel}.
                   </p>
 
                   <div className="space-y-3.5">
@@ -999,7 +1133,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
               {step === "signup" && (
                 <form onSubmit={handleSignupSubmit} className="mt-5 sm:mt-6">
                   <p className="mb-4 text-xs sm:text-[13px] text-[#0A1F1C]/55">
-                    Create an account to continue registering <span className="font-semibold text-[#0A1F1C]/75">"{query}"</span> as a {entity.label} {entity.sublabel}.
+                    Create an account to continue registering <span className="font-semibold text-[#0A1F1C]/75">"{query}"</span> as a {entityLabel} {entity.sublabel}.
                   </p>
 
                   <div className="space-y-3.5">
@@ -1112,7 +1246,7 @@ export function RegisterModal({ entity, onClose, initialQuery = "", initialStep 
                     </div>
                     <div className="mt-2 flex items-center justify-between text-xs sm:text-[13px]">
                       <span className="text-[#0A1F1C]/50">Entity type</span>
-                      <span className="font-semibold text-[#0A1F1C]">{entity.label} {entity.sublabel}</span>
+                      <span className="font-semibold text-[#0A1F1C]">{entityLabel} {entity.sublabel}</span>
                     </div>
                     <div className="mt-2 flex items-center justify-between border-t border-[#0A1F1C]/8 pt-2.5 text-xs sm:text-[14px]">
                       <span className="font-semibold text-[#0A1F1C]/70">Amount due</span>

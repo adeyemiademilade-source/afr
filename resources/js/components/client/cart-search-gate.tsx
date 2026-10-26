@@ -1,3 +1,4 @@
+import { useCheckoutCopy } from '@/lib/use-checkout-copy';
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { CheckCircle2, Pencil, ShoppingCart, X } from "lucide-react";
@@ -77,6 +78,29 @@ export function checksSatisfy(r: SearchRequirements, checks: CartChecks): boolea
     return (!r.domain || Boolean(checks.domain?.name)) && (r.nameEntityType === null || Boolean(checks.name?.name));
 }
 
+const DEFAULT_COPY = {
+    heading: "Before you add this to your cart",
+    ariaPrefix: "Before you add",
+    needsWord: "needs",
+    needsNameAndDomain: "a business name and a domain",
+    needsDomain: "a domain name",
+    needsName: "a business name",
+    intro: "We check availability now, so it's settled before you pay and we won't ask again afterwards.",
+    closeLabel: "Close",
+    nameHeading: "Business name",
+    domainHeading: "Domain name",
+    checkAvailabilityLabel: "Check availability",
+    ownNameLabel: "I already have a name",
+    ownNamePlaceholder: "Your registered or reserved business name",
+    ownNameNote: "Our team will confirm this name once your case is picked up.",
+    ownDomainLabel: "I already own a domain",
+    ownDomainPlaceholder: "yourbusiness.com.ng",
+    ownDomainNote: "Our team will confirm access to this domain once your case is picked up.",
+    changeLabel: "Change",
+    keepLabel: "Keep",
+    cancelLabel: "Cancel",
+};
+
 const DOMAIN_PATTERN = /^[a-z0-9-]+(\.[a-z]{2,})+$/i;
 
 function Segmented({
@@ -123,6 +147,7 @@ export default function CartSearchGate({
     onClose: () => void;
 }) {
     const { domain: needsDomain, nameEntityType, ownAllowed } = requirements;
+    const copy = useCheckoutCopy('cart_gate', DEFAULT_COPY);
 
     // --- business name ---
     const [nameMode, setNameMode] = useState<"search" | "own">(initial?.name?.own ? "own" : "search");
@@ -184,7 +209,7 @@ export default function CartSearchGate({
             className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0A1F1C]/55 p-4"
             role="dialog"
             aria-modal="true"
-            aria-label={`Before you add ${title}`}
+            aria-label={`${copy.ariaPrefix} ${title}`}
             onMouseDown={(e) => {
                 if (e.target === e.currentTarget) onClose();
             }}
@@ -192,16 +217,16 @@ export default function CartSearchGate({
             <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
                 <div className="flex items-start justify-between gap-3">
                     <div>
-                        <h2 className="text-[17px] font-semibold text-[#0A1F1C]">Before you add this to your cart</h2>
+                        <h2 className="text-[17px] font-semibold text-[#0A1F1C]">{copy.heading}</h2>
                         <p className="mt-1 text-[13px] leading-relaxed text-[#0A1F1C]/55">
-                            {title} needs {needsDomain && nameEntityType !== null ? "a business name and a domain" : needsDomain ? "a domain name" : "a business name"}.
-                            We check availability now, so it's settled before you pay and we won't ask again afterwards.
+                            {title} {copy.needsWord} {needsDomain && nameEntityType !== null ? copy.needsNameAndDomain : needsDomain ? copy.needsDomain : copy.needsName}.{" "}
+                            {copy.intro}
                         </p>
                     </div>
                     <button
                         type="button"
                         onClick={onClose}
-                        aria-label="Close"
+                        aria-label={copy.closeLabel}
                         className="shrink-0 rounded-full p-1.5 text-[#0A1F1C]/40 hover:bg-[#0A1F1C]/5 hover:text-[#0A1F1C]"
                     >
                         <X size={18} />
@@ -211,14 +236,14 @@ export default function CartSearchGate({
                 <div className="mt-5 space-y-6">
                     {nameEntityType !== null && (
                         <section>
-                            <h3 className="mb-2 text-[12px] font-bold uppercase tracking-wide text-[#0A1F1C]/45">Business name</h3>
+                            <h3 className="mb-2 text-[12px] font-bold uppercase tracking-wide text-[#0A1F1C]/45">{copy.nameHeading}</h3>
                             {ownAllowed && (
                                 <Segmented
                                     value={nameMode}
                                     onChange={(v) => setNameMode(v as "search" | "own")}
                                     options={[
-                                        { value: "search", label: "Check availability" },
-                                        { value: "own", label: "I already have a name" },
+                                        { value: "search", label: copy.checkAvailabilityLabel },
+                                        { value: "own", label: copy.ownNameLabel },
                                     ]}
                                 />
                             )}
@@ -230,10 +255,10 @@ export default function CartSearchGate({
                                         type="text"
                                         value={ownName}
                                         onChange={(e) => setOwnName(e.target.value)}
-                                        placeholder="Your registered or reserved business name"
+                                        placeholder={copy.ownNamePlaceholder}
                                         className="w-full rounded-lg border border-[#0A1F1C]/12 px-3 py-2.5 text-[13.5px] outline-none focus:border-[#373461]"
                                     />
-                                    <p className="mt-1.5 text-[12px] text-[#0A1F1C]/45">Our team will confirm this name once your case is picked up.</p>
+                                    <p className="mt-1.5 text-[12px] text-[#0A1F1C]/45">{copy.ownNameNote}</p>
                                 </div>
                             )}
                         </section>
@@ -241,14 +266,14 @@ export default function CartSearchGate({
 
                     {needsDomain && (
                         <section>
-                            <h3 className="mb-2 text-[12px] font-bold uppercase tracking-wide text-[#0A1F1C]/45">Domain name</h3>
+                            <h3 className="mb-2 text-[12px] font-bold uppercase tracking-wide text-[#0A1F1C]/45">{copy.domainHeading}</h3>
                             {ownAllowed && (
                                 <Segmented
                                     value={domainMode}
                                     onChange={(v) => setDomainMode(v as "search" | "own")}
                                     options={[
-                                        { value: "search", label: "Check availability" },
-                                        { value: "own", label: "I already own a domain" },
+                                        { value: "search", label: copy.checkAvailabilityLabel },
+                                        { value: "own", label: copy.ownDomainLabel },
                                     ]}
                                 />
                             )}
@@ -268,7 +293,7 @@ export default function CartSearchGate({
                                             className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#373461] hover:underline"
                                         >
                                             <Pencil size={13} className="shrink-0" aria-hidden="true" />
-                                            Change
+                                            {copy.changeLabel}
                                         </button>
                                     </div>
                                 ) : (
@@ -280,7 +305,7 @@ export default function CartSearchGate({
                                                 onClick={() => setChangingDomain(false)}
                                                 className="mt-2 text-[12.5px] font-semibold text-[#0A1F1C]/55 hover:underline"
                                             >
-                                                Keep {domainResult.name}
+                                                {copy.keepLabel} {domainResult.name}
                                             </button>
                                         )}
                                     </div>
@@ -291,10 +316,10 @@ export default function CartSearchGate({
                                         type="text"
                                         value={ownDomain}
                                         onChange={(e) => setOwnDomain(e.target.value)}
-                                        placeholder="yourbusiness.com.ng"
+                                        placeholder={copy.ownDomainPlaceholder}
                                         className="w-full rounded-lg border border-[#0A1F1C]/12 px-3 py-2.5 text-[13.5px] outline-none focus:border-[#373461]"
                                     />
-                                    <p className="mt-1.5 text-[12px] text-[#0A1F1C]/45">Our team will confirm access to this domain once your case is picked up.</p>
+                                    <p className="mt-1.5 text-[12px] text-[#0A1F1C]/45">{copy.ownDomainNote}</p>
                                 </div>
                             )}
                         </section>
@@ -308,7 +333,7 @@ export default function CartSearchGate({
                         className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#0A1F1C]/15 px-4 py-2.5 text-[13.5px] font-semibold text-[#0A1F1C]/70 hover:bg-[#0A1F1C]/5"
                     >
                         <X size={15} className="shrink-0" aria-hidden="true" />
-                        Cancel
+                        {copy.cancelLabel}
                     </button>
                     <button
                         type="button"

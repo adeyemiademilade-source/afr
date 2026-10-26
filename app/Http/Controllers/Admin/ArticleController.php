@@ -152,17 +152,17 @@ class ArticleController extends Controller
      * — an uploaded file always wins over the typed URL when both are
      * present, since submitting a new file is a clearer signal of intent
      * than a URL field that was probably just left showing the old value.
-     * Stored on the public disk (storage/app/public, symlinked via
-     * `php artisan storage:link`) since these need to be viewable on the
+     * Stored on the web-served `uploads` disk (public/uploads, or
+     * UPLOADS_PATH on the host) since these need to be viewable on the
      * live marketing pages, not gated behind auth like the admin
      * document uploads elsewhere in this app.
      */
     protected function resolvePhoto(Request $request, ?string $fallbackUrl): ?string
     {
         if ($request->hasFile('photo_file')) {
-            $path = $request->file('photo_file')->store('articles', 'public');
+            $path = $request->file('photo_file')->store('articles', 'uploads');
 
-            return Storage::disk('public')->url($path);
+            return '/uploads/'.ltrim($path, '/');
         }
 
         return $fallbackUrl;

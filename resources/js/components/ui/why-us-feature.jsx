@@ -136,7 +136,7 @@ function StatCounter({ value, suffix = "", label }) {
 }
 
 /* ── Carousel card ────────────────────────────────────────────────── */
-function ReasonCard({ reason, isActive }) {
+function ReasonCard({ reason, isActive, linkLabel = "Learn more", linkHref = "/business-registration" }) {
   const Icon = reason.icon;
 
   if (reason.highlight) {
@@ -158,8 +158,8 @@ function ReasonCard({ reason, isActive }) {
         </span>
         <h3 className="mt-4 font-serif text-lg font-semibold leading-snug sm:mt-5 sm:text-xl">{reason.title}</h3>
         {/* <p className="mt-3 flex-1 text-[15px] leading-relaxed text-white/75">{reason.body}</p> */}
-        <a href="/business-registration" className="mt-6 flex items-center gap-1.5 text-sm font-semibold text-[#D4A954]">
-          Learn more <ArrowRight size={14} />
+        <a href={linkHref} className="mt-6 flex items-center gap-1.5 text-sm font-semibold text-[#D4A954]">
+          {linkLabel} <ArrowRight size={14} />
         </a>
       </div>
     );
@@ -187,16 +187,32 @@ function ReasonCard({ reason, isActive }) {
         {reason.title}
       </h3>
       {/* <p className="mt-3 flex-1 text-[15px] leading-relaxed text-[#0A1F1C]/65">{reason.body}</p> */}
-      <a href="/business-registration" className={`mt-6 flex items-center gap-1.5 text-sm font-semibold ${isActive ? "text-[#D4A954]" : "text-[#373461] opacity-0 group-hover:opacity-100 transition-opacity"}`}>
-        Learn more <ArrowRight size={14} />
+      <a href={linkHref} className={`mt-6 flex items-center gap-1.5 text-sm font-semibold ${isActive ? "text-[#D4A954]" : "text-[#373461] opacity-0 group-hover:opacity-100 transition-opacity"}`}>
+        {linkLabel} <ArrowRight size={14} />
       </a>
     </div>
   );
 }
 
 /* ── Main export ──────────────────────────────────────────────────── */
+const DEFAULT_STATS = [
+  { value: 5200, suffix: "+", label: "Companies incorporated" },
+  { value: 1500, suffix: "+", label: "Businesses incorporated" },
+  { value: 98, suffix: "%", label: "Client satisfaction rate" },
+  { value: 9, suffix: "", label: "Years of CAC expertise" },
+];
+
 export default function WhyFormation({ content = {} }) {
   const tagline = content.tagline ?? TAGLINE;
+  const label = content.label ?? "Why DAS Formation";
+  const headingLead = content.headingLead ?? "The institutional backbone behind";
+  const headingHighlight = content.headingHighlight ?? "Nigeria's fastest-growing enterprises";
+  const STATS = content.stats?.length ? content.stats : DEFAULT_STATS;
+  const pillarsHighlight = content.pillarsHighlight ?? "Six pillars";
+  const pillarsText = content.pillarsText ?? "that distinguish Formation from conventional registration intermediaries.";
+  const reasonLinkLabel = content.reasonLinkLabel ?? "Learn more";
+  const reasonLinkHref = content.reasonLinkHref ?? "/business-registration";
+  const trustLabel = content.trustLabel ?? "Regulatory accreditations & institutional affiliations";
   const descriptionParas = content.descriptionParas?.length ? content.descriptionParas : DESCRIPTION_PARAS;
   const REASONS = content.reasons?.length
     ? content.reasons.map((r) => ({ ...r, icon: REASON_ICON_MAP[r.icon] || ShieldCheck }))
@@ -283,13 +299,13 @@ export default function WhyFormation({ content = {} }) {
                 }}
             />
             <h1 className="text-xl sm:text-2xl relative block py-5 px-5 sm:py-10 sm:px-7 font-semibold tracking-tight text-center md:text-start text-white">
-              Why DAS Formation
+              {label}
             </h1>
           </div>
           <div>
             <h2 className="font-serif text-[1.6rem] font-bold sm:font-normal mb-4 text-center md:text-start leading-[1.15] tracking-tight text-[#0A1F1C] sm:text-4xl lg:text-[3rem]">
-              The institutional backbone behind{" "}
-              <span className="italic text-[#373461]">Nigeria's fastest-growing enterprises</span>
+              {headingLead}{" "}
+              <span className="italic text-[#373461]">{headingHighlight}</span>
             </h2>
             <div className="flex flex-col justify-center gap-5">
               {descriptionParas.map((para, i) => (
@@ -309,10 +325,9 @@ export default function WhyFormation({ content = {} }) {
             </div> */}
             <motion.div {...revealUp} className="w-full flex items-center justify-center ">
                 <div className="grid items-center grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-6 gap-y-10 border-[#0A1F1C]/10 ">
-                    <StatCounter value={5200} suffix="+" label="Companies incorporated" />
-                    <StatCounter value={1500} suffix="+" label="Businesses incorporated" />
-                    <StatCounter value={98}   suffix="%" label="Client satisfaction rate" />
-                    <StatCounter value={9}    suffix=""  label="Years of CAC expertise" />
+                    {STATS.map((st, i) => (
+                      <StatCounter key={i} value={Number(st.value) || 0} suffix={st.suffix ?? ""} label={st.label} />
+                    ))}
                 </div>
             </motion.div>
           </div>
@@ -359,7 +374,7 @@ export default function WhyFormation({ content = {} }) {
               />
             </div>
             <p className="text-[15px] text-[#0A1F1C]/55">
-              <span className="font-semibold text-[#373461]">Six pillars</span> that distinguish Formation from conventional registration intermediaries.
+              <span className="font-semibold text-[#373461]">{pillarsHighlight}</span> {pillarsText}
             </p>
           </div>
 
@@ -420,7 +435,7 @@ export default function WhyFormation({ content = {} }) {
                   cursor: "pointer",
                 }}
               >
-                <ReasonCard reason={reason} isActive={i === active} />
+                <ReasonCard reason={reason} isActive={i === active} linkLabel={reasonLinkLabel} linkHref={reasonLinkHref} />
               </div>
             ))}
 
@@ -461,7 +476,7 @@ export default function WhyFormation({ content = {} }) {
       <div className="mx-auto max-w-7xl px-6 py-14 lg:px-10 lg:py-16">
         <motion.div {...revealUp} className="rounded-3xl bg-white px-8 py-10">
           <p className="mb-8 text-center text-xs font-semibold uppercase tracking-widest text-[#0A1F1C]/40">
-            Regulatory accreditations &amp; institutional affiliations
+            {trustLabel}
           </p>
           <div className="grid grid-cols-2 items-center justify-items-center gap-x-6 gap-y-6 sm:flex sm:flex-wrap sm:justify-center sm:gap-x-8 lg:gap-14">
             {TRUST_PARTNERS.map((p, i) => (

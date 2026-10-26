@@ -1,8 +1,18 @@
 import { Head, useForm, usePage } from "@inertiajs/react";
-import React, { useEffect, useRef } from "react";
-import { CheckCircle2, CreditCard, Eye, FileUp, Loader2, Plus, Send, Sparkles, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, CheckCircle2, CreditCard, Eye, FileUp, Loader2, Plus, Send, Sparkles, X } from "lucide-react";
 import { route } from "@/lib/route";
 import { formatNaira } from "@/lib/package-display";
+import { IntakeQuestionList } from "@/components/intake/intake-field";
+import { IntakeProgress } from "@/components/intake/intake-progress";
+import {
+    IntakeQuestion,
+    PrefillContext,
+    applyPrefill,
+    dropHiddenAnswers,
+    missingRequired,
+    segmentQuestions,
+} from "@/lib/intake-questions";
 
 /**
  * The "last step" of cart checkout — shown right after payment succeeds
@@ -24,13 +34,6 @@ import { formatNaira } from "@/lib/package-display";
  * prefix rule) — no page chrome of its own.
  */
 
-interface IntakeQuestion {
-    key: string;
-    label: string;
-    type: "text" | "textarea" | "select";
-    options?: string[];
-}
-
 interface IntakeRequiredDocument {
     type: string;
     label: string;
@@ -44,6 +47,8 @@ interface OrderIntake {
     intake_required_documents: IntakeRequiredDocument[];
     answers: Record<string, string>;
     documents: { type: string; original_filename: string }[];
+    /** What the search step captured before payment — used to pre-fill name/domain questions. */
+    search?: { name?: string | null; domain?: string | null } | null;
     /** Questions skipped here because they're already answered elsewhere on the page. */
     hidden_count?: number;
 }
@@ -70,55 +75,26 @@ interface PackageIntakeInfo {
     documents?: { type: string; original_filename: string }[];
 }
 
+/** What one step of the stepper shows from a package/service form. */
+interface StepPart {
+    /** Section heading for this step (null → just the form's own name). */
+    title: string | null;
+    questions: IntakeQuestion[];
+    /** First step of its form: shows the name/domain fields and the "already answered" note. */
+    first: boolean;
+    showNameDomain: boolean;
+    showDocs: boolean;
+}
+
+type IntakeStep =
+    | { kind: "package"; group: string; part: StepPart }
+    | { kind: "order"; group: string; orderIndex: number; part: StepPart }
+    | { kind: "addons"; group: string };
+
 interface PackageDocumentEntry {
     type: string;
     description: string;
     file: File | null;
-}
-
-function QuestionField({
-    question,
-    value,
-    onChange,
-}: {
-    question: IntakeQuestion;
-    value: string;
-    onChange: (value: string) => void;
-}) {
-    if (question.type === "textarea") {
-        return (
-            <textarea
-                rows={3}
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                className="w-full rounded-xl border border-[#0A1F1C]/15 px-3.5 py-2.5 text-[14px] outline-none focus:border-[#373461]"
-            />
-        );
-    }
-    if (question.type === "select") {
-        return (
-            <select
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                className="w-full rounded-xl border border-[#0A1F1C]/15 px-3.5 py-2.5 text-[14px] outline-none focus:border-[#373461]"
-            >
-                <option value="">Select…</option>
-                {(question.options ?? []).map((opt) => (
-                    <option key={opt} value={opt}>
-                        {opt}
-                    </option>
-                ))}
-            </select>
-        );
-    }
-    return (
-        <input
-            type="text"
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            className="w-full rounded-xl border border-[#0A1F1C]/15 px-3.5 py-2.5 text-[14px] outline-none focus:border-[#373461]"
-        />
-    );
 }
 
 /**
@@ -140,7 +116,10 @@ function PackageNameCard({
     onDescriptionChange,
     onAddDocument,
     onRemoveDocument,
+    part,
 }: {
+    /** The slice of the package form shown on the current step. */
+    part: StepPart;
     pkg: PackageIntakeInfo;
     proposedName: string;
     proposedDomain: string;
@@ -154,7 +133,7 @@ function PackageNameCard({
     onAddDocument: () => void;
     onRemoveDocument: (index: number) => void;
 }) {
-    const questions = pkg.intake_questions ?? [];
+    const questions = part.questions;
     const requiredDocs = pkg.intake_required_documents ?? [];
     const uploadedTypes = new Set((pkg.documents ?? []).map((d) => d.type));
     const missingRequired = requiredDocs.filter(
@@ -163,14 +142,14 @@ function PackageNameCard({
 
     return (
         <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-5 sm:p-6">
-            <h2 className="text-[16px] font-semibold text-[#0A1F1C]">{pkg.name}</h2>
-            {(pkg.needs_name || pkg.needs_domain) && (
+            <h2 className="text-[16px] font-semibold text-[#0A1F1C]">{part.title ?? pkg.name}</h2>
+            {part.showNameDomain && (pkg.needs_name || pkg.needs_domain) && (
                 <p className="mt-1 text-[13px] text-[#0A1F1C]/50">
                     Our team will verify availability manually once your case is picked up.
                 </p>
             )}
             <div className="mt-4 space-y-4">
-                {pkg.needs_name && (
+                {part.showNameDomain && pkg.needs_name && (
                     <div>
                         <label className="mb-1 block text-[12.5px] font-semibold text-[#0A1F1C]/60">Proposed business name</label>
                         <input
@@ -181,7 +160,7 @@ function PackageNameCard({
                         />
                     </div>
                 )}
-                {pkg.needs_domain && (
+                {part.showNameDomain && pkg.needs_domain && (
                     <div>
                         <label className="mb-1 block text-[12.5px] font-semibold text-[#0A1F1C]/60">Proposed domain name</label>
                         <input
@@ -198,14 +177,10 @@ function PackageNameCard({
                         )}
                     </div>
                 )}
-                {questions.map((q) => (
-                    <div key={q.key}>
-                        <label className="mb-1 block text-[12.5px] font-semibold text-[#0A1F1C]/60">{q.label}</label>
-                        <QuestionField question={q} value={answers[q.key] ?? ""} onChange={(val) => onAnswerChange(q.key, val)} />
-                    </div>
-                ))}
+                <IntakeQuestionList questions={questions} answers={answers} onChange={onAnswerChange} variant="portal" hideSections />
             </div>
 
+            {part.showDocs && (
             <div className="mt-5 space-y-3 border-t border-[#0A1F1C]/8 pt-4">
                 <p className="text-[12.5px] font-semibold uppercase tracking-wide text-[#0A1F1C]/40">Documents</p>
                 {documents.map((entry, i) => {
@@ -274,6 +249,7 @@ function PackageNameCard({
                     </p>
                 )}
             </div>
+            )}
         </div>
     );
 }
@@ -283,7 +259,10 @@ function OrderIntakeCard({
     value,
     onAnswerChange,
     onDocumentChange,
+    part,
 }: {
+    /** The slice of this service's form shown on the current step. */
+    part: StepPart;
     order: OrderIntake;
     value: { answers: Record<string, string>; documents: { type: string; file: File | null }[] };
     onAnswerChange: (key: string, val: string) => void;
@@ -293,24 +272,21 @@ function OrderIntakeCard({
 
     return (
         <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-5 sm:p-6">
-            <h2 className="text-[16px] font-semibold text-[#0A1F1C]">{order.service_name}</h2>
+            <h2 className="text-[16px] font-semibold text-[#0A1F1C]">{part.title ?? order.service_name}</h2>
 
-            {order.intake_questions.length > 0 && (
+            {part.questions.length > 0 && (
                 <div className="mt-4 space-y-4">
-                    {order.intake_questions.map((q) => (
-                        <div key={q.key}>
-                            <label className="mb-1 block text-[12.5px] font-semibold text-[#0A1F1C]/60">{q.label}</label>
-                            <QuestionField
-                                question={q}
-                                value={value.answers[q.key] ?? ""}
-                                onChange={(val) => onAnswerChange(q.key, val)}
-                            />
-                        </div>
-                    ))}
+                    <IntakeQuestionList
+                        questions={part.questions}
+                        answers={value.answers}
+                        onChange={onAnswerChange}
+                        variant="portal"
+                        hideSections
+                    />
                 </div>
             )}
 
-            {order.intake_required_documents.length > 0 && (
+            {part.showDocs && order.intake_required_documents.length > 0 && (
                 <div className="mt-5 space-y-3 border-t border-[#0A1F1C]/8 pt-4">
                     <p className="text-[12.5px] font-semibold uppercase tracking-wide text-[#0A1F1C]/40">Documents</p>
                     {order.intake_required_documents.map((doc, i) => {
@@ -343,7 +319,7 @@ function OrderIntakeCard({
                 </div>
             )}
 
-            {order.intake_required_documents.some(
+            {part.showDocs && order.intake_required_documents.some(
                 (d, i) => d.required && !alreadyUploadedTypes.has(d.type) && !value.documents[i]?.file
             ) && (
                 <p className="mt-3 text-[12.5px] text-[#B3401F]">
@@ -351,7 +327,7 @@ function OrderIntakeCard({
                 </p>
             )}
 
-            {(order.hidden_count ?? 0) > 0 && (
+            {part.first && (order.hidden_count ?? 0) > 0 && (
                 <p className="mt-3 text-[12px] text-[#0A1F1C]/45">
                     {order.hidden_count === 1
                         ? "1 question you've already answered above is filled in for you."
@@ -359,9 +335,6 @@ function OrderIntakeCard({
                 </p>
             )}
 
-            {order.intake_questions.length === 0 && order.intake_required_documents.length === 0 && (
-                <p className="mt-2 text-[13px] text-[#0A1F1C]/50">Nothing further needed for this one — our team will take it from here.</p>
-            )}
         </div>
     );
 }
@@ -424,10 +397,20 @@ function AddonsCard({
     );
 }
 
-function buildOrderState(orders: OrderIntake[]) {
+function buildOrderState(orders: OrderIntake[], user: PrefillContext["user"], fallbackName?: string | null, fallbackDomain?: string | null) {
     return orders.map((o) => ({
         service_order_id: o.id,
-        answers: { ...o.answers },
+        // Pre-fill (still editable) from the client's account and from the
+        // name/domain they already searched before paying.
+        answers: applyPrefill(
+            o.intake_questions,
+            { ...o.answers },
+            {
+                user,
+                proposedName: o.search?.name ?? fallbackName,
+                proposedDomain: o.search?.domain ?? fallbackDomain,
+            }
+        ),
         documents: o.intake_required_documents.map((d) => ({ type: d.type, description: "", file: null as File | null })),
     }));
 }
@@ -453,23 +436,110 @@ export default function CartIntake({
     const needsIntake = orders.filter((o) => o.intake_questions.length > 0 || o.intake_required_documents.length > 0);
     const nothingNeeded = needsIntake.length === 0 && !pkgNeedsSomething;
 
-    const pageErrors = usePage().props.errors as Record<string, string> | undefined;
+    const page = usePage();
+    const pageErrors = page.props.errors as Record<string, string> | undefined;
+    const authUser = (page.props.auth as { user?: PrefillContext["user"] } | undefined)?.user ?? null;
+    const prefillCtx: PrefillContext = {
+        user: authUser,
+        proposedName: pkg?.proposed_name,
+        proposedDomain: pkg?.proposed_domain,
+    };
 
     const form = useForm({
-        orders: buildOrderState(orders),
+        orders: buildOrderState(orders, authUser, pkg?.proposed_name, pkg?.proposed_domain),
         addon_service_ids: [] as number[],
         proposed_name: pkg?.proposed_name ?? "",
         proposed_domain: pkg?.proposed_domain ?? "",
         // Package-level answers + documents (Engagement.answers / case-level
         // documents). The first N document entries are the package's own
         // slots; anything after is a client-added extra.
-        answers: { ...(pkg?.answers ?? {}) } as Record<string, string>,
+        answers: applyPrefill(pkg?.intake_questions ?? [], { ...(pkg?.answers ?? {}) } as Record<string, string>, prefillCtx),
         documents: (pkg?.intake_required_documents ?? []).map((d) => ({
             type: d.type,
             description: "",
             file: null as File | null,
         })) as PackageDocumentEntry[],
     });
+
+    // ---- step-by-step flow -------------------------------------------------
+    // One step per section of every form (package first, then each service),
+    // documents riding on the last step of their form, add-ons last.
+    const [stepIndex, setStepIndex] = useState(0);
+    const [stepError, setStepError] = useState<string | null>(null);
+    const topRef = useRef<HTMLDivElement>(null);
+
+    const steps: IntakeStep[] = [];
+    if (pkg && pkgNeedsSomething) {
+        const segments = segmentQuestions(pkg.intake_questions ?? [], form.data.answers);
+        const list = segments.length > 0 ? segments : [{ title: null as string | null, questions: [] as IntakeQuestion[] }];
+        list.forEach((seg, i) =>
+            steps.push({
+                kind: "package",
+                group: pkg.name,
+                part: {
+                    title: seg.title,
+                    questions: seg.questions,
+                    first: i === 0,
+                    showNameDomain: i === 0,
+                    showDocs: i === list.length - 1,
+                },
+            })
+        );
+    }
+    if (!nothingNeeded) {
+        orders.forEach((order, orderIndex) => {
+            if (order.intake_questions.length === 0 && order.intake_required_documents.length === 0) return;
+            const segments = segmentQuestions(order.intake_questions, form.data.orders[orderIndex]?.answers ?? {});
+            const list = segments.length > 0 ? segments : [{ title: null as string | null, questions: [] as IntakeQuestion[] }];
+            list.forEach((seg, i) =>
+                steps.push({
+                    kind: "order",
+                    group: order.service_name,
+                    orderIndex,
+                    part: {
+                        title: seg.title,
+                        questions: seg.questions,
+                        first: i === 0,
+                        showNameDomain: false,
+                        showDocs: i === list.length - 1,
+                    },
+                })
+            );
+        });
+        if (addons.length > 0) steps.push({ kind: "addons", group: "Add to your order" });
+    }
+
+    const stepped = steps.length > 0;
+    const current = Math.min(stepIndex, Math.max(steps.length - 1, 0));
+    const step = steps[current];
+    const isLast = current >= steps.length - 1;
+
+    // Required questions still empty on a given step.
+    function missingOn(s: IntakeStep): IntakeQuestion[] {
+        if (s.kind === "package") return missingRequired(s.part.questions, form.data.answers);
+        if (s.kind === "order") return missingRequired(s.part.questions, form.data.orders[s.orderIndex]?.answers ?? {});
+        return [];
+    }
+
+    function goToStep(index: number, error: string | null = null) {
+        setStepIndex(index);
+        setStepError(error);
+        requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+
+    function goNext() {
+        if (!step) return;
+        const missing = missingOn(step);
+        if (missing.length > 0) {
+            setStepError(`Please complete the required fields: ${missing.map((q) => q.label).join("; ")}.`);
+            return;
+        }
+        goToStep(Math.min(current + 1, steps.length - 1));
+    }
+
+    // Groups (package / each service) for the progress header.
+    const groupNames = Array.from(new Set(steps.map((s) => s.group)));
+    const currentGroup = step?.group;
 
     function setPackageAnswer(key: string, value: string) {
         form.setData("answers", { ...form.data.answers, [key]: value });
@@ -507,7 +577,11 @@ export default function CartIntake({
             firstRun.current = false;
             return;
         }
-        form.setData((prev) => ({ ...prev, orders: buildOrderState(orders), addon_service_ids: [] }));
+        form.setData((prev) => ({
+            ...prev,
+            orders: buildOrderState(orders, authUser, pkg?.proposed_name, pkg?.proposed_domain),
+            addon_service_ids: [],
+        }));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [orderIdsKey]);
 
@@ -548,6 +622,12 @@ export default function CartIntake({
     function submit(e: React.FormEvent) {
         e.preventDefault();
 
+        // Pressing Enter inside a field on an earlier step just moves on.
+        if (stepped && !isLast) {
+            goNext();
+            return;
+        }
+
         const files: File[] = [
             ...form.data.documents.map((d) => d.file),
             ...form.data.orders.flatMap((o) => o.documents.map((d) => d.file)),
@@ -560,7 +640,25 @@ export default function CartIntake({
             return;
         }
 
+        // Required questions (and required entries of repeatable sections):
+        // jump back to the first step that still has one empty.
+        const badStep = steps.findIndex((st) => missingOn(st).length > 0);
+        if (badStep >= 0) {
+            const missing = missingOn(steps[badStep]);
+            goToStep(badStep, `Please complete the required fields: ${missing.map((q) => q.label).join("; ")}.`);
+            return;
+        }
+
         form.clearErrors();
+        // Answers to questions hidden by a conditional rule are not sent.
+        form.transform((data) => ({
+            ...data,
+            answers: dropHiddenAnswers(pkg?.intake_questions ?? [], data.answers),
+            orders: data.orders.map((o, i) => ({
+                ...o,
+                answers: dropHiddenAnswers(orders[i]?.intake_questions ?? [], o.answers),
+            })),
+        }));
         form.post(route("portal.cart.intake.store", engagement.id), {
             forceFormData: true,
             preserveScroll: false,
@@ -595,6 +693,8 @@ export default function CartIntake({
             )}
 
             <form onSubmit={submit} className="mt-6 space-y-5">
+                <div ref={topRef} className="scroll-mt-24" />
+
                 {nothingNeeded && (
                     <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-6 text-center">
                         <CheckCircle2 size={22} className="mx-auto text-[#2F7A4D]" />
@@ -604,16 +704,40 @@ export default function CartIntake({
                     </div>
                 )}
 
-                {pkgNeedsSomething && (
+                {stepped && step && (
+                    <IntakeProgress
+                        current={current}
+                        total={steps.length}
+                        group={step.group}
+                        title={step.kind === "addons" ? null : step.part.title}
+                        groups={groupNames.map((name) => {
+                            const idxs = steps.map((st, i) => (st.group === name ? i : -1)).filter((i) => i >= 0);
+                            return { name, active: name === currentGroup, done: Math.max(...idxs) < current };
+                        })}
+                    />
+                )}
+
+                {stepError && (
+                    <div role="alert" className="rounded-xl border border-[#B3401F]/25 bg-[#B3401F]/5 px-4 py-3 text-[13px] text-[#B3401F]">
+                        {stepError}
+                    </div>
+                )}
+
+                {step?.kind === "package" && pkg && (
                     <PackageNameCard
-                        pkg={pkg as PackageIntakeInfo}
+                        key={`pkg-${current}`}
+                        pkg={pkg}
+                        part={step.part}
                         proposedName={form.data.proposed_name}
                         proposedDomain={form.data.proposed_domain}
                         answers={form.data.answers}
                         documents={form.data.documents}
                         onProposedNameChange={(v) => form.setData("proposed_name", v)}
                         onProposedDomainChange={(v) => form.setData("proposed_domain", v)}
-                        onAnswerChange={setPackageAnswer}
+                        onAnswerChange={(k, v) => {
+                            setStepError(null);
+                            setPackageAnswer(k, v);
+                        }}
                         onDocumentChange={setPackageDocument}
                         onDescriptionChange={setPackageDocumentDescription}
                         onAddDocument={addPackageDocument}
@@ -621,20 +745,49 @@ export default function CartIntake({
                     />
                 )}
 
-                {!nothingNeeded &&
-                    orders.map((order, i) => (
-                        <OrderIntakeCard
-                            key={order.id}
-                            order={order}
-                            value={form.data.orders[i] ?? { answers: {}, documents: [] }}
-                            onAnswerChange={(key, val) => setAnswer(i, key, val)}
-                            onDocumentChange={(docIndex, file) => setDocument(i, docIndex, file)}
-                        />
-                    ))}
+                {step?.kind === "order" && (
+                    <OrderIntakeCard
+                        key={`order-${step.orderIndex}-${current}`}
+                        order={orders[step.orderIndex]}
+                        part={step.part}
+                        value={form.data.orders[step.orderIndex] ?? { answers: {}, documents: [] }}
+                        onAnswerChange={(key, val) => {
+                            setStepError(null);
+                            setAnswer(step.orderIndex, key, val);
+                        }}
+                        onDocumentChange={(docIndex, file) => setDocument(step.orderIndex, docIndex, file)}
+                    />
+                )}
 
-                {addons.length > 0 && <AddonsCard addons={addons} selected={form.data.addon_service_ids} onToggle={toggleAddon} />}
+                {addons.length > 0 && (nothingNeeded || step?.kind === "addons") && (
+                    <AddonsCard addons={addons} selected={form.data.addon_service_ids} onToggle={toggleAddon} />
+                )}
 
-                {nothingNeeded && addonCount === 0 ? (
+                {stepped && !isLast && (
+                    <div className="flex items-center justify-between gap-3">
+                        {current > 0 ? (
+                            <button
+                                type="button"
+                                onClick={() => goToStep(current - 1)}
+                                className="flex items-center gap-1.5 rounded-full border border-[#0A1F1C]/15 px-4 py-2.5 text-[14px] font-semibold text-[#0A1F1C] hover:bg-[#0A1F1C]/5"
+                            >
+                                <ArrowLeft size={15} /> Back
+                            </button>
+                        ) : (
+                            <span />
+                        )}
+                        <button
+                            type="button"
+                            onClick={goNext}
+                            className="flex items-center gap-1.5 rounded-full bg-[#373461] px-5 py-2.5 text-[14px] font-semibold text-white"
+                        >
+                            Next <ArrowRight size={15} />
+                        </button>
+                    </div>
+                )}
+
+                {(!stepped || isLast) &&
+                    (nothingNeeded && addonCount === 0 ? (
                     <a
                         href={route("portal.services.index")}
                         className="inline-flex items-center gap-1.5 rounded-full bg-[#373461] px-5 py-2.5 text-[14px] font-semibold text-white"
@@ -644,6 +797,15 @@ export default function CartIntake({
                     </a>
                 ) : (
                     <div className="space-y-2">
+                        {stepped && current > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => goToStep(current - 1)}
+                                className="mb-1 flex items-center gap-1.5 rounded-full border border-[#0A1F1C]/15 px-4 py-2 text-[13.5px] font-semibold text-[#0A1F1C] hover:bg-[#0A1F1C]/5"
+                            >
+                                <ArrowLeft size={14} /> Back
+                            </button>
+                        )}
                         <button
                             type="submit"
                             disabled={form.processing}
@@ -667,7 +829,7 @@ export default function CartIntake({
                             </p>
                         )}
                     </div>
-                )}
+                ))}
             </form>
         </>
     );

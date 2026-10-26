@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Package;
+use App\Models\Page;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -41,9 +42,14 @@ class PackageDetailController extends Controller
             ->limit(4)
             ->get();
 
+        // Surrounding copy (headings, steps, badges) is editable under
+        // Website pages > Package detail; the package itself stays live.
+        $page = Page::where('slug', 'package-detail')->where('is_published', true)->first();
+
         return Inertia::render('package-detail', [
             'package' => $package,
             'related' => $related,
+            'sections' => $page?->sectionsForRender() ?? [],
         ]);
     }
 }

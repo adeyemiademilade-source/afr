@@ -165,6 +165,7 @@ class EngagementController extends Controller
                 'sla_status' => $engagement->sla_status,
                 'amount' => $engagement->amount,
                 'paid' => $engagement->paid,
+                'refunded' => $engagement->refunded,
                 'notes' => $engagement->notes,
                 'created_at' => $engagement->created_at,
                 'documents_required' => $engagement->documents_required,
@@ -181,6 +182,7 @@ class EngagementController extends Controller
                     'sub_status' => $order->sub_status,
                     'amount' => $order->amount,
                     'paid' => $order->paid,
+                    'refunded' => (bool) $order->refunded,
                     'documents_required' => $order->details['documents_required'] ?? 0,
                     'documents_uploaded' => $order->documents->count(),
                 ])->values(),
@@ -263,7 +265,7 @@ class EngagementController extends Controller
 
         $validated = $request->validate([
             'package_id' => ['required', Rule::exists('packages', 'id')->where('is_active', true)],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:5000'],
             'proposed_name' => ['nullable', 'string', 'min:3', 'max:255'],
             'cac_name_search_id' => ['nullable', 'integer'],
             // Set when the client already owns the name and typed it in
@@ -281,7 +283,7 @@ class EngagementController extends Controller
             // JSON, don't validate key-by-key against the schema" stance
             // as ServiceOrderController::store()'s identical field.
             'answers' => ['nullable', 'array'],
-            'answers.*' => ['nullable', 'string'],
+            'answers.*' => ['nullable', 'string', 'max:5000'],
             // Documents collected in the same step — required-slot
             // uploads carry `type` matching an entry from the package's
             // resolved intake_required_documents; client-added extras

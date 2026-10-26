@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Page;
 use App\Models\Service;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -65,9 +66,14 @@ class ServiceDetailController extends Controller
                 'description', 'price', 'intake_schema', 'search_override',
             ]);
 
+        // Surrounding copy (headings, steps, badges) is editable under
+        // Website pages > Service detail; the service itself stays live.
+        $page = Page::where('slug', 'service-detail')->where('is_published', true)->first();
+
         return Inertia::render('service-detail', [
             'service' => $service,
             'related' => $related,
+            'sections' => $page?->sectionsForRender() ?? [],
         ]);
     }
 }

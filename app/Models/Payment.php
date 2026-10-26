@@ -11,15 +11,19 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Models\ServiceOrder;
+use App\Notifications\PaymentRefundedNotification;
 
 class Payment extends Model
 {
+    use \App\Models\Concerns\FlagsAttention;
+
     use HasFactory, HasReference, SoftDeletes;
 
     protected $fillable = [
         'reference', 'transaction_ref', 'client_id', 'payable_type', 'payable_id',
         'amount', 'type', 'provider', 'status', 'meta',
-        'confirmed_by', 'confirmed_at', 'paid_at',
+        'confirmed_by', 'confirmed_by_user_id', 'confirmed_at', 'paid_at',
+        'refunded_at', 'refunded_by_user_id', 'refund_reason',
     ];
 
     protected $casts = [
@@ -27,6 +31,7 @@ class Payment extends Model
         'meta' => 'array',
         'confirmed_at' => 'datetime',
         'paid_at' => 'datetime',
+        'refunded_at' => 'datetime',
     ];
 
     protected static function referencePrefix(): string
@@ -63,6 +68,94 @@ class Payment extends Model
     public function confirmedBy(): BelongsTo
     {
         return $this->belongsTo(Advisor::class, 'confirmed_by');
+    }
+
+    /**
+     * The admin/staff account that confirmed a manual payment. Admin and
+     * staff have no Advisor row, so confirmedBy() is empty for them — this
+     * is the record of who actually did it.
+     */
+    public function confirmedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'confirmed_by_user_id');
+    }
+
+    /** The admin/staff account that refunded this payment. */
+    public function refundedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'refunded_by_user_id');
+    }
+
+    /**
+     * Refund a successful payment: the payment reads "refunded" (with who,
+     * when and why), and — if it was the payment that settled the order
+     * (a full or balance payment) and no other one still covers it — what
+     * it paid for is closed out:
+     *   - it goes back to unpaid and is marked refunded, so the order's own
+     *     label reads "Refunded" rather than "Unpaid" and it can't simply
+     *     be paid again from the portal;
+     *   - its status becomes "cancelled", so it drops out of every
+     *     open-orders list and nobody keeps working a case that was paid
+     *     back. Work already delivered is left "completed" — it still reads
+     *     "Refunded", but a finished filing isn't un-finished by a refund.
+     * A deposit only records money received, so refunding one leaves the
+     * order alone. Paying the order again reopens it (markSuccessful()).
+     *
+     * The client is told once, with PaymentRefundedNotification, after all
+     * of that has committed; ServiceOrderObserver stays quiet about the
+     * cancellation so they don't also get a generic "status changed" email.
+     */
+    public function refund(?int $userId = null, ?string $reason = null): void
+    {
+        if ($this->status === 'refunded') {
+            return;
+        }
+
+        DB::transaction(function () use ($userId, $reason) {
+            $this->update([
+                'status' => 'refunded',
+                'refunded_at' => now(),
+                'refunded_by_user_id' => $userId,
+                'refund_reason' => $reason !== null && trim($reason) !== '' ? trim($reason) : null,
+            ]);
+
+            if (! in_array($this->type, ['full', 'balance'], true)) {
+                return;
+            }
+
+            $payable = $this->payable;
+
+            if ($payable === null) {
+                return;
+            }
+
+            // Another settled payment still covers the order — leave it alone.
+            $stillCovered = $payable->payments()
+                ->where('status', 'success')
+                ->whereIn('type', ['full', 'balance'])
+                ->exists();
+
+            if ($stillCovered) {
+                return;
+            }
+
+            $orders = $payable instanceof Engagement
+                ? $payable->serviceOrders()->where('status', '!=', 'cancelled')->get()
+                : collect([$payable]);
+
+            $orders->each(function (ServiceOrder $order) {
+                $attributes = ['paid' => false, 'refunded_at' => now()];
+
+                if ($order->status !== 'completed') {
+                    $attributes['status'] = 'cancelled';
+                }
+
+                $order->update($attributes);
+            });
+        });
+
+        // After the commit, so the message reads the order as it now is.
+        $this->client?->user?->notify(new PaymentRefundedNotification($this));
     }
 
     /**
@@ -247,12 +340,15 @@ class Payment extends Model
             // below so that loop marks them paid/in_progress like the rest.
             $this->applyAddons($payable);
 
+            // A refunded order was cancelled by Payment::refund(); a new
+            // payment on it reopens it. One the client cancelled themselves
+            // (no refunded_at) stays cancelled.
             $payable->serviceOrders()
-                ->where('status', '!=', 'cancelled')
+                ->where(fn ($q) => $q->where('status', '!=', 'cancelled')->orWhereNotNull('refunded_at'))
                 ->get()
                 ->each(function (ServiceOrder $order) {
-                    $attributes = ['paid' => true];
-                    if ($order->status === 'pending_payment') {
+                    $attributes = ['paid' => true, 'refunded_at' => null];
+                    if (in_array($order->status, ['pending_payment', 'cancelled'], true)) {
                         $attributes['status'] = 'in_progress';
                     }
                     $order->update($attributes);
@@ -261,8 +357,9 @@ class Payment extends Model
             return;
         }
 
-        $attributes = ['paid' => true];
-        if ($payable->status === 'pending_payment') {
+        $attributes = ['paid' => true, 'refunded_at' => null];
+        // pending_payment starts work; a refunded (cancelled) order is reopened.
+        if ($payable->status === 'pending_payment' || ($payable->status === 'cancelled' && $payable->refunded_at !== null)) {
             $attributes['status'] = 'in_progress';
         }
         $payable->update($attributes);
@@ -307,5 +404,18 @@ class Payment extends Model
             $fresh->update(['meta' => array_merge($fresh->meta ?? [], ['addons_applied' => true])]);
             $this->meta = $fresh->meta;
         });
+    }
+
+    /** Staff "needs attention" rule — see FlagsAttention. */
+    public function attentionReason(): ?string
+    {
+        return ($this->attributes['status'] ?? null) === 'pending' && ($this->attributes['provider'] ?? 'paystack') !== 'paystack'
+            ? 'Bank transfer awaiting confirmation'
+            : null;
+    }
+
+    public function scopeNeedsAttention($query)
+    {
+        return $query->where('status', 'pending')->where('provider', '!=', 'paystack');
     }
 }

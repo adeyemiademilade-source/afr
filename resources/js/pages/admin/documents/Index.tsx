@@ -1,4 +1,5 @@
 import { Head, router, useForm } from "@inertiajs/react";
+import { attentionRow, attentionTitle } from "@/components/attention";
 import ResponsiveTable, { RowMenu } from "@/components/responsive-table";
 import React, { Fragment, useState } from "react";
 import Modal from "@/components/admin/modal";
@@ -116,7 +117,7 @@ export default function Index({ documents, filters, clients, engagements, servic
                   const order: OrderSummary | null = d.order_summary;
                   return (
                   <Fragment key={d.id}>
-                  <tr className="border-b border-[#0A1F1C]/6 last:border-0">
+                  <tr title={attentionTitle(d)} className={`border-b border-[#0A1F1C]/6 last:border-0 ${attentionRow(d)}`}>
                       <td data-cell="title" className="px-4 py-3 font-medium">{d.reference}</td>
                       <td data-cell="meta" data-label="Client" className="px-4 py-3">{d.client?.name}</td>
                       <td data-cell="meta" data-label="Type" className="px-4 py-3">
@@ -142,14 +143,9 @@ export default function Index({ documents, filters, clients, engagements, servic
                       </td>
                       <td data-cell="status" className="px-4 py-3"><StatusBadge label={d.status} tone={STATUS_TONE[d.status]} /></td>
                       <td data-cell="actions" className="px-4 py-3 text-right">
-                      {d.status === "pending" && (
-                          <div className="hidden justify-end gap-2 md:flex">
-                          <button onClick={() => approve(d)} className="rounded-lg bg-[#EAE9F4] px-2.5 py-1 text-[12px] font-semibold text-[#373461]">Approve</button>
-                          <button onClick={() => setRejecting(rejecting === d.id ? null : d.id)} className="rounded-lg bg-[#FBEEE9] px-2.5 py-1 text-[12px] font-semibold text-[#B3401F]">Reject</button>
-                          </div>
-                      )}
-                      {/* Phones: Approve / Reject live in the "⋯" menu. */}
+                      {/* Approve / Reject live in the "⋯" menu. */}
                       <RowMenu
+                          always
                           label={`Actions for ${d.reference}`}
                           actions={[
                               { label: "Approve", hidden: d.status !== "pending", onClick: () => approve(d) },

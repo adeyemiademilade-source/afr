@@ -1,4 +1,5 @@
 import { Head, Link, router, useForm } from "@inertiajs/react";
+import { attentionRow, attentionTitle } from "@/components/attention";
 import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 import { FormEvent, useMemo, useState } from "react";
 import { Eye, Pencil, Trash2, Truck } from "lucide-react";
@@ -57,6 +58,7 @@ interface ServiceOrder {
   status: string;
   amount: number | null;
   paid: boolean;
+  refunded?: boolean;
   notes: string | null;
   created_at: string;
   client?: Client;
@@ -90,7 +92,7 @@ const EXPORT_COLUMNS: ExportColumn[] = [
   { label: "Client", key: "client", format: (row: ServiceOrder) => row.client?.name ?? "—" },
   { label: "Service", key: "service", format: (row: ServiceOrder) => row.service?.name ?? "—" },
   { label: "Amount", key: "amount", format: (row: ServiceOrder) => (row.amount == null ? "Awaiting quote" : `₦${Number(row.amount).toLocaleString()}`) },
-  { label: "Paid", key: "paid", format: (row: ServiceOrder) => (row.paid ? "Yes" : "No") },
+  { label: "Paid", key: "paid", format: (row: ServiceOrder) => (row.paid ? "Yes" : row.refunded ? "Refunded" : "No") },
   { label: "Status", key: "status", format: (row: ServiceOrder) => row.status.replace(/_/g, " ") },
   { label: "Advisor", key: "advisor", format: (row: ServiceOrder) => row.advisor?.user?.name ?? "—" },
   { label: "Vendor", key: "vendor", format: (row: ServiceOrder) => row.vendor_assignment?.vendor?.name ?? "—" },
@@ -252,7 +254,7 @@ export default function Index({ orders, filters, clients, engagements, services,
           </thead>
           <tbody>
             {orders.data.map((o) => (
-              <tr key={o.id} className="border-b border-[#0A1F1C]/6 last:border-0">
+              <tr key={o.id} title={attentionTitle(o)} className={`border-b border-[#0A1F1C]/6 last:border-0 ${attentionRow(o)}`}>
                 <td data-cell="title" className="px-4 py-3">
                   <Link href={route("admin.service-orders.show", o.id)} className="font-medium hover:underline">
                     {o.reference}
@@ -266,8 +268,8 @@ export default function Index({ orders, filters, clients, engagements, services,
                   ) : (
                     <>
                       <p className="font-semibold">₦{Number(o.amount).toLocaleString()}</p>
-                      <p className={`text-[11px] font-semibold ${o.paid ? "text-[#373461]" : "text-[#B3401F]"}`}>
-                        {o.paid ? "Paid" : "Unpaid"}
+                      <p className={`text-[11px] font-semibold ${o.paid ? "text-[#373461]" : o.refunded ? "text-[#8A6D1D]" : "text-[#B3401F]"}`}>
+                        {o.paid ? "Paid" : o.refunded ? "Refunded" : "Unpaid"}
                       </p>
                     </>
                   )}

@@ -12,6 +12,8 @@ use App\Models\Service;
 use App\Models\ServiceOrder;
 use App\Models\Vendor;
 use App\Support\CaseActivityFeed;
+use App\Support\CaseDiscussion;
+use App\Support\DocumentRequests;
 use App\Support\IntakeAnswers;
 use App\Support\OrderComments;
 use Illuminate\Http\Request;
@@ -51,6 +53,8 @@ class ServiceOrderController extends Controller
             $order->vendor_assignment = $assignments->get($order->id);
             return $order;
         });
+
+        \App\Support\Attention::flag($orders);
 
         return Inertia::render('admin/service-orders/Index', [
             'orders' => $orders,
@@ -115,6 +119,19 @@ class ServiceOrderController extends Controller
             // page too and must not see who did what inside the team.
             'activity' => in_array($request->user()->role, ['admin', 'staff'], true)
                 ? CaseActivityFeed::forOrder($serviceOrder)
+                : [],
+            // Internal discussion about this order: admin/staff only.
+            'can_discuss' => in_array($request->user()->role, ['admin', 'staff'], true),
+            'discussion' => in_array($request->user()->role, ['admin', 'staff'], true)
+                ? CaseDiscussion::forOrder($serviceOrder, $request->user()->id)
+                : [],
+            // Documents asked of the client for this order and still unanswered.
+            'can_request_documents' => in_array($request->user()->role, ['admin', 'staff'], true),
+            'document_requests' => in_array($request->user()->role, ['admin', 'staff'], true)
+                ? DocumentRequests::payloads(
+                    $serviceOrder->documentRequests()->open()->latest()->get(),
+                    fn ($r) => url("/admin/service-orders/{$serviceOrder->id}/document-requests/{$r->id}")
+                )
                 : [],
             'vendors' => Vendor::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'advisors' => $this->advisorOptions(),

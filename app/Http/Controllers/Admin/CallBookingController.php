@@ -48,6 +48,8 @@ class CallBookingController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        \App\Support\Attention::flag($bookings);
+
         return Inertia::render('admin/call-bookings/Index', [
             'bookings' => $bookings,
             'filters' => $filters,

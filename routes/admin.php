@@ -1,9 +1,13 @@
 <?php
 
+use App\Http\Controllers\Admin\AccountingController;
+use App\Http\Controllers\Admin\ExpenseController;
 use App\Http\Controllers\Admin\AdvisorController;
 use App\Http\Controllers\Admin\AdvisorDashboardController;
 use App\Http\Controllers\Admin\AdvisorCaseController;
 use App\Http\Controllers\Admin\AdvisorCallController;
+use App\Http\Controllers\Admin\CaseDiscussionController;
+use App\Http\Controllers\Admin\DocumentRequestController;
 use App\Http\Controllers\Admin\AdvisorProfileController;
 use App\Http\Controllers\Admin\BrandingOrderController;
 use App\Http\Controllers\Admin\BusinessEnquiryController;
@@ -17,6 +21,7 @@ use App\Http\Controllers\Admin\DocumentController;
 use App\Http\Controllers\Admin\DomainNameSearchController;
 use App\Http\Controllers\Admin\EngagementController;
 use App\Http\Controllers\Admin\HostingServiceController;
+use App\Http\Controllers\Admin\KycVerificationController;
 use App\Http\Controllers\Admin\LocationController;
 use App\Http\Controllers\Admin\PackageController;
 use App\Http\Controllers\Admin\PackageServiceController;
@@ -29,6 +34,8 @@ use App\Http\Controllers\Admin\ModulePermissionController;
 use App\Http\Controllers\Admin\VirtualAddressOrderController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VendorController;
+use App\Http\Controllers\Admin\VendorDashboardController;
+use App\Http\Controllers\Admin\VendorEarningsController;
 use App\Http\Controllers\Admin\JobAssignmentController;
 use App\Http\Controllers\Admin\VendorJobController;
 use App\Http\Controllers\Admin\VendorProfileController;
@@ -110,11 +117,10 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::get('agent', [AdvisorDashboardController::class, 'index'])
             ->middleware('role:agent')->name('advisor.dashboard');
 
-        Route::get('vendor', fn () => Inertia::render('admin/dashboards/vendor', [
-            'modules' => Module::accessibleTo('vendor')->map(fn (Module $m) => [
-                'label' => $m->label, 'description' => $m->description, 'route' => $m->route_name,
-            ])->values(),
-        ]))->middleware('role:vendor')->name('vendor.dashboard');
+        // Vendor's portal home — rollup of their own jobs, invoices and
+        // payments (see VendorDashboardController / App\Support\VendorJobs).
+        Route::get('vendor', [VendorDashboardController::class, 'index'])
+            ->middleware('role:vendor')->name('vendor.dashboard');
 
         // Clients — no create/store; a client record is only ever produced
         // via the public registration flow (RegisterModal signup).
@@ -132,8 +138,11 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         // /admin/my-advisor-profile (AdvisorProfileController), and
         // verify()/reject() here are admin's review step.
         Route::resource('advisors', AdvisorController::class)
-            ->only(['index', 'store', 'update', 'destroy'])
+            ->only(['index', 'show', 'store', 'update', 'destroy'])
             ->middleware('module:advisors');
+        Route::get('advisors/{advisor}/document', [AdvisorController::class, 'document'])
+            ->middleware('module:advisors')
+            ->name('advisors.document');
         Route::patch('advisors/{advisor}/verify', [AdvisorController::class, 'verify'])
             ->middleware('module:advisors')
             ->name('advisors.verify');
@@ -256,6 +265,17 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::post('engagements/{engagement}/notes', [EngagementController::class, 'addNote'])
             ->middleware('module:engagements')
             ->name('engagements.notes.store');
+        // Internal discussion of the case (advisors + admin; never the client).
+        Route::post('engagements/{engagement}/discussion', [CaseDiscussionController::class, 'storeForEngagementAsStaff'])
+            ->middleware('module:engagements')
+            ->name('engagements.discussion.store');
+        // Ask the client for one more document, on the case or one of its filings.
+        Route::post('engagements/{engagement}/document-requests', [DocumentRequestController::class, 'storeForEngagement'])
+            ->middleware('module:engagements')
+            ->name('engagements.document-requests.store');
+        Route::delete('engagements/{engagement}/document-requests/{documentRequest}', [DocumentRequestController::class, 'destroyForEngagement'])
+            ->middleware('module:engagements')
+            ->name('engagements.document-requests.destroy');
 
         // Documents
         Route::resource('documents', DocumentController::class)
@@ -279,13 +299,20 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         //     ->middleware('module:payments')
         //     ->name('payments.confirm');
 
-        // Payments — read-only list plus the manual bank-transfer confirm action.
+        // Payments — the list, recording a payment by hand (cash, a transfer
+        // that never went through the client portal) and correcting one,
+        // plus the manual bank-transfer confirm action below.
         Route::resource('payments', PaymentController::class)
-            ->only(['index'])
+            ->only(['index', 'store', 'update'])
             ->middleware('module:payments');
         Route::patch('payments/{payment}/confirm', [PaymentController::class, 'confirm'])
             ->middleware('module:payments')
             ->name('payments.confirm');
+        // Refund a successful payment — flips the payment (and the order it
+        // paid) to "refunded". Same module gate as confirming one.
+        Route::patch('payments/{payment}/refund', [PaymentController::class, 'refund'])
+            ->middleware('module:payments')
+            ->name('payments.refund');
         Route::get('payments/{payment}/invoice', [InvoiceController::class, 'download'])
             ->middleware('module:payments')
             ->name('payments.invoice.download');
@@ -293,6 +320,34 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::get('payments/{payment}/invoice/preview', [InvoiceController::class, 'preview'])
             ->middleware('module:payments')
             ->name('payments.invoice.preview');
+
+        // Proof of payment uploaded with a client's bank transfer.
+        Route::get('payments/{payment}/proof', [PaymentController::class, 'proof'])
+            ->middleware('module:payments')
+            ->name('payments.proof');
+
+        // Accounting — profit & loss, the money ledger and operating
+        // expenses, all read from payments / vendor_payments / expenses
+        // (see App\Support\Accounting). Admin-only by default; grant it to
+        // staff at /admin/roles. The expenses resource is the only thing
+        // here that writes. Update is a PUT sent as a multipart POST
+        // (_method=put) so a receipt can be attached.
+        Route::get('accounting', [AccountingController::class, 'index'])
+            ->middleware('module:accounting')
+            ->name('accounting.index');
+        Route::get('accounting/ledger', [AccountingController::class, 'ledger'])
+            ->middleware('module:accounting')
+            ->name('accounting.ledger');
+        Route::get('accounting/ledger/export', [AccountingController::class, 'export'])
+            ->middleware('module:accounting')
+            ->name('accounting.ledger.export');
+        Route::resource('accounting/expenses', ExpenseController::class)
+            ->names('accounting.expenses')
+            ->only(['index', 'store', 'update', 'destroy'])
+            ->middleware('module:accounting');
+        Route::get('accounting/expenses/{expense}/receipt', [ExpenseController::class, 'receipt'])
+            ->middleware('module:accounting')
+            ->name('accounting.expenses.receipt');
 
         // CAC name searches — log of business-name availability checks run
         // through the public name-search tool (Prembly API). Read-only for
@@ -308,6 +363,45 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::patch('cac-name-searches-settings/provider', [CacNameSearchController::class, 'updateProvider'])
             ->middleware('module:cac-name-searches')
             ->name('cac-name-searches.update-provider');
+        // Price per API call (₦) by provider — stamped on each new search as
+        // its cost, which Accounting reads as an expense.
+        Route::patch('cac-name-searches-settings/prices', [CacNameSearchController::class, 'updatePrices'])
+            ->middleware('module:cac-name-searches')
+            ->name('cac-name-searches.update-prices');
+        // Prepaid wallet per provider: record top-ups/corrections, see the
+        // balance (funded minus priced calls).
+        Route::patch('cac-name-searches-settings/low-balance', [CacNameSearchController::class, 'updateLowBalanceThreshold'])
+            ->middleware('module:cac-name-searches')
+            ->name('cac-name-searches.update-low-balance');
+        Route::post('cac-name-searches-settings/wallet', [CacNameSearchController::class, 'storeWalletEntry'])
+            ->middleware('module:cac-name-searches')
+            ->name('cac-name-searches.wallet.store');
+        Route::post('cac-name-searches-settings/wallet/reconcile', [CacNameSearchController::class, 'reconcileWallet'])
+            ->middleware('module:cac-name-searches')
+            ->name('cac-name-searches.wallet.reconcile');
+        Route::delete('cac-name-searches-settings/wallet/{entry}', [CacNameSearchController::class, 'destroyWalletEntry'])
+            ->middleware('module:cac-name-searches')
+            ->name('cac-name-searches.wallet.destroy');
+        Route::patch('cac-name-searches/{cacNameSearch}/cost', [CacNameSearchController::class, 'updateCost'])
+            ->middleware('module:cac-name-searches')
+            ->name('cac-name-searches.update-cost');
+
+        // KYC verification (BVN / NIN via Interswitch; TIN via the free JTB
+        // portal, recorded by hand). Open to admin, staff and advisors
+        // through the 'kyc-verifications' module; an advisor only ever sees
+        // the checks they ran themselves — scoping lives in the controller.
+        Route::get('kyc-verifications', [KycVerificationController::class, 'index'])
+            ->middleware('module:kyc-verifications')
+            ->name('kyc-verifications.index');
+        Route::post('kyc-verifications/lookup', [KycVerificationController::class, 'lookup'])
+            ->middleware('module:kyc-verifications')
+            ->name('kyc-verifications.lookup');
+        Route::patch('kyc-verifications/settings', [KycVerificationController::class, 'updateSettings'])
+            ->middleware('module:kyc-verifications')
+            ->name('kyc-verifications.update-settings');
+        Route::post('kyc-verifications/tin', [KycVerificationController::class, 'recordTin'])
+            ->middleware('module:kyc-verifications')
+            ->name('kyc-verifications.record-tin');
 
         // Domain name searches — same idea as CAC name searches above,
         // but over Namecheap/SmartWeb availability checks run from the
@@ -472,6 +566,15 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::post('service-orders/{serviceOrder}/comments', [OrderCommentController::class, 'store'])
             ->middleware('module:service-orders')
             ->name('service-orders.comments.store');
+        Route::post('service-orders/{serviceOrder}/discussion', [CaseDiscussionController::class, 'storeForOrderAsStaff'])
+            ->middleware('module:service-orders')
+            ->name('service-orders.discussion.store');
+        Route::post('service-orders/{serviceOrder}/document-requests', [DocumentRequestController::class, 'storeForOrder'])
+            ->middleware('module:service-orders')
+            ->name('service-orders.document-requests.store');
+        Route::delete('service-orders/{serviceOrder}/document-requests/{documentRequest}', [DocumentRequestController::class, 'destroyForOrder'])
+            ->middleware('module:service-orders')
+            ->name('service-orders.document-requests.destroy');
         Route::post('engagements/{engagement}/comments', [OrderCommentController::class, 'storeForEngagement'])
             ->middleware('module:engagements')
             ->name('engagements.comments.store');
@@ -553,6 +656,13 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::get('my-jobs', [VendorJobController::class, 'index'])
             ->middleware('role:vendor')
             ->name('vendor.jobs.index');
+        // Vendor's own payments overview — every invoice balance and
+        // disbursement across all their jobs. Role:vendor ONLY, same as
+        // My Jobs; confirm/dispute/receipt keep using the vendor-payments
+        // routes below (they re-check ownership themselves).
+        Route::get('my-payments', [VendorEarningsController::class, 'index'])
+            ->middleware('role:vendor')
+            ->name('vendor.payments.index');
         Route::get('my-jobs/{jobAssignment}', [VendorJobController::class, 'show'])
             ->middleware('role:vendor')
             ->name('vendor.jobs.show');
@@ -640,6 +750,13 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::delete('my-cases/document-requests/{documentRequest}', [AdvisorCaseController::class, 'cancelDocumentRequest'])
             ->middleware('role:agent')
             ->name('advisor.cases.document-requests.destroy');
+        // Internal discussion of a case / standalone order (advisors + admin).
+        Route::post('my-cases/{engagement}/discussion', [CaseDiscussionController::class, 'storeForCase'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.discussion.store');
+        Route::post('my-cases/orders/{serviceOrder}/discussion', [CaseDiscussionController::class, 'storeForOrder'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.orders.discussion.store');
 
         // Advisor's own view of the "Book a call" requests admin assigned
         // to them (see AdvisorCallController). Deliberately role:agent
@@ -694,16 +811,6 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
             Route::get('{vendor}', [VendorChatController::class, 'show'])->name('show');
             Route::post('{vendor}/messages', [VendorChatController::class, 'store'])->name('messages.store');
         });
-
-        // Vendor's own side of the same thread — always their own
-        // linked Vendor record (see VendorChatController::mine()),
-        // same role:vendor-only pattern as My Jobs/My Profile above.
-        Route::get('my-messages', [VendorChatController::class, 'mine'])
-            ->middleware('role:vendor')
-            ->name('vendor.messages.index');
-        Route::post('my-messages', [VendorChatController::class, 'storeMine'])
-            ->middleware('role:vendor')
-            ->name('vendor.messages.store');
 
        Route::middleware('role:agent,admin')->prefix('advisor-chat')->name('advisor-chat.')->group(function () {
             Route::get('/', [AdvisorChatController::class, 'index'])->name('index');

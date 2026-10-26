@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Service;
+use App\Models\ServiceGroup;
 use App\Models\ServiceType;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,14 +17,34 @@ class ServiceController extends Controller
     public function index(Request $request): Response
     {
         $services = Service::query()
-            ->with('serviceType')
-            ->when($request->string('search')->toString(), function ($query, $search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('reference', 'like', "%{$search}%");
-                });
+            // The group -> phase is what the header Services dropdown lists a
+            // service under, so the admin list shows (and edits) the same thing.
+            ->with(['serviceType.servicePhase', 'serviceGroup.servicePhase'])
+            // Live search across the WHOLE table (not just the current page):
+            // every word must match somewhere in the name, reference,
+            // description, service type or dropdown group.
+            ->when(trim($request->string('search')->toString()) !== '', function ($query) use ($request) {
+                $terms = preg_split('/\s+/', trim($request->string('search')->toString()), -1, PREG_SPLIT_NO_EMPTY);
+
+                foreach ($terms as $term) {
+                    $like = '%'.addcslashes($term, '\\%_').'%';
+
+                    $query->where(function ($q) use ($like) {
+                        $q->where('name', 'like', $like)
+                            ->orWhere('reference', 'like', $like)
+                            ->orWhere('description', 'like', $like)
+                            ->orWhereHas('serviceType', fn ($t) => $t->where('name', 'like', $like))
+                            ->orWhereHas('serviceGroup', fn ($g) => $g->where('name', 'like', $like));
+                    });
+                }
             })
             ->when($request->filled('service_type_id'), fn ($q) => $q->where('service_type_id', $request->integer('service_type_id')))
+            ->when($request->filled('service_group_id'), function ($q) use ($request) {
+                // "none" = services with no nav group (not filed in the dropdown's tree).
+                $request->string('service_group_id')->toString() === 'none'
+                    ? $q->whereNull('service_group_id')
+                    : $q->where('service_group_id', $request->integer('service_group_id'));
+            })
             ->when($request->boolean('with_trashed'), fn ($q) => $q->withTrashed())
             ->orderBy('sort_order')
             ->orderBy('name')
@@ -32,9 +53,12 @@ class ServiceController extends Controller
 
         return Inertia::render('admin/services/Index', [
             'services' => $services,
-            'serviceTypes' => ServiceType::where('is_active', true)->orderBy('name')->get(['id', 'name', 'intake_schema']),
-            'filters' => $request->only(['search', 'service_type_id']),
-            'analytics' => $this->analytics(),
+            // Closures: a live-search partial reload (`only: services, filters`)
+            // then skips these instead of recomputing them on every keystroke.
+            'serviceTypes' => fn () => ServiceType::where('is_active', true)->orderBy('name')->get(['id', 'name', 'intake_schema']),
+            'serviceGroups' => fn () => $this->groupOptions(),
+            'filters' => $request->only(['search', 'service_type_id', 'service_group_id']),
+            'analytics' => fn () => $this->analytics(),
         ]);
     }
 
@@ -63,10 +87,35 @@ class ServiceController extends Controller
         ];
     }
 
+    /**
+     * Every nav group, ordered like the dropdown (phase, then group), for the
+     * "Services dropdown group" select. Inactive groups/phases are included
+     * (flagged) so a service already filed there stays selectable.
+     */
+    protected function groupOptions(): array
+    {
+        return ServiceGroup::query()
+            ->with('servicePhase:id,name,sort_order,is_active')
+            ->get()
+            ->sortBy(fn (ServiceGroup $g) => [$g->servicePhase?->sort_order ?? 9999, $g->sort_order])
+            ->values()
+            ->map(fn (ServiceGroup $g) => [
+                'id' => $g->id,
+                'name' => $g->name,
+                'phase' => $g->servicePhase?->name,
+                'is_active' => (bool) $g->is_active && (bool) ($g->servicePhase?->is_active ?? false),
+            ])
+            ->all();
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'service_type_id' => ['nullable', 'exists:service_types,id'],
+            // The nav group (START/OPERATE/GROW -> group) the header Services
+            // dropdown lists this service under. Blank = not in that tree.
+            'service_group_id' => ['nullable', 'exists:service_groups,id'],
+            'group_sort_order' => ['nullable', 'integer', 'min:0'],
             'name' => ['required', 'string', 'max:255'],
             // Stored as a lucide-react icon name (e.g. "Palette") — not
             // validated against the actual icon library here, same
@@ -107,6 +156,13 @@ class ServiceController extends Controller
             'sort_order' => ['nullable', 'integer', 'min:0'],
         ]);
 
+        // Appended to the end of its group unless the admin gave a position.
+        if (! empty($validated['service_group_id']) && ! isset($validated['group_sort_order'])) {
+            $validated['group_sort_order'] = (int) Service::withTrashed()
+                ->where('service_group_id', $validated['service_group_id'])
+                ->max('group_sort_order') + 1;
+        }
+
         Service::create([
             ...$validated,
             'reference' => $this->nextReference(),
@@ -122,6 +178,8 @@ class ServiceController extends Controller
     {
         $validated = $request->validate([
             'service_type_id' => ['nullable', 'exists:service_types,id'],
+            'service_group_id' => ['nullable', 'exists:service_groups,id'],
+            'group_sort_order' => ['nullable', 'integer', 'min:0'],
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'icon' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
@@ -135,6 +193,15 @@ class ServiceController extends Controller
 
         if (isset($validated['name'])) {
             $validated['slug'] = Str::slug($validated['name']);
+        }
+
+        // Moving to a different group without a position: go to its end.
+        if (! empty($validated['service_group_id'])
+            && (int) $validated['service_group_id'] !== (int) $service->service_group_id
+            && ! isset($validated['group_sort_order'])) {
+            $validated['group_sort_order'] = (int) Service::withTrashed()
+                ->where('service_group_id', $validated['service_group_id'])
+                ->max('group_sort_order') + 1;
         }
 
         if (array_key_exists('intake_schema', $validated)) {

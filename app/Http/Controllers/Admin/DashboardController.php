@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Advisor;
 use App\Models\ComplianceObligation;
 use App\Models\Engagement;
 use App\Models\Payment;
@@ -10,6 +11,7 @@ use App\Models\QuoteRequest;
 use App\Models\Client;
 use App\Models\Service;
 use App\Models\ServiceOrder;
+use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorPayment;
 use Illuminate\Support\Carbon;
@@ -148,8 +150,19 @@ class DashboardController extends Controller
             'compliance_overdue' => ComplianceObligation::where('status', 'overdue')->count(),
             'compliance_due_soon' => ComplianceObligation::where('status', 'due_soon')->count(),
             'vendors_pending_verification' => Vendor::where('verification_status', 'pending')->count(),
+            // Only advisors who have actually submitted — a freshly invited
+            // one is 'pending' too but there's nothing to review yet.
+            // Agent-role accounts nobody has added as an advisor yet — they can
+            // sign in but have no profile or work until admin links them.
+            'agents_awaiting_setup' => User::where('role', 'agent')
+                ->whereNotExists(fn ($q) => $q->from('advisors')->whereColumn('advisors.user_id', 'users.id'))
+                ->count(),
+            'advisors_pending_verification' => Advisor::where('verification_status', 'pending')->whereNotNull('profile_submitted_at')->count(),
             'quote_requests_pending' => QuoteRequest::where('status', QuoteRequest::STATUS_PENDING)->count(),
+            // A refunded order is unpaid too, but nobody is waiting on that
+            // payment — it isn't an order to chase.
             'unpaid_orders' => ServiceOrder::where('paid', false)
+                ->whereNull('refunded_at')
                 ->whereNotIn('status', ['cancelled', 'completed'])
                 ->count(),
             'vendor_payments_disputed' => VendorPayment::where('confirmation_status', 'disputed')->count(),

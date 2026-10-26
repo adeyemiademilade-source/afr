@@ -213,6 +213,35 @@ class Package extends Model
         return $query->where('is_active', true);
     }
 
+    /**
+     * Service-type slugs of the CAC registrations (business name, private ltd,
+     * PLC, LLP, trustees, trademark) — the services whose purchase gives a
+     * visitor a fresh set of free name searches. See App\Support\NameSearchQuota.
+     *
+     * @return string[]
+     */
+    public static function nameRegistrationServiceTypeSlugs(): array
+    {
+        $types = array_flip(array_keys(self::NAME_SEARCH_ENTITY_TYPES));
+
+        return array_values(array_intersect_key(self::SERVICE_TYPE_SLUGS, $types));
+    }
+
+    /**
+     * Packages that include a CAC registration: either the package IS one of
+     * those types, or it bundles a service of one of those types.
+     */
+    public function scopeIncludingNameRegistration(Builder $query): Builder
+    {
+        $types = array_keys(self::NAME_SEARCH_ENTITY_TYPES);
+        $slugs = self::nameRegistrationServiceTypeSlugs();
+
+        return $query->where(function (Builder $q) use ($types, $slugs) {
+            $q->whereIn('service_type', $types)
+                ->orWhereHas('services', fn ($s) => $s->whereHas('serviceType', fn ($t) => $t->whereIn('slug', $slugs)));
+        });
+    }
+
     public function scopeOfType(Builder $query, string $serviceType): Builder
     {
         return $query->where('service_type', $serviceType);

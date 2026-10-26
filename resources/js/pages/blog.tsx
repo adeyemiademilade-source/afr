@@ -1,3 +1,4 @@
+import { withDefaults } from "@/lib/section-content";
 import { Head, usePage } from "@inertiajs/react";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
@@ -502,6 +503,20 @@ export default function BlogPage() {
     quick_searches: ['CAC Registration', 'CAMA 2020', 'Tax Clearance', 'Annual Returns'],
   };
   const HERO = sections?.hero?.title ? { ...DEFAULT_HERO, ...sections.hero } : DEFAULT_HERO;
+  const LABELS = withDefaults(
+    {
+      searchPlaceholder: "Search articles, guides, topics…",
+      featuredLabel: "Featured article",
+      mostReadLabel: "Most read this month",
+      taggedLabel: "Tagged:",
+      clearFiltersLabel: "Clear filters",
+      noResultsMessage: "No articles match your search.",
+      showAllLabel: "Show all articles",
+      subscribedMessage: "You're subscribed! Check your inbox to confirm.",
+      emailPlaceholder: "yourname@company.com",
+    },
+    sections?.labels,
+  );
   const quickSearches = HERO.quick_searches?.length ? HERO.quick_searches : DEFAULT_HERO.quick_searches;
 
   const DEFAULT_NEWSLETTER = {
@@ -578,7 +593,7 @@ export default function BlogPage() {
                     type="text"
                     value={searchQuery}
                     onChange={e => setSearch(e.target.value)}
-                    placeholder="Search articles, guides, topics…"
+                    placeholder={LABELS.searchPlaceholder}
                     className="w-full rounded-xl border border-white/15 bg-white/10 py-3.5 pl-11 pr-10 text-[14px] sm:text-[15px] text-white placeholder:text-white/40 outline-none focus:border-[#D4A954]/50 focus:ring-2 focus:ring-[#D4A954]/20 transition"
                   />
                   {searchQuery && (
@@ -609,7 +624,7 @@ export default function BlogPage() {
             <FadeInOnScroll>
               <div className="flex items-center gap-2 mb-6">
                 <span className="h-px w-8 bg-[#373461]" />
-                <span className="text-xs font-semibold uppercase tracking-widest text-[#373461]">Featured article</span>
+                <span className="text-xs font-semibold uppercase tracking-widest text-[#373461]">{LABELS.featuredLabel}</span>
               </div>
               <div
                 onClick={() => openArticle(featuredArticle)}
@@ -625,7 +640,7 @@ export default function BlogPage() {
                 <div className="flex flex-col p-6 sm:p-8 lg:col-span-5 lg:p-10">
                   <div className="flex items-center gap-2 mb-3 sm:mb-4">
                     <TrendingUp size={14} className="text-[#D4A954]" />
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#D4A954]">Most read this month</span>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#D4A954]">{LABELS.mostReadLabel}</span>
                   </div>
                   <h2 className="font-serif text-xl sm:text-2xl text-[#0A1F1C] leading-snug group-hover:text-[#373461] transition-colors lg:text-3xl font-bold sm:font-semibold">
                     {featuredArticle.title}
@@ -684,7 +699,7 @@ export default function BlogPage() {
                   onClick={() => { setActiveCat("all"); setActiveTag(null); setSearch(""); }}
                   className="text-[12px] font-semibold text-[#373461] hover:underline self-start sm:self-auto"
                 >
-                  Clear filters
+                  {LABELS.clearFiltersLabel}
                 </button>
               )}
             </div>
@@ -692,7 +707,7 @@ export default function BlogPage() {
             {activeTag && (
               <div className="mb-6 flex items-center gap-2">
                 <Tag size={13} className="text-[#373461]" />
-                <span className="text-[13px] font-semibold text-[#0A1F1C]">Tagged: {activeTag}</span>
+                <span className="text-[13px] font-semibold text-[#0A1F1C]">{LABELS.taggedLabel} {activeTag}</span>
                 <button onClick={() => setActiveTag(null)} className="ml-1 text-[#0A1F1C]/35 hover:text-[#B3401F]">
                   <X size={13} />
                 </button>
@@ -712,12 +727,12 @@ export default function BlogPage() {
             <FadeInOnScroll>
               <div className="py-16 text-center rounded-2xl border border-[#0A1F1C]/8 bg-white">
                 <BookOpen size={40} className="mx-auto mb-4 text-[#0A1F1C]/20" />
-                <p className="text-[15px] font-semibold text-[#0A1F1C]/50">No articles match your search.</p>
+                <p className="text-[15px] font-semibold text-[#0A1F1C]/50">{LABELS.noResultsMessage}</p>
                 <button
                   onClick={() => { setSearch(""); setActiveCat("all"); setActiveTag(null); }}
                   className="mt-4 text-[13px] font-semibold text-[#373461] hover:underline"
                 >
-                  Show all articles
+                  {LABELS.showAllLabel}
                 </button>
               </div>
             </FadeInOnScroll>
@@ -742,7 +757,7 @@ export default function BlogPage() {
                   {subscribed ? (
                     <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-5 py-4">
                       <Mail size={16} className="text-blue-400 shrink-0" />
-                      <p className="font-semibold text-white text-[14px]">You're subscribed! Check your inbox to confirm.</p>
+                      <p className="font-semibold text-white text-[14px]">{LABELS.subscribedMessage}</p>
                     </div>
                   ) : (
                     <form onSubmit={handleSubscribe} className="space-y-3">
@@ -751,7 +766,7 @@ export default function BlogPage() {
                         required
                         value={email}
                         onChange={e => setEmail(e.target.value)}
-                        placeholder="yourname@company.com"
+                        placeholder={LABELS.emailPlaceholder}
                         className="w-full rounded-xl border border-white/15 bg-white/10 px-4 py-3.5 text-[14px] text-white placeholder:text-white/35 outline-none focus:border-white/30 transition"
                       />
                       <button

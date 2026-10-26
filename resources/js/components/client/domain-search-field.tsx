@@ -1,3 +1,4 @@
+import { useCheckoutCopy } from '@/lib/use-checkout-copy';
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { CheckCircle2, Loader2, Search, XCircle } from 'lucide-react';
@@ -38,6 +39,17 @@ type Props = {
 // ".xx" suffix — matches the backend's validation regex.
 const DOMAIN_PATTERN = /^[a-z0-9-]+(\.[a-z]{2,})+$/i;
 
+const DEFAULT_COPY = {
+    placeholder: 'yourbusiness.com.ng',
+    checkLabel: 'Check',
+    invalidError: 'Enter a domain like yourbusiness.com.ng',
+    unavailableError: 'The domain check service is temporarily unavailable. Please try again shortly.',
+    genericError: 'Something went wrong checking that domain. Please try again.',
+    availableLead: 'is available',
+    premiumNote: '(premium)',
+    takenText: 'is already taken',
+};
+
 function DomainSearchFieldInner({
     onChange,
     theme = 'dark',
@@ -45,6 +57,7 @@ function DomainSearchFieldInner({
     onChange: (result: DomainSearchResult | null) => void;
     theme?: 'dark' | 'light';
 }) {
+    const copy = useCheckoutCopy('domain_search', DEFAULT_COPY);
     const [domain, setDomain] = useState('');
     const [checking, setChecking] = useState(false);
     const [result, setResult] = useState<DomainSearchResult | null>(null);
@@ -55,7 +68,7 @@ function DomainSearchFieldInner({
 
         const trimmed = domain.trim().toLowerCase();
         if (!DOMAIN_PATTERN.test(trimmed)) {
-            setError('Enter a domain like yourbusiness.com.ng');
+            setError(copy.invalidError);
             setResult(null);
             onChange(null);
             return;
@@ -68,7 +81,7 @@ function DomainSearchFieldInner({
             const { data } = await axios.post(store.url(), { domain: trimmed });
 
             if (!data.succeeded) {
-                setError(data.message ?? 'The domain check service is temporarily unavailable. Please try again shortly.');
+                setError(data.message ?? copy.unavailableError);
                 setResult(null);
                 onChange(null);
                 return;
@@ -84,7 +97,7 @@ function DomainSearchFieldInner({
             setResult(next);
             onChange(next);
         } catch {
-            setError('Something went wrong checking that domain. Please try again.');
+            setError(copy.genericError);
             setResult(null);
             onChange(null);
         } finally {
@@ -105,7 +118,7 @@ function DomainSearchFieldInner({
                             onChange(null);
                         }
                     }}
-                    placeholder="yourbusiness.com.ng"
+                    placeholder={copy.placeholder}
                     disabled={checking}
                     className={
                         theme === 'dark'
@@ -123,7 +136,7 @@ function DomainSearchFieldInner({
                     }
                 >
                     {checking ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
-                    Check
+                    {copy.checkLabel}
                 </button>
             </form>
 
@@ -140,17 +153,15 @@ function DomainSearchFieldInner({
                                 className={`shrink-0 ${theme === 'dark' ? 'text-emerald-400' : 'text-[#373461]'}`}
                             />
                             <span className={theme === 'dark' ? 'text-white/80' : 'text-[#0A1F1C]/70'}>
-                                <span className={`font-medium ${theme === 'dark' ? '' : 'text-[#0A1F1C]'}`}>{result.domain}</span> is
-                                available
-                                {result.price ? ` — ₦${result.price}${result.premium ? ' (premium)' : ''}` : ''}
+                                <span className={`font-medium ${theme === 'dark' ? '' : 'text-[#0A1F1C]'}`}>{result.domain}</span> {copy.availableLead}
+                                {result.price ? ` — ₦${result.price}${result.premium ? ` ${copy.premiumNote}` : ''}` : ''}
                             </span>
                         </>
                     ) : (
                         <>
                             <XCircle size={14} className={`shrink-0 ${theme === 'dark' ? 'text-white/40' : 'text-[#B3401F]'}`} />
                             <span className={theme === 'dark' ? 'text-white/60' : 'text-[#0A1F1C]/60'}>
-                                <span className={`font-medium ${theme === 'dark' ? '' : 'text-[#0A1F1C]'}`}>{result.domain}</span> is
-                                already taken
+                                <span className={`font-medium ${theme === 'dark' ? '' : 'text-[#0A1F1C]'}`}>{result.domain}</span> {copy.takenText}
                             </span>
                         </>
                     )}

@@ -144,6 +144,30 @@ const WEBSITE_CONTENT_SECTION_NAV = [
     },
 ];
 
+// Accounting section — Overview / Ledger / Expenses share this sub-nav.
+// 'Accounting' is the page key for every admin/accounting/* page (see
+// app.tsx's layout resolver). Module-gated like the sidebar item itself.
+const ACCOUNTING_SECTION_NAV = [
+    {
+        title: 'Overview',
+        href: '/admin/accounting',
+        icon: BarChart2,
+        module: 'accounting',
+    },
+    {
+        title: 'Ledger',
+        href: '/admin/accounting/ledger',
+        icon: BookOpen,
+        module: 'accounting',
+    },
+    {
+        title: 'Expenses',
+        href: '/admin/accounting/expenses',
+        icon: Receipt,
+        module: 'accounting',
+    },
+];
+
 export const Data = {
     ADMIN_SIDE_NAV_ITEMS: {
         Users: [
@@ -390,6 +414,7 @@ export const Data = {
         'Business-enquiries': WEBSITE_CONTENT_SECTION_NAV,
         'Quote-requests': WEBSITE_CONTENT_SECTION_NAV,
         'Call-bookings': WEBSITE_CONTENT_SECTION_NAV,
+        Accounting: ACCOUNTING_SECTION_NAV,
     },
     NAV_ITEMS: [
         {

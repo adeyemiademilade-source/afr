@@ -1,5 +1,23 @@
-import { Link } from "@inertiajs/react";
-import { MoreHorizontal } from "lucide-react";
+import { Link, usePage } from "@inertiajs/react";
+import {
+  Archive,
+  ArrowRight,
+  Ban,
+  Bell,
+  CheckCircle2,
+  Eye,
+  FileText,
+  MoreHorizontal,
+  Pencil,
+  Power,
+  PowerOff,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+  XCircle,
+} from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
 import {
@@ -94,18 +112,51 @@ const TEXT_TONE: Record<NonNullable<RowAction["tone"]>, string> = {
 };
 const ITEM_CLASS = "min-h-10 text-[13px]";
 
-function MenuItem({ action }: { action: RowAction }) {
+/**
+ * Icon for a "⋯" menu entry, picked from its label so every list looks the same
+ * (an "Edit" is always a pencil). Order matters: the first match wins. A label
+ * nothing matches falls back to the action's own `icon`, then to an arrow.
+ */
+const MENU_ICONS: [RegExp, typeof Pencil][] = [
+  [/^(delete|remove)\b/i, Trash2],
+  [/^void\b/i, Ban],
+  [/^archive\b/i, Archive],
+  [/^reject\b/i, XCircle],
+  [/^refund\b/i, RotateCcw],
+  [/^(disable|deactivate)\b/i, PowerOff],
+  [/^(enable|activate)\b/i, Power],
+  [/^verify\b/i, ShieldCheck],
+  [/^(approve|confirm|mark done)\b/i, CheckCircle2],
+  [/^send reminder\b/i, Bell],
+  [/^(renew|change status)\b/i, RefreshCw],
+  [/^assign\b/i, UserPlus],
+  [/^(view|preview)\b.*\b(proof|receipt|invoice)\b/i, FileText],
+  [/^(view|preview)\b/i, Eye],
+  [/^edit\b/i, Pencil],
+];
+
+function MenuIcon({ action }: { action: RowAction }) {
+  const Match = MENU_ICONS.find(([re]) => re.test(action.label))?.[1];
+  if (Match) return <Match aria-hidden="true" />;
+  if (action.icon) return <span aria-hidden="true" className="inline-flex [&_svg]:size-4">{action.icon}</span>;
+  return <ArrowRight aria-hidden="true" />;
+}
+
+function MenuItem({ action, plain = false }: { action: RowAction; plain?: boolean }) {
   const variant = action.tone === "danger" || action.tone === "caution" ? "destructive" : "default";
 
   if (action.children?.length) {
     return (
       <DropdownMenuSub>
-        <DropdownMenuSubTrigger className={ITEM_CLASS}>{action.label}</DropdownMenuSubTrigger>
+        <DropdownMenuSubTrigger className={ITEM_CLASS}>
+          {!plain && <MenuIcon action={action} />}
+          {action.label}
+        </DropdownMenuSubTrigger>
         <DropdownMenuSubContent className="min-w-40">
           {action.children
             .filter((c) => !c.hidden)
             .map((c) => (
-              <MenuItem key={c.label} action={c} />
+              <MenuItem key={c.label} action={c} plain />
             ))}
         </DropdownMenuSubContent>
       </DropdownMenuSub>
@@ -115,7 +166,10 @@ function MenuItem({ action }: { action: RowAction }) {
   if (action.href) {
     return (
       <DropdownMenuItem asChild variant={variant} disabled={action.disabled} className={ITEM_CLASS}>
-        <Link href={action.href}>{action.label}</Link>
+        <Link href={action.href}>
+          {!plain && <MenuIcon action={action} />}
+          {action.label}
+        </Link>
       </DropdownMenuItem>
     );
   }
@@ -127,6 +181,7 @@ function MenuItem({ action }: { action: RowAction }) {
       onSelect={() => action.onClick?.()}
       className={ITEM_CLASS}
     >
+      {!plain && <MenuIcon action={action} />}
       {action.label}
     </DropdownMenuItem>
   );
@@ -140,22 +195,32 @@ export function RowMenu({
   actions,
   label = "Row actions",
   className,
+  always = false,
 }: {
   actions: RowAction[];
   label?: string;
   className?: string;
+  /**
+   * Show the menu from `md` up as well (it is phone-only by default). Every
+   * action goes in it, including the `only: "desktop"` ones.
+   */
+  always?: boolean;
 }) {
-  const visible = actions.filter((a) => !a.hidden && a.only !== "desktop");
+  const visible = actions.filter((a) => !a.hidden && (always || a.only !== "desktop"));
   if (visible.length === 0) return null;
 
   return (
-    <div className={cn("md:hidden", className)}>
+    <div className={cn(always ? "md:flex md:justify-end" : "md:hidden", className)}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
             aria-label={label}
-            className="-mr-2.5 -mt-2.5 inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#0A1F1C]/55 active:bg-[#0A1F1C]/[0.06]"
+            className={cn(
+              "-mr-2.5 -mt-2.5 inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#0A1F1C]/55 active:bg-[#0A1F1C]/[0.06]",
+              // Desktop: a normal-sized button, no phone-card offsets.
+              always && "md:m-0 md:h-9 md:w-9 md:hover:bg-[#0A1F1C]/[0.06] md:hover:text-[#0A1F1C]",
+            )}
           >
             <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -175,8 +240,10 @@ export function RowMenu({
 }
 
 /**
- * Row actions from one list: individual buttons from `md` up (exactly the
- * icon / text buttons the tables had before), a single "⋯" menu below it.
+ * Row actions from one list. In the admin portal every action lives in one
+ * "⋯" menu at all widths, which leaves the row free to be clicked through to
+ * its show page. Elsewhere (client pages) it is individual buttons from `md`
+ * up and the "⋯" menu below it.
  */
 export function RowActions({
   actions,
@@ -188,7 +255,12 @@ export function RowActions({
   label?: string;
   className?: string;
 }) {
+  const { url } = usePage();
   const desktop = actions.filter((a) => !a.hidden && a.only !== "mobile" && !a.children);
+
+  if (url.startsWith("/admin")) {
+    return <RowMenu actions={actions} label={label} className={className} always />;
+  }
 
   return (
     <>

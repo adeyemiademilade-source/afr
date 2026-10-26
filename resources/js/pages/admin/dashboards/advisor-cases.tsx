@@ -1,10 +1,11 @@
-import { Head, Link } from "@inertiajs/react";
-import React, { useMemo, useState } from "react";
+import { Head, Link, router } from "@inertiajs/react";
+import React, { useEffect, useRef, useState } from "react";
 import StatusBadge from "@/components/admin/status-badge";
 import {
   AlertTriangle,
   Briefcase,
   CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   Clock,
   FileText,
@@ -16,6 +17,8 @@ type CaseStatus = "pending_payment" | "in_progress" | "completed" | "cancelled";
 type SlaStatus = "on_track" | "at_risk" | "breached" | null;
 
 type CaseRow = {
+  needs_attention?: boolean;
+  attention_reason?: string | null;
   key: string;
   kind: "engagement" | "order";
   url: string;
@@ -49,7 +52,6 @@ const STATUS_TONE: Record<CaseStatus, "green" | "gold" | "red" | "gray" | "blue"
 
 const SLA_LABEL: Record<string, string> = { on_track: "On track", at_risk: "At risk", breached: "Breached" };
 const SLA_TONE: Record<string, "green" | "gold" | "red"> = { on_track: "green", at_risk: "gold", breached: "red" };
-const SLA_RANK: Record<string, number> = { breached: 0, at_risk: 1, on_track: 2 };
 
 type Filter = "all" | CaseStatus;
 type Sort = "newest" | "oldest" | "urgency";
@@ -73,6 +75,15 @@ function formatDate(value: string | null): string {
 }
 
 const isClosed = (c: CaseRow) => c.status === "completed" || c.status === "cancelled";
+
+// Mirrors AdvisorCases::listing() — one page of rows plus everything the
+// toolbar needs. Search, filter, sort and paging all happen on the server.
+type Pagination = { current_page: number; last_page: number; per_page: number; total: number; from: number; to: number };
+type Filters = { q: string; status: Filter; sort: Sort };
+type Stats = { total: number; in_progress: number; needs_attention: number; completed: number };
+
+const LIST_URL = "/admin/my-cases";
+const SEARCH_DELAY_MS = 300;
 
 // ---------------------------------------------------------------------
 // Building blocks
@@ -148,7 +159,8 @@ function CaseRowItem({ c }: { c: CaseRow }) {
   return (
     <Link
       href={c.url}
-      className="group block rounded-2xl border border-[#0A1F1C]/8 bg-white p-3.5 transition hover:border-[#0A1F1C]/20 hover:shadow-sm md:p-4 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto] lg:items-center lg:gap-5 lg:rounded-xl lg:px-5 lg:py-3.5"
+      title={c.attention_reason ?? undefined}
+      className={`group block rounded-2xl border border-[#0A1F1C]/8 bg-white p-3.5 transition hover:border-[#0A1F1C]/20 hover:shadow-sm md:p-4 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto] lg:items-center lg:gap-5 lg:rounded-xl lg:px-5 lg:py-3.5 ${c.needs_attention ? "border-[#B3401F]/30! hover:border-[#B3401F]/30! shadow-[inset_4px_0_0_#B3401F]" : ""}`}
     >
       {/* Reference + date */}
       <div className="flex items-start justify-between gap-3 lg:block">
@@ -189,53 +201,61 @@ function CaseRowItem({ c }: { c: CaseRow }) {
 // Advisor's own case queue. Only ever shows cases admin assigned
 // (Engagement.advisor_id set via ClientController::assignAdvisor /
 // EngagementController::assignAdvisor) — no way to browse or claim one.
-// Props are unchanged, so AdvisorCaseController::index() needs no edits;
-// search / filter / sort all happen client-side on the already-loaded list.
-export default function AdvisorCases({ cases = [] }: { cases?: CaseRow[] }) {
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
-  const [sort, setSort] = useState<Sort>("newest");
+// Search / filter / sort / paging are done by AdvisorCaseController::index()
+// (AdvisorCases::listing) and kept in the URL, so a page of results can be
+// bookmarked and the back button works.
+export default function AdvisorCases({
+  cases = [],
+  pagination = { current_page: 1, last_page: 1, per_page: 15, total: 0, from: 0, to: 0 },
+  filters = { q: "", status: "all", sort: "newest" },
+  counts = { all: 0 },
+  stats: serverStats = { total: 0, in_progress: 0, needs_attention: 0, completed: 0 },
+}: {
+  cases?: CaseRow[];
+  pagination?: Pagination;
+  filters?: Filters;
+  counts?: Record<string, number>;
+  stats?: Stats;
+}) {
+  const [query, setQuery] = useState(filters.q);
 
-  const stats = useMemo(() => {
-    const open = cases.filter((c) => !isClosed(c));
-    return {
-      total: cases.length,
-      inProgress: cases.filter((c) => c.status === "in_progress").length,
-      needsAttention: open.filter((c) => c.sla_status === "at_risk" || c.sla_status === "breached").length,
-      completed: cases.filter((c) => c.status === "completed").length,
-    };
-  }, [cases]);
+  const stats = {
+    total: serverStats.total,
+    inProgress: serverStats.in_progress,
+    needsAttention: serverStats.needs_attention,
+    completed: serverStats.completed,
+  };
 
-  const counts = useMemo(() => {
-    const map: Record<string, number> = { all: cases.length };
-    cases.forEach((c) => {
-      map[c.status] = (map[c.status] ?? 0) + 1;
-    });
-    return map;
-  }, [cases]);
+  // Visit the list with $next merged over the current filters. Defaults are
+  // left out of the URL to keep it clean; changing anything but the page
+  // goes back to page 1.
+  function visit(next: Partial<{ q: string; status: Filter; sort: Sort; page: number }>) {
+    const merged = { q: filters.q, status: filters.status, sort: filters.sort, page: 1, ...next };
+    const params: Record<string, string | number> = {};
+    if (merged.q) params.q = merged.q;
+    if (merged.status !== "all") params.status = merged.status;
+    if (merged.sort !== "newest") params.sort = merged.sort;
+    if (merged.page > 1) params.page = merged.page;
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    router.get(LIST_URL, params, { preserveState: true, preserveScroll: true, replace: true });
+  }
 
-    const list = cases.filter((c) => {
-      if (filter !== "all" && c.status !== filter) return false;
-      if (!q) return true;
-      return [c.reference, c.client_name, c.service_name].some((v) => (v ?? "").toLowerCase().includes(q));
-    });
+  // Typing in the search box waits for a pause before asking the server.
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    if (query.trim() === filters.q) return;
 
-    return [...list].sort((a, b) => {
-      if (sort === "oldest") return +new Date(a.created_at) - +new Date(b.created_at);
-      if (sort === "urgency") {
-        // Closed cases sink; among open ones breached -> at risk -> on track.
-        const ra = isClosed(a) ? 9 : SLA_RANK[a.sla_status ?? "on_track"] ?? 2;
-        const rb = isClosed(b) ? 9 : SLA_RANK[b.sla_status ?? "on_track"] ?? 2;
-        return ra - rb || +new Date(b.created_at) - +new Date(a.created_at);
-      }
-      return +new Date(b.created_at) - +new Date(a.created_at);
-    });
-  }, [cases, query, filter, sort]);
+    const timer = setTimeout(() => visit({ q: query.trim() }), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
 
-  const filtering = query.trim() !== "" || filter !== "all";
+  const filter = filters.status;
+  const filtering = filters.q !== "" || filter !== "all";
 
   return (
     <>
@@ -281,8 +301,8 @@ export default function AdvisorCases({ cases = [] }: { cases?: CaseRow[] }) {
           </div>
 
           <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as Sort)}
+            value={filters.sort}
+            onChange={(e) => visit({ sort: e.target.value as Sort })}
             aria-label="Sort cases"
             className="h-10 w-full rounded-xl border border-[#0A1F1C]/10 bg-white px-3 text-[13px] text-[#0A1F1C] outline-none focus:border-[#373461]/50 sm:w-auto"
           >
@@ -301,7 +321,7 @@ export default function AdvisorCases({ cases = [] }: { cases?: CaseRow[] }) {
                 <button
                   key={f.key}
                   type="button"
-                  onClick={() => setFilter(f.key)}
+                  onClick={() => visit({ status: f.key })}
                   className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-[12px] font-medium transition ${
                     active
                       ? "border-[#373461] bg-[#373461] text-white"
@@ -324,7 +344,7 @@ export default function AdvisorCases({ cases = [] }: { cases?: CaseRow[] }) {
       </div>
 
       {/* List */}
-      {cases.length === 0 ? (
+      {(counts.all ?? 0) === 0 ? (
         <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white px-4 py-10 text-center md:py-14">
           <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl" style={{ background: tint("#373461", 0.1) }}>
             <Briefcase size={20} style={{ color: "#373461" }} />
@@ -334,7 +354,7 @@ export default function AdvisorCases({ cases = [] }: { cases?: CaseRow[] }) {
             Cases show up here as soon as admin assigns them to you.
           </div>
         </div>
-      ) : visible.length === 0 ? (
+      ) : cases.length === 0 ? (
         <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white px-4 py-10 text-center md:py-12">
           <div className="text-[13.5px] font-semibold text-[#0A1F1C]">No cases match</div>
           <div className="mt-1 text-[12px] text-[#0A1F1C]/45 md:text-[12.5px]">Try a different search or filter.</div>
@@ -343,7 +363,7 @@ export default function AdvisorCases({ cases = [] }: { cases?: CaseRow[] }) {
               type="button"
               onClick={() => {
                 setQuery("");
-                setFilter("all");
+                visit({ q: "", status: "all" });
               }}
               className="mt-3 rounded-full border border-[#373461] px-4 py-1.5 text-[12px] font-semibold text-[#373461] transition hover:bg-[#373461] hover:text-white"
             >
@@ -363,13 +383,41 @@ export default function AdvisorCases({ cases = [] }: { cases?: CaseRow[] }) {
           </div>
 
           <div className="space-y-2.5 lg:space-y-2">
-            {visible.map((c) => (
+            {cases.map((c) => (
               <CaseRowItem key={c.key} c={c} />
             ))}
           </div>
 
-          <div className="mt-3 text-center text-[11.5px] text-[#0A1F1C]/35">
-            Showing {visible.length} of {cases.length} case{cases.length === 1 ? "" : "s"}
+          <div className="mt-3 flex items-center justify-between gap-3 text-[11.5px] text-[#0A1F1C]/45">
+            <span>
+              Showing {pagination.from}–{pagination.to} of {pagination.total} case{pagination.total === 1 ? "" : "s"}
+            </span>
+
+            {pagination.last_page > 1 && (
+              <nav className="flex items-center gap-1.5" aria-label="Pagination">
+                <button
+                  type="button"
+                  onClick={() => visit({ page: pagination.current_page - 1 })}
+                  disabled={pagination.current_page <= 1}
+                  aria-label="Previous page"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/70 transition hover:border-[#0A1F1C]/25 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft size={15} />
+                </button>
+                <span className="min-w-[68px] text-center text-[12px] font-medium text-[#0A1F1C]/70">
+                  Page {pagination.current_page} of {pagination.last_page}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => visit({ page: pagination.current_page + 1 })}
+                  disabled={pagination.current_page >= pagination.last_page}
+                  aria-label="Next page"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/70 transition hover:border-[#0A1F1C]/25 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronRight size={15} />
+                </button>
+              </nav>
+            )}
           </div>
         </>
       )}

@@ -27,7 +27,7 @@ class VendorController extends Controller
     public function index(): Response
     {
         return Inertia::render('admin/vendors/Index', [
-            'vendors' => Vendor::with(['user:id,name,email', 'verifiedBy:id,name'])->orderBy('name')->get(),
+            'vendors' => \App\Support\Attention::flag(Vendor::with(['user:id,name,email', 'verifiedBy:id,name'])->orderBy('name')->get()),
             // Users eligible to link: role 'vendor' AND not already linked
             // to a different vendor record (a user should only ever map
             // to one vendor profile). Includes the currently-linked user

@@ -106,15 +106,15 @@ class PageSectionController extends Controller
             'image' => ['required', 'image', 'max:4096'],
         ]);
 
-        $path = $request->file('image')->store('pages', 'public');
+        $path = $request->file('image')->store('pages', 'uploads');
 
-        // Root-relative ("/storage/pages/x.jpg") rather than
-        // Storage::url(), which prefixes APP_URL. That prefix gets baked
-        // into the saved section content, so a wrong/stale APP_URL on the
-        // host (localhost, http vs https, www vs non-www) permanently
-        // breaks every image uploaded while it was set.
+        // Root-relative ("/uploads/pages/x.jpg") rather than an absolute
+        // URL: whatever is returned gets baked into the saved section
+        // content, so a wrong/stale APP_URL on the host (localhost, http
+        // vs https, www vs non-www) would permanently break every image
+        // uploaded while it was set.
         return response()->json([
-            'url' => '/storage/'.ltrim($path, '/'),
+            'url' => '/uploads/'.ltrim($path, '/'),
         ]);
     }
 

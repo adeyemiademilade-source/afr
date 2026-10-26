@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Concerns\InitializesPaystackPayment;
 use App\Http\Controllers\Controller;
+use App\Models\CacNameSearch;
 use App\Models\Document;
 use App\Models\Engagement;
 use App\Models\Service;
@@ -12,9 +13,10 @@ use App\Services\PaystackService;
 use App\Support\ClientOrderPayload;
 use App\Support\OrderComments;
 use App\Support\OrderPaymentState;
+use App\Support\SessionCart;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -84,95 +86,153 @@ class ServiceOrderController extends Controller
      * the service-order unification) has no Engagement and lists as its
      * own ServiceOrder row.
      *
-     * Two different Eloquent models feeding one paginated list means
-     * this can't be a single ->paginate() query — both collections are
-     * fetched in full, merged, sorted, and sliced into a
-     * LengthAwarePaginator by hand instead.
+     * Two different tables feed one paginated list, so the page itself is
+     * cut in the database: a cheap UNION of just (kind, id, created_at)
+     * from both tables is sorted and paginated, and only the ten rows on
+     * the requested page are then loaded in full. The work per request
+     * stays the same however long the client's order history grows — it
+     * used to load every order, with every document and payment, into
+     * memory just to show ten.
      */
     public function index(Request $request): Response
     {
         $client = $request->user()->client;
         abort_unless($client, 403, 'No client profile found for this account.');
 
-        $registrationOrders = $client->engagements()
-            ->with(['package:id,name,service_type', 'serviceOrders.service:id,name', 'serviceOrders.documents', 'payments'])
-            ->get()
-            ->map(fn ($engagement) => [
-                'key' => 'engagement-' . $engagement->id,
-                'type' => 'business_registration',
-                'reference' => $engagement->reference,
-                'title' => $engagement->package?->name ?? 'Business registration',
-                // Engagements also carry branding and domain packages —
-                // only the CAC-style ones are "Registration" orders. The
-                // list tags the rest as plain packages.
-                'is_registration' => ! in_array($engagement->package?->service_type, ['branding', 'domain_registration'], true),
-                'documents' => "{$engagement->documents_uploaded} / {$engagement->documents_required}",
-                // The services bundled in this order — what the row's
-                // accordion lists when expanded.
-                'services' => $engagement->serviceOrders
-                    ->map(fn (ServiceOrder $so) => $this->serviceSummary($so, $so->documents->count()))
-                    ->values(),
-                'amount' => $engagement->amount,
-                'paid' => $engagement->paid,
-                'status' => $engagement->status,
-                'created_at' => $engagement->created_at,
-                // Service-only cart orders (no package) have no package
-                // page — link straight to their first service order.
-                'show_route' => $engagement->package_id === null && $engagement->serviceOrders->isNotEmpty()
-                    ? 'portal.services.show'
-                    : 'portal.business-registration.show',
-                'show_id' => $engagement->package_id === null && $engagement->serviceOrders->isNotEmpty()
-                    ? $engagement->serviceOrders->sortBy('id')->first()->id
-                    : $engagement->id,
-                // What the row's Payment cell should offer — see
-                // OrderPaymentState. payable_type is the
-                // Payment::PAYABLE_TYPES alias the pay endpoints expect.
-                'payable_type' => 'engagement',
-                'payable_id' => $engagement->id,
-                'payment' => $this->paymentSummary($engagement),
-            ]);
+        // Both models use SoftDeletes; a raw union has to repeat that scope.
+        $keys = DB::query()
+            ->fromSub(
+                DB::table('engagements')
+                    ->where('client_id', $client->id)
+                    ->whereNull('deleted_at')
+                    ->select([DB::raw("'engagement' as kind"), 'id', 'created_at'])
+                    ->unionAll(
+                        DB::table('service_orders')
+                            ->where('client_id', $client->id)
+                            ->whereNull('engagement_id')
+                            ->whereNull('deleted_at')
+                            ->select([DB::raw("'order' as kind"), 'id', 'created_at'])
+                    ),
+                'orders'
+            )
+            // id/kind break created_at ties so a page boundary never
+            // repeats or skips a row between two requests.
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->orderBy('kind')
+            ->paginate(10)
+            ->withQueryString();
 
-        $serviceOrders = ServiceOrder::where('client_id', $client->id)
-            ->whereNull('engagement_id')
-            ->with(['service:id,name', 'payments'])
+        $idsOf = fn (string $kind) => $keys->getCollection()->where('kind', $kind)->pluck('id')->all();
+
+        // Only what the row needs. payments is trimmed to the columns
+        // OrderPaymentState reads (its meta holds Paystack access codes and
+        // is never needed here); documents are only counted.
+        $payments = 'payments:id,payable_type,payable_id,status,provider';
+
+        $engagements = Engagement::query()
+            ->whereIn('id', $idsOf('engagement'))
+            ->with([
+                'package:id,name,service_type',
+                'serviceOrders' => fn ($q) => $q->withCount('documents'),
+                'serviceOrders.service:id,name',
+                $payments,
+            ])
+            ->get()
+            ->keyBy('id');
+
+        $standalone = ServiceOrder::query()
+            ->whereIn('id', $idsOf('order'))
+            ->with(['service:id,name', $payments])
             ->withCount('documents')
             ->get()
-            ->map(fn (ServiceOrder $order) => [
-                'key' => 'order-' . $order->id,
-                'type' => 'service_order',
-                'reference' => $order->reference,
-                'title' => $order->service?->name ?? $order->reference,
-                'documents' => null,
-                // A standalone order is a single service — listed the same
-                // way so every row expands to the same shape.
-                'services' => [$this->serviceSummary($order, $order->documents_count)],
-                'amount' => $order->amount,
-                'paid' => $order->paid,
-                'status' => $order->status,
-                'created_at' => $order->created_at,
-                'show_route' => 'portal.services.show',
-                'show_id' => $order->id,
-                'payable_type' => 'service-order',
-                'payable_id' => $order->id,
-                'payment' => $this->paymentSummary($order),
-            ]);
+            ->keyBy('id');
 
-        $all = $registrationOrders->concat($serviceOrders)->sortByDesc('created_at')->values();
-
-        $perPage = 10;
-        $page = LengthAwarePaginator::resolveCurrentPage();
-
-        $orders = new LengthAwarePaginator(
-            $all->forPage($page, $perPage)->values(),
-            $all->count(),
-            $perPage,
-            $page,
-            ['path' => $request->url(), 'query' => $request->query()]
+        $keys->setCollection(
+            $keys->getCollection()
+                ->map(fn ($row) => $row->kind === 'engagement'
+                    ? ($engagements->has($row->id) ? $this->engagementRow($engagements[$row->id]) : null)
+                    : ($standalone->has($row->id) ? $this->standaloneOrderRow($standalone[$row->id]) : null))
+                // A row deleted between the two queries just drops out.
+                ->filter()
+                ->values()
         );
 
         return Inertia::render('client/orders/Index', [
-            'orders' => $orders,
+            'orders' => $keys,
         ]);
+    }
+
+    /** One My Orders row for a business-registration / cart Engagement. */
+    protected function engagementRow(Engagement $engagement): array
+    {
+        return [
+            'key' => 'engagement-' . $engagement->id,
+            'type' => 'business_registration',
+            'reference' => $engagement->reference,
+            'title' => $engagement->package?->name ?? 'Business registration',
+            // Engagements also carry branding and domain packages —
+            // only the CAC-style ones are "Registration" orders. The
+            // list tags the rest as plain packages.
+            'is_registration' => ! in_array($engagement->package?->service_type, ['branding', 'domain_registration'], true),
+            'documents' => "{$engagement->documents_uploaded} / {$engagement->documents_required}",
+            // The services bundled in this order — what the row's
+            // accordion lists when expanded.
+            'services' => $engagement->serviceOrders
+                ->map(fn (ServiceOrder $so) => $this->serviceSummary($so, (int) $so->documents_count))
+                ->values(),
+            'amount' => $engagement->amount,
+            'paid' => $engagement->paid,
+            'refunded' => $engagement->refunded,
+            'status' => $engagement->status,
+            'created_at' => $engagement->created_at,
+            // Paid but the client never filled in the intake page (e.g. a
+            // bank transfer confirmed later) — see Engagement::needsIntake().
+            'intake_url' => $engagement->needsIntake() ? route('portal.cart.intake', $engagement) : null,
+            // Service-only cart orders (no package) have no package
+            // page — link straight to their first service order.
+            'show_route' => $engagement->package_id === null && $engagement->serviceOrders->isNotEmpty()
+                ? 'portal.services.show'
+                : 'portal.business-registration.show',
+            'show_id' => $engagement->package_id === null && $engagement->serviceOrders->isNotEmpty()
+                ? $engagement->serviceOrders->sortBy('id')->first()->id
+                : $engagement->id,
+            // What the row's Payment cell should offer — see
+            // OrderPaymentState. payable_type is the
+            // Payment::PAYABLE_TYPES alias the pay endpoints expect.
+            'payable_type' => 'engagement',
+            'payable_id' => $engagement->id,
+            'payment' => $this->paymentSummary($engagement),
+            'attention_reason' => $reason = \App\Support\ClientAttention::reasonFor($engagement),
+            'needs_attention' => $reason !== null,
+        ];
+    }
+
+    /** One My Orders row for a standalone (no-Engagement) ServiceOrder. */
+    protected function standaloneOrderRow(ServiceOrder $order): array
+    {
+        return [
+            'key' => 'order-' . $order->id,
+            'type' => 'service_order',
+            'reference' => $order->reference,
+            'title' => $order->service?->name ?? $order->reference,
+            'documents' => null,
+            // A standalone order is a single service — listed the same
+            // way so every row expands to the same shape.
+            'services' => [$this->serviceSummary($order, (int) $order->documents_count)],
+            'amount' => $order->amount,
+            'paid' => $order->paid,
+            'refunded' => (bool) $order->refunded,
+            'status' => $order->status,
+            'created_at' => $order->created_at,
+            'show_route' => 'portal.services.show',
+            'show_id' => $order->id,
+            'payable_type' => 'service-order',
+            'payable_id' => $order->id,
+            'payment' => $this->paymentSummary($order),
+            'attention_reason' => $reason = \App\Support\ClientAttention::reasonFor($order),
+            'needs_attention' => $reason !== null,
+        ];
     }
 
     /**
@@ -191,6 +251,7 @@ class ServiceOrderController extends Controller
             'sub_status' => $order->details['sub_status'] ?? null,
             'amount' => $order->amount,
             'paid' => (bool) $order->paid,
+            'refunded' => (bool) $order->refunded,
             'documents_uploaded' => $documentsUploaded,
         ];
     }
@@ -238,6 +299,7 @@ class ServiceOrderController extends Controller
                 'sub_status' => $serviceOrder->sub_status,
                 'amount' => $serviceOrder->amount,
                 'paid' => $serviceOrder->paid,
+                'refunded' => (bool) $serviceOrder->refunded,
                 'notes' => $serviceOrder->notes,
                 'created_at' => $serviceOrder->created_at,
                 'service' => $service ? ['id' => $service->id, 'name' => $service->name] : null,
@@ -360,6 +422,51 @@ class ServiceOrderController extends Controller
         );
     }
 
+    /**
+     * The CacNameSearch id to record on a new order, or null.
+     *
+     * Packages re-verify their name check server-side
+     * (EngagementController::verifyNameSearch); this does the same for a
+     * standalone registration service, but never rejects the order — a
+     * missing, stale, mismatched or someone else's search just means the order
+     * carries no verified check (so it won't reset the free-search count),
+     * exactly as before. "I already have a name" orders send no id at all.
+     *
+     * Valid = succeeded + available, for this service's entity type, for the
+     * same name as answers.proposed_name, run in the last 2 hours (the same
+     * window packages use), by this user or an unclaimed guest (claimed here,
+     * so it can't be spent twice).
+     */
+    protected function verifiedNameSearchId(Request $request, Service $service, array $validated): ?int
+    {
+        $entityType = $service->name_search_entity_type;
+        $searchId = $validated['cac_name_search_id'] ?? null;
+        $proposed = $validated['answers']['proposed_name'] ?? null;
+
+        if ($entityType === null || ! $searchId || ! is_string($proposed) || trim($proposed) === '') {
+            return null;
+        }
+
+        $search = CacNameSearch::query()
+            ->where('id', $searchId)
+            ->where(fn ($q) => $q->where('user_id', $request->user()->id)->orWhereNull('user_id'))
+            ->where('entity_type', $entityType)
+            ->where('succeeded', true)
+            ->where('available', true)
+            ->where('created_at', '>=', now()->subHours(2))
+            ->first();
+
+        if ($search === null || ! SessionCart::sameName($search->name, $proposed)) {
+            return null;
+        }
+
+        if ($search->user_id === null) {
+            $search->forceFill(['user_id' => $request->user()->id])->save();
+        }
+
+        return $search->id;
+    }
+
     public function store(Request $request): RedirectResponse|HttpResponse
     {
         $client = $request->user()->client;
@@ -368,14 +475,14 @@ class ServiceOrderController extends Controller
         $validated = $request->validate([
             'service_id' => ['required', Rule::exists('services', 'id')->where('is_active', true)],
             'engagement_id' => ['nullable', Rule::exists('engagements', 'id')->where('client_id', $client->id)],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:5000'],
             // Dynamic intake answers from New.tsx's per-service questions
             // step — shape isn't validated key-by-key against the
             // service's intake_schema here, same "trust the JSON, degrade
             // gracefully" stance as the admin textarea. Stored as-is
             // under details.answers.
             'answers' => ['nullable', 'array'],
-            'answers.*' => ['nullable', 'string'],
+            'answers.*' => ['nullable', 'string', 'max:5000'],
             // Documents collected in the same wizard step — required-slot
             // uploads carry `type` matching an entry from the service's
             // resolved intake_required_documents (its own override if one
@@ -394,9 +501,25 @@ class ServiceOrderController extends Controller
             // InitializesPaystackPayment's doc comment / the identical
             // field on EngagementController::store().
             'pay_now' => ['boolean'],
+            // The id of the name check the wizard just ran for a registration
+            // service — see verifiedNameSearchId().
+            'cac_name_search_id' => ['nullable', 'integer'],
         ]);
 
         $service = Service::findOrFail($validated['service_id']);
+
+        // Recorded on the order only when it really is a fresh, available
+        // check of the name being ordered. It's what makes a paid
+        // registration count as "name searched AND paid for" for the free
+        // search allowance (App\Support\NameSearchQuota).
+        $nameSearchId = $this->verifiedNameSearchId($request, $service, $validated);
+
+        $details = ! empty($validated['answers']) ? ['answers' => $validated['answers']] : [];
+        if ($nameSearchId !== null) {
+            // Same keys CartController::checkout() writes for a cart order.
+            $details['cac_name_search_id'] = $nameSearchId;
+            $details['name_confirmed'] = 'checked';
+        }
 
         $serviceOrder = ServiceOrder::create([
             'client_id' => $client->id,
@@ -406,7 +529,7 @@ class ServiceOrderController extends Controller
             'status' => 'pending_payment',
             'amount' => $service->price,
             'paid' => false,
-            'details' => ! empty($validated['answers']) ? ['answers' => $validated['answers']] : null,
+            'details' => $details !== [] ? $details : null,
         ]);
 
         // Tracks whether the domain-registration hosting upsell below

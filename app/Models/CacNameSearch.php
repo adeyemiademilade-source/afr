@@ -12,17 +12,33 @@ class CacNameSearch extends Model
         'entity_type',
         'available',
         'similar',
+        'api_response',
+        'cost',
         'succeeded',
         'provider',
         'user_id',
         'ip_address',
+        'visitor_token',
+        'source',
     ];
 
     protected $casts = [
         'available' => 'boolean',
         'similar' => 'array',
+        'api_response' => 'array',
+        'cost' => 'decimal:2',
         'succeeded' => 'boolean',
     ];
+
+    /** Display name of a provider driver id (prembly, mono, interswitch, vas_premium). */
+    public static function providerLabel(?string $provider): string
+    {
+        return match ($provider) {
+            'vas_premium' => 'VAS Premium',
+            null, '' => 'Unknown',
+            default => ucfirst($provider),
+        };
+    }
 
     /**
      * Null when the record was created by a guest (the public search

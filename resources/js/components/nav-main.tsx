@@ -6,6 +6,7 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { NavCounts, NavDot } from '@/components/attention';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import type { NavItem } from '@/types';
 
@@ -26,8 +27,10 @@ export function NavMain({ items = [] }: { items: NavItem[] }) {
                             <Link href={item.href} prefetch>
                                 {item.icon && <item.icon />}
                                 <span>{item.title}</span>
+                                <NavCounts href={item.href} />
                             </Link>
                         </SidebarMenuButton>
+                        <NavDot href={item.href} />
                     </SidebarMenuItem>
                 ))}
             </SidebarMenu>

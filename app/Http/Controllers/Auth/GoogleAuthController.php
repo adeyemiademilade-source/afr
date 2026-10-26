@@ -113,11 +113,7 @@ class GoogleAuthController extends Controller
 
                 // Mirrors CreateNewUser: every client-side module
                 // controller assumes $request->user()->client exists.
-                Client::create([
-                    'user_id' => $newUser->id,
-                    'name' => $newUser->name,
-                    'email' => $newUser->email,
-                ]);
+                Client::linkOrCreateForUser($newUser);
 
                 return $newUser;
             });

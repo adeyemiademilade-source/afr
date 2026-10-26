@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Head, router, usePage } from "@inertiajs/react";
+import { withDefaults } from "@/lib/section-content";
 import { motion } from "framer-motion";
 import {
   Phone, Mail, MapPin, Clock, Send, ArrowRight,
@@ -30,6 +31,99 @@ const ICON_MAP = {
 /* Fallback hero content, used only if this page hasn't been
    seeded/edited in the pages module yet (see PageContentSeeder /
    Admin > Website Pages > Contact). */
+const DEFAULT_FAQ_ITEMS: { q: string; a: string }[] = [
+  {
+    "q": "How quickly will you respond?",
+    "a": "All enquiries submitted during business hours (Monday–Friday, 8am–6pm WAT) are responded to within one business hour. After-hours enquiries receive a response at 8am the following working day."
+  },
+  {
+    "q": "Can I book a free consultation before committing?",
+    "a": "Yes. Formation offers a free 15-minute advisory call with no commitment and no sales pressure. Use the booking link on this page or simply send us a message requesting a call at a convenient time."
+  },
+  {
+    "q": "I am outside Nigeria — can you still help me?",
+    "a": "Yes. Formation assists Nigerian diaspora clients and foreign nationals seeking to incorporate in Nigeria from overseas. Our full registration and advisory service is available remotely with no requirement for in-person attendance."
+  },
+  {
+    "q": "What information should I have ready before contacting you?",
+    "a": "For a registration enquiry: your proposed business name (and 1–2 alternatives), your intended business activities, and the names of any co-directors or shareholders. For an advisory enquiry, a brief description of your situation is sufficient to get started."
+  },
+  {
+    "q": "Do I need to visit an office to register?",
+    "a": "No. Formation's entire registration process is completed remotely — you submit documents electronically, we handle all CAC filings through our e-filing integration, and your certificate is emailed and then couriered to you. Office visits are entirely optional."
+  },
+  {
+    "q": "How do I check the status of my application?",
+    "a": "All Formation clients receive real-time status updates by WhatsApp and email at every stage of their application. You can also check your application status through the Formation client portal, accessible from the confirmation email you receive after ordering."
+  }
+];
+
+const DEFAULT_STEPS: { num: string; title: string; body: string }[] = [
+  {
+    "num": "01",
+    "title": "We receive your message",
+    "body": "Your enquiry lands directly in our advisor queue — not a generic inbox."
+  },
+  {
+    "num": "02",
+    "title": "Advisor assignment",
+    "body": "A named Formation advisor with expertise in your enquiry type is assigned within 30 minutes."
+  },
+  {
+    "num": "03",
+    "title": "Personal response",
+    "body": "You receive a personal, substantive response — not a template — within 1 business hour."
+  },
+  {
+    "num": "04",
+    "title": "Next steps agreed",
+    "body": "If you are ready to proceed, your advisor will send you a payment link and onboarding details."
+  }
+];
+
+const DEFAULT_FORM_LABELS = {
+  firstNameLabel: "First name", firstNamePlaceholder: "Adaeze", firstNameError: "First name is required",
+  lastNameLabel: "Last name", lastNamePlaceholder: "Okonkwo", lastNameError: "Last name is required",
+  emailLabel: "Email address", emailPlaceholder: "yourname@company.com", emailError: "A valid email address is required",
+  phoneLabel: "Phone number", phonePlaceholder: "+234 800 000 0000",
+  companyLabel: "Company name (if applicable)", companyPlaceholder: "Your business or company name",
+  enquiryLabel: "What can we help you with?", enquiryPlaceholder: "Select an enquiry type…", enquiryError: "Please select an enquiry type",
+  messageLabel: "Your message",
+  messagePlaceholder: "Tell us about your business, your goals, and how we can help. The more detail you provide, the more useful our first response will be.",
+  messageError: "Please provide a message of at least 20 characters",
+  consentLead: "I agree to Formation's",
+  consentLinkLabel: "Privacy Policy",
+  consentTail: "and consent to being contacted by a Formation advisor in response to this enquiry.",
+  consentError: "You must agree to our privacy policy to submit",
+  submitLabel: "Send message",
+  sendingLabel: "Sending…",
+  privacyNote: "All information submitted is treated with strict confidentiality in accordance with our Privacy Policy and the Nigeria Data Protection Act 2023.",
+};
+
+const DEFAULT_SUCCESS = {
+  title: "Message received.",
+  bodyLead: "Thank you for reaching out. A Formation advisor will review your enquiry and respond to",
+  bodyTail: "within one business hour during working hours (Monday – Friday, 8am – 6pm WAT).",
+  servicesLabel: "View our services",
+  anotherLabel: "Send another message",
+};
+
+const DEFAULT_NEXT = { label: "What happens next" };
+
+const DEFAULT_BOOK_CALL = {
+  title: "Prefer to speak first?",
+  body: "Book a free 15-minute advisory call with a Formation specialist. No commitment, no sales pressure — just clear, practical answers.",
+  buttonLabel: "Book a free call",
+};
+
+const DEFAULT_LABELS = { followLabel: "Follow Formation", directionsLabel: "Get directions" };
+
+const DEFAULT_HERO_BUTTONS = {
+  callLabel: "Call us", callHref: "tel:+2348001234567",
+  whatsappLabel: "WhatsApp", whatsappHref: "https://wa.me/2348001234567",
+  emailLabel: "Email", emailHref: "mailto:hello@formation.ng",
+};
+
 const DEFAULT_HERO = {
   eyebrow: "Contact us",
   title: "We are here to help you build.",
@@ -245,6 +339,14 @@ export default function ContactPage() {
   };
   const OFFICES_HEADING = sections?.offices_heading?.title ? sections.offices_heading : DEFAULT_OFFICES_HEADING;
 
+  const FL = withDefaults(DEFAULT_FORM_LABELS, sections?.form_labels);
+  const SUCCESS = withDefaults(DEFAULT_SUCCESS, sections?.success);
+  const NEXT = withDefaults(DEFAULT_NEXT, sections?.what_happens_next);
+  const NEXT_STEPS = sections?.what_happens_next?.steps?.length ? sections.what_happens_next.steps : DEFAULT_STEPS;
+  const BOOK_CALL = withDefaults(DEFAULT_BOOK_CALL, sections?.book_call);
+  const LABELS = withDefaults(DEFAULT_LABELS, sections?.labels);
+  const HERO_BUTTONS = withDefaults(DEFAULT_HERO_BUTTONS, sections?.hero);
+  const FAQ_ITEMS = sections?.faq_teaser?.items?.length ? sections.faq_teaser.items : DEFAULT_FAQ_ITEMS;
   const DEFAULT_FAQ_TEASER = { eyebrow: 'Common questions', title: 'Before you get in touch' };
   const FAQ_TEASER = sections?.faq_teaser?.title ? sections.faq_teaser : DEFAULT_FAQ_TEASER;
 
@@ -263,13 +365,13 @@ export default function ContactPage() {
 
   function validate() {
     const e = {};
-    if (!form.firstName.trim()) e.firstName = "First name is required";
-    if (!form.lastName.trim())  e.lastName  = "Last name is required";
-    if (!form.email.trim() || !/\S+@\S+\.\S+/.test(form.email)) e.email = "A valid email address is required";
-    if (!form.enquiryType) e.enquiryType = "Please select an enquiry type";
+    if (!form.firstName.trim()) e.firstName = FL.firstNameError;
+    if (!form.lastName.trim())  e.lastName  = FL.lastNameError;
+    if (!form.email.trim() || !/\S+@\S+\.\S+/.test(form.email)) e.email = FL.emailError;
+    if (!form.enquiryType) e.enquiryType = FL.enquiryError;
     if (!form.message.trim() || form.message.trim().length < 20)
-      e.message = "Please provide a message of at least 20 characters";
-    if (!form.consent) e.consent = "You must agree to our privacy policy to submit";
+      e.message = FL.messageError;
+    if (!form.consent) e.consent = FL.consentError;
     return e;
   }
 
@@ -338,17 +440,17 @@ export default function ContactPage() {
 
               {/* Quick channels */}
               <div className="mt-6 sm:mt-8 flex flex-wrap gap-3">
-                <a href="tel:+2348001234567"
+                <a href={HERO_BUTTONS.callHref}
                   className="flex items-center gap-2 rounded-full bg-blue-500 px-5 py-2.5 text-xs sm:text-[14px] font-semibold text-white hover:bg-blue-600 transition-colors">
-                  <Phone size={14} /> Call us
+                  <Phone size={14} /> {HERO_BUTTONS.callLabel}
                 </a>
-                <a href="https://wa.me/2348001234567"
+                <a href={HERO_BUTTONS.whatsappHref}
                   className="flex items-center gap-2 rounded-full border border-white/20 px-5 py-2.5 text-xs sm:text-[14px] font-medium text-white hover:bg-white/10 transition-colors">
-                  <MessageCircle size={14} /> WhatsApp
+                  <MessageCircle size={14} /> {HERO_BUTTONS.whatsappLabel}
                 </a>
-                <a href="mailto:hello@formation.ng"
+                <a href={HERO_BUTTONS.emailHref}
                   className="flex items-center gap-2 rounded-full border border-white/20 px-5 py-2.5 text-xs sm:text-[14px] font-medium text-white hover:bg-white/10 transition-colors">
-                  <Mail size={14} /> Email
+                  <Mail size={14} /> {HERO_BUTTONS.emailLabel}
                 </a>
               </div>
             </motion.div>
@@ -434,19 +536,19 @@ export default function ContactPage() {
                     <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#373461]/15 mb-4">
                       <CheckCircle2 size={32} className="text-[#373461]" />
                     </div>
-                    <h3 className="font-serif text-2xl font-semibold text-[#34325d]">Message received.</h3>
+                    <h3 className="font-serif text-2xl font-semibold text-[#34325d]">{SUCCESS.title}</h3>
                     <p className="mt-3 max-w-md text-xs sm:text-[15px] leading-relaxed text-[#34325d]/70">
-                      Thank you for reaching out. A Formation advisor will review your enquiry and respond to{" "}
+                      {SUCCESS.bodyLead}{" "}
                       <span className="font-semibold text-[#34325d]">{form.email}</span>{" "}
-                      within one business hour during working hours (Monday – Friday, 8am – 6pm WAT).
+                      {SUCCESS.bodyTail}
                     </p>
                     <div className="mt-8 flex flex-wrap justify-center gap-3">
                       <a href="#" className="flex items-center gap-2 rounded-full bg-[#34325d] px-6 py-3 text-xs sm:text-[14px] font-semibold text-white hover:bg-[#141327] transition-colors">
-                        View our services <ArrowRight size={14} />
+                        {SUCCESS.servicesLabel} <ArrowRight size={14} />
                       </a>
                       <button onClick={() => { setSubmitted(false); setForm({ firstName:"", lastName:"", email:"", phone:"", company:"", enquiryType:"", message:"", consent:false }); }}
                         className="flex items-center gap-2 rounded-full border border-[#34325d]/20 px-6 py-3 text-xs sm:text-[14px] font-medium text-[#34325d] hover:bg-[#34325d]/5 transition-colors cursor-pointer">
-                        Send another message
+                        {SUCCESS.anotherLabel}
                       </button>
                     </div>
                   </div>
@@ -454,19 +556,19 @@ export default function ContactPage() {
                   /* ── Form ── */
                   <form onSubmit={handleSubmit} noValidate className="space-y-5">
                     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                      <Field label="First name" required error={errors.firstName}>
+                      <Field label={FL.firstNameLabel} required error={errors.firstName}>
                         <Input
                           type="text"
-                          placeholder="Adaeze"
+                          placeholder={FL.firstNamePlaceholder}
                           value={form.firstName}
                           onChange={e => handleChange("firstName", e.target.value)}
                           style={{ borderColor: errors.firstName ? "#B3401F" : undefined }}
                         />
                       </Field>
-                      <Field label="Last name" required error={errors.lastName}>
+                      <Field label={FL.lastNameLabel} required error={errors.lastName}>
                         <Input
                           type="text"
-                          placeholder="Okonkwo"
+                          placeholder={FL.lastNamePlaceholder}
                           value={form.lastName}
                           onChange={e => handleChange("lastName", e.target.value)}
                           style={{ borderColor: errors.lastName ? "#B3401F" : undefined }}
@@ -475,49 +577,49 @@ export default function ContactPage() {
                     </div>
 
                     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                      <Field label="Email address" required error={errors.email}>
+                      <Field label={FL.emailLabel} required error={errors.email}>
                         <Input
                           type="email"
-                          placeholder="yourname@company.com"
+                          placeholder={FL.emailPlaceholder}
                           value={form.email}
                           onChange={e => handleChange("email", e.target.value)}
                           style={{ borderColor: errors.email ? "#B3401F" : undefined }}
                         />
                       </Field>
-                      <Field label="Phone number" error={errors.phone}>
+                      <Field label={FL.phoneLabel} error={errors.phone}>
                         <Input
                           type="tel"
-                          placeholder="+234 800 000 0000"
+                          placeholder={FL.phonePlaceholder}
                           value={form.phone}
                           onChange={e => handleChange("phone", e.target.value)}
                         />
                       </Field>
                     </div>
 
-                    <Field label="Company name (if applicable)" error={errors.company}>
+                    <Field label={FL.companyLabel} error={errors.company}>
                       <Input
                         type="text"
-                        placeholder="Your business or company name"
+                        placeholder={FL.companyPlaceholder}
                         value={form.company}
                         onChange={e => handleChange("company", e.target.value)}
                       />
                     </Field>
 
-                    <Field label="What can we help you with?" required error={errors.enquiryType}>
+                    <Field label={FL.enquiryLabel} required error={errors.enquiryType}>
                       <Select
                         value={form.enquiryType}
                         onChange={e => handleChange("enquiryType", e.target.value)}
                         style={{ borderColor: errors.enquiryType ? "#B3401F" : undefined }}
                       >
-                        <option value="">Select an enquiry type…</option>
+                        <option value="">{FL.enquiryPlaceholder}</option>
                         {ENQUIRY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                       </Select>
                     </Field>
 
-                    <Field label="Your message" required error={errors.message}>
+                    <Field label={FL.messageLabel} required error={errors.message}>
                       <Textarea
                         rows={5}
-                        placeholder="Tell us about your business, your goals, and how we can help. The more detail you provide, the more useful our first response will be."
+                        placeholder={FL.messagePlaceholder}
                         value={form.message}
                         onChange={e => handleChange("message", e.target.value)}
                         style={{ borderColor: errors.message ? "#B3401F" : undefined }}
@@ -548,9 +650,9 @@ export default function ContactPage() {
                           </div>
                         </div>
                         <span className="text-xs sm:text-[13px] leading-relaxed text-[#34325d]/70">
-                          I agree to Formation's{" "}
-                          <a href="/privacy-policy" className="text-[#34325d] font-medium underline hover:text-[#C49A3A]">Privacy Policy</a>{" "}
-                          and consent to being contacted by a Formation advisor in response to this enquiry.
+                          {FL.consentLead}{" "}
+                          <a href="/privacy-policy" className="text-[#34325d] font-medium underline hover:text-[#C49A3A]">{FL.consentLinkLabel}</a>{" "}
+                          {FL.consentTail}
                         </span>
                       </label>
                       {errors.consent && (
@@ -568,17 +670,17 @@ export default function ContactPage() {
                       {submitting ? (
                         <>
                           <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                          Sending…
+                          {FL.sendingLabel}
                         </>
                       ) : (
                         <>
-                          <Send size={16} /> Send message
+                          <Send size={16} /> {FL.submitLabel}
                         </>
                       )}
                     </button>
 
                     <p className="text-left text-[11px] text-[#34325d]/50">
-                      All information submitted is treated with strict confidentiality in accordance with our Privacy Policy and the Nigeria Data Protection Act 2023.
+                      {FL.privacyNote}
                     </p>
                   </form>
                 )}
@@ -594,14 +696,9 @@ export default function ContactPage() {
               >
                 {/* What happens next */}
                 <motion.div variants={fadeInUp} className="rounded-2xl border border-white/8 bg-[#191735] p-5 sm:p-6 text-white">
-                  <p className="mb-5 text-[11px] font-bold uppercase tracking-widest text-white/40">What happens next</p>
+                  <p className="mb-5 text-[11px] font-bold uppercase tracking-widest text-white/40">{NEXT.label}</p>
                   <div className="space-y-5">
-                    {[
-                      { num: "01", color: "#8E8AA0", title: "We receive your message",   body: "Your enquiry lands directly in our advisor queue — not a generic inbox." },
-                      { num: "02", color: "#8E8AA0", title: "Advisor assignment",         body: "A named Formation advisor with expertise in your enquiry type is assigned within 30 minutes." },
-                      { num: "03", color: "#8E8AA0", title: "Personal response",          body: "You receive a personal, substantive response — not a template — within 1 business hour." },
-                      { num: "04", color: "#8E8AA0", title: "Next steps agreed",          body: "If you are ready to proceed, your advisor will send you a payment link and onboarding details." },
-                    ].map((step, i, arr) => (
+                    {NEXT_STEPS.map((step: any, i: number, arr: any[]) => (
                       <div key={step.num} className="flex gap-4">
                         <div className="flex flex-col items-center">
                           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/20 text-[11px] font-bold text-white bg-white/5">
@@ -624,23 +721,23 @@ export default function ContactPage() {
                 <motion.div variants={fadeInUp} className="rounded-2xl border border-[#34325d]/20 bg-[#34325d]/5 p-5 sm:p-6">
                   <div className="flex items-center gap-2 mb-2 sm:mb-3">
                     <Phone size={16} className="text-[#34325d]" />
-                    <p className="font-semibold text-[#34325d] text-sm sm:text-base">Prefer to speak first?</p>
+                    <p className="font-semibold text-[#34325d] text-sm sm:text-base">{BOOK_CALL.title}</p>
                   </div>
                   <p className="text-xs sm:text-[13px] text-[#34325d]/70 mb-4 leading-relaxed">
-                    Book a free 15-minute advisory call with a Formation specialist. No commitment, no sales pressure — just clear, practical answers.
+                    {BOOK_CALL.body}
                   </p>
                   <button
                     type="button"
                     onClick={() => setBookCallOpen(true)}
                     className="inline-flex items-center gap-2 rounded-full border border-[#34325d]/30 bg-[#34325d]/10 px-5 py-2.5 text-xs sm:text-[13px] font-semibold text-[#34325d] hover:bg-[#34325d]/15 transition-colors"
                   >
-                    Book a free call <ArrowRight size={13} />
+                    {BOOK_CALL.buttonLabel} <ArrowRight size={13} />
                   </button>
                 </motion.div>
 
                 {/* Social links */}
                 <motion.div variants={fadeInUp} className="rounded-2xl border border-[#34325d]/20 bg-[#34325d]/5 p-5 sm:p-6">
-                  <p className="mb-4 text-[11px] font-bold uppercase tracking-widest text-[#34325d]">Follow Formation</p>
+                  <p className="mb-4 text-[11px] font-bold uppercase tracking-widest text-[#34325d]">{LABELS.followLabel}</p>
                   <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                     {SOCIALS.map(({ icon: Icon, label, href, color }) => (
                       <a key={label} href={href}
@@ -742,7 +839,7 @@ export default function ContactPage() {
                 <a href={office.mapUrl}
                   className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold transition-colors hover:text-[#0A1F1C]"
                   style={{ color: office.color }}>
-                  <Globe2 size={12} /> Get directions
+                  <Globe2 size={12} /> {LABELS.directionsLabel}
                 </a>
               </motion.div>
             ))}
@@ -776,32 +873,7 @@ export default function ContactPage() {
               variants={staggerContainer}
               className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
             >
-              {[
-                {
-                  q: "How quickly will you respond?",
-                  a: "All enquiries submitted during business hours (Monday–Friday, 8am–6pm WAT) are responded to within one business hour. After-hours enquiries receive a response at 8am the following working day.",
-                },
-                {
-                  q: "Can I book a free consultation before committing?",
-                  a: "Yes. Formation offers a free 15-minute advisory call with no commitment and no sales pressure. Use the booking link on this page or simply send us a message requesting a call at a convenient time.",
-                },
-                {
-                  q: "I am outside Nigeria — can you still help me?",
-                  a: "Yes. Formation assists Nigerian diaspora clients and foreign nationals seeking to incorporate in Nigeria from overseas. Our full registration and advisory service is available remotely with no requirement for in-person attendance.",
-                },
-                {
-                  q: "What information should I have ready before contacting you?",
-                  a: "For a registration enquiry: your proposed business name (and 1–2 alternatives), your intended business activities, and the names of any co-directors or shareholders. For an advisory enquiry, a brief description of your situation is sufficient to get started.",
-                },
-                {
-                  q: "Do I need to visit an office to register?",
-                  a: "No. Formation's entire registration process is completed remotely — you submit documents electronically, we handle all CAC filings through our e-filing integration, and your certificate is emailed and then couriered to you. Office visits are entirely optional.",
-                },
-                {
-                  q: "How do I check the status of my application?",
-                  a: "All Formation clients receive real-time status updates by WhatsApp and email at every stage of their application. You can also check your application status through the Formation client portal, accessible from the confirmation email you receive after ordering.",
-                },
-              ].map(({ q, a }) => (
+              {FAQ_ITEMS.map(({ q, a }) => (
                 <motion.div key={q} variants={fadeInUp} className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
                   <p className="font-serif text-sm sm:text-base font-semibold text-white mb-2">{q}</p>
                   <p className="text-xs sm:text-[13px] leading-relaxed text-white/60">{a}</p>

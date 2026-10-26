@@ -1,3 +1,4 @@
+import { useCheckoutCopy } from '@/lib/use-checkout-copy';
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, Search, XCircle } from 'lucide-react';
 import { checkBusinessNameAvailability, BusinessNameCheckError } from '@/lib/checkBusinessName';
@@ -22,6 +23,15 @@ type Props = {
     onChange?: (result: CacNameSearchResult | null) => void;
 };
 
+const DEFAULT_COPY = {
+    placeholder: 'Your proposed business name',
+    checkLabel: 'Check',
+    tooShortError: 'Enter at least 3 characters.',
+    genericError: 'Something went wrong checking that name. Please try again.',
+    availableText: 'appears to be available',
+    takenText: 'is already registered',
+};
+
 function CacNameSearchFieldInner({
     entityType,
     onChange,
@@ -29,6 +39,7 @@ function CacNameSearchFieldInner({
     entityType: string;
     onChange: (result: CacNameSearchResult | null) => void;
 }) {
+    const copy = useCheckoutCopy('name_search', DEFAULT_COPY);
     const [name, setName] = useState('');
     const [checking, setChecking] = useState(false);
     const [result, setResult] = useState<CacNameSearchResult | null>(null);
@@ -39,7 +50,7 @@ function CacNameSearchFieldInner({
 
         const trimmed = name.trim();
         if (trimmed.length < 3) {
-            setError('Enter at least 3 characters.');
+            setError(copy.tooShortError);
             setResult(null);
             onChange(null);
             return;
@@ -49,7 +60,7 @@ function CacNameSearchFieldInner({
         setError(null);
 
         try {
-            const data = await checkBusinessNameAvailability(trimmed, { entityType });
+            const data = await checkBusinessNameAvailability(trimmed, { entityType, context: 'checkout' });
 
             const next: CacNameSearchResult = {
                 id: data.id,
@@ -61,7 +72,7 @@ function CacNameSearchFieldInner({
             setResult(next);
             onChange(next);
         } catch (err) {
-            setError(err instanceof BusinessNameCheckError ? err.message : 'Something went wrong checking that name. Please try again.');
+            setError(err instanceof BusinessNameCheckError ? err.message : copy.genericError);
             setResult(null);
             onChange(null);
         } finally {
@@ -82,7 +93,7 @@ function CacNameSearchFieldInner({
                             onChange(null);
                         }
                     }}
-                    placeholder="Your proposed business name"
+                    placeholder={copy.placeholder}
                     disabled={checking}
                     className="w-full rounded-lg border border-[#0A1F1C]/12 px-3 py-2.5 text-[13.5px] outline-none focus:border-[#373461] disabled:opacity-60"
                 />
@@ -92,7 +103,7 @@ function CacNameSearchFieldInner({
                     className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#373461] px-4 py-2.5 text-[13px] font-semibold text-white transition hover:bg-[#2b285099] disabled:opacity-50"
                 >
                     {checking ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
-                    Check
+                    {copy.checkLabel}
                 </button>
             </form>
 
@@ -104,14 +115,14 @@ function CacNameSearchFieldInner({
                         <>
                             <CheckCircle2 size={14} className="shrink-0 text-[#373461]" />
                             <span className="text-[#0A1F1C]/70">
-                                <span className="font-medium text-[#0A1F1C]">{result.name}</span> appears to be available
+                                <span className="font-medium text-[#0A1F1C]">{result.name}</span> {copy.availableText}
                             </span>
                         </>
                     ) : (
                         <>
                             <XCircle size={14} className="shrink-0 text-[#B3401F]" />
                             <span className="text-[#0A1F1C]/60">
-                                <span className="font-medium text-[#0A1F1C]">{result.name}</span> is already registered
+                                <span className="font-medium text-[#0A1F1C]">{result.name}</span> {copy.takenText}
                             </span>
                         </>
                     )}

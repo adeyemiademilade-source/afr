@@ -50,13 +50,25 @@ class User extends Authenticatable implements MustVerifyEmail
 
     /**
      * Public URL of the uploaded profile photo, or null when there isn't
-     * one (the UI then falls back to the user's initials).
+     * one (the UI then falls back to the user's initials). New photos live
+     * on the web-served `uploads` disk (root-relative URL, so a wrong
+     * APP_URL can't break it); photos uploaded before that move are still
+     * on the `public` disk, so fall back to it when the file isn't on
+     * `uploads`.
      */
     protected function avatar(): Attribute
     {
-        return Attribute::get(
-            fn () => $this->avatar_path ? Storage::disk('public')->url($this->avatar_path) : null,
-        );
+        return Attribute::get(function () {
+            if (! $this->avatar_path) {
+                return null;
+            }
+
+            if (Storage::disk('uploads')->exists($this->avatar_path)) {
+                return '/uploads/'.ltrim($this->avatar_path, '/');
+            }
+
+            return Storage::disk('public')->url($this->avatar_path);
+        });
     }
 
     public function hasRole(string $role): bool

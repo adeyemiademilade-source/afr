@@ -69,6 +69,9 @@ class HandleInertiaRequests extends Middleware
             // allowed regardless of the stored roles array, so no separate
             // admin branch is needed here.
             'accessibleModules' => $this->accessibleModuleKeys($user),
+            // Red to-do / unread-notification counts per sidebar href, every
+            // portal — see App\Support\SidebarCounts.
+            'sidebarCounts' => fn () => $user ? \App\Support\SidebarCounts::for($user) : (object) [],
             // Feeds pricing-section.jsx wherever it's embedded (e.g. the
             // homepage) without that page's own controller needing to
             // fetch the catalog itself. Skipped on admin routes, which
@@ -103,6 +106,17 @@ class HandleInertiaRequests extends Middleware
                     ->where('is_published', true)
                     ->first()
                     ?->sectionsForRender() ?? [],
+                // Labels and messages for the cart page, the domain /
+                // business-name search fields and the "before you add this
+                // to your cart" prompt. Shared globally because those
+                // components appear on public pages, the cart and the client
+                // order wizard alike (see resources/js/lib/use-checkout-copy.ts).
+                // Reserved slug "site-checkout" in Admin > Website Pages, not
+                // a routed page.
+                'checkoutCopy' => fn () => Page::where('slug', 'site-checkout')
+                    ->where('is_published', true)
+                    ->first()
+                    ?->sectionsForRender() ?? [],
             ]),
             // Feeds ChatWidget, mounted in ClientLayout for every client-role
             // page. Guarded to the client role (rather than a route prefix,
@@ -122,22 +136,10 @@ class HandleInertiaRequests extends Middleware
             ...($this->isAgent($user) ? [
                 'advisorClients' => fn () => \App\Support\AdvisorClients::inbox($user),
             ] : []),
-            // Feeds VendorChatWidget, mounted in AdminLayout for every
-            // admin/* page — the vendor's own floating balloon onto their
-            // single negotiation thread with admin/staff (see
-            // VendorMessage/Admin\VendorChatController::mine()). Same
-            // shape as the client chatMessages block above.
-            ...($this->isVendor($user) ? [
-                'vendorProfile' => fn () => $user->vendor,
-                'vendorChatMessages' => fn () => $user->vendor
-                    ? $user->vendor->messages()->with('sender:id,name')->latest()->take(50)->get()->reverse()->values()
-                    : [],
-            ] : []),
             // Feeds VendorInboxWidget, mounted in AdminLayout for every
             // admin/* page — admin/staff's floating balloon listing every
             // vendor thread with an unread badge, so a negotiation reply
-            // is visible no matter which module they're currently in
-            // (mirrors the vendor's own single-thread balloon above).
+            // is visible no matter which module they're currently in.
             ...($this->isAdminOrStaff($user) ? [
                 'vendorChatThreads' => fn () => $this->vendorChatThreads($user),
             ] : []),
@@ -231,6 +233,12 @@ class HandleInertiaRequests extends Middleware
         }
 
         $role = $user->role instanceof UserRole ? $user->role->value : $user->role;
+
+        // A user whose role hasn't been set (e.g. a freshly created model
+        // that never re-read the column's DB default) has no module access.
+        if (! is_string($role) || $role === '') {
+            return [];
+        }
 
         return Module::accessibleTo($role)->pluck('key')->values()->all();
     }

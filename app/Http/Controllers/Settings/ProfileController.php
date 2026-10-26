@@ -90,11 +90,13 @@ class ProfileController extends Controller
         $old = $user->avatar_path;
 
         $user->forceFill([
-            'avatar_path' => $request->file('avatar')->store('avatars', 'public'),
+            // `uploads` is the web-served disk (public/uploads or UPLOADS_PATH),
+            // so photos display on hosts where the /storage symlink 403s.
+            'avatar_path' => $request->file('avatar')->store('avatars', 'uploads'),
         ])->save();
 
         if ($old) {
-            Storage::disk('public')->delete($old);
+            $this->deleteAvatarFile($old);
         }
 
         return back();
@@ -108,11 +110,21 @@ class ProfileController extends Controller
         $user = $request->user();
 
         if ($user->avatar_path) {
-            Storage::disk('public')->delete($user->avatar_path);
+            $this->deleteAvatarFile($user->avatar_path);
             $user->forceFill(['avatar_path' => null])->save();
         }
 
         return back();
+    }
+
+    /**
+     * Photos uploaded before the move to the `uploads` disk still live on
+     * `public`, so remove the file from whichever disk holds it.
+     */
+    private function deleteAvatarFile(string $path): void
+    {
+        Storage::disk('uploads')->delete($path);
+        Storage::disk('public')->delete($path);
     }
 
     /**

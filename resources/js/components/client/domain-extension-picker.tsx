@@ -1,3 +1,4 @@
+import { useCheckoutCopy } from '@/lib/use-checkout-copy';
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { CheckCircle2, Loader2, Search, XCircle } from 'lucide-react';
@@ -48,6 +49,20 @@ type Props = {
 // DomainTldPrice catalog, never from what's typed here.
 const LABEL_PATTERN = /^[a-z0-9-]{2,63}$/i;
 
+const DEFAULT_COPY = {
+    placeholder: 'yourbusiness',
+    checkLabel: 'Check',
+    invalidError: 'Enter just the name — e.g. yourbusiness, no dots or extension.',
+    unavailableError: 'Could not check extensions right now. Please try again.',
+    genericError: 'Something went wrong checking that name. Please try again.',
+    pickHint: 'Pick an extension — price shown is the standard registration fee, live from availability.',
+    unavailableLabel: 'Unavailable to check',
+    availableLabel: 'Available',
+    takenLabel: 'Taken',
+    premiumNote: '(premium)',
+    selectedLabel: 'Selected:',
+};
+
 function ExtensionPickerInner({
     onChange,
     theme = 'light',
@@ -55,6 +70,7 @@ function ExtensionPickerInner({
     onChange: (result: DomainSearchResult | null) => void;
     theme?: 'dark' | 'light';
 }) {
+    const copy = useCheckoutCopy('domain_extensions', DEFAULT_COPY);
     const [label, setLabel] = useState('');
     const [checking, setChecking] = useState(false);
     const [results, setResults] = useState<ExtensionResult[] | null>(null);
@@ -66,7 +82,7 @@ function ExtensionPickerInner({
 
         const trimmed = label.trim().toLowerCase();
         if (!LABEL_PATTERN.test(trimmed)) {
-            setError('Enter just the name — e.g. yourbusiness, no dots or extension.');
+            setError(copy.invalidError);
             setResults(null);
             setSelectedDomain(null);
             onChange(null);
@@ -82,14 +98,14 @@ function ExtensionPickerInner({
             const { data } = await axios.post(extensions.url(), { label: trimmed });
 
             if (!data.succeeded || !Array.isArray(data.results) || data.results.length === 0) {
-                setError('Could not check extensions right now. Please try again.');
+                setError(copy.unavailableError);
                 setResults(null);
                 return;
             }
 
             setResults(data.results as ExtensionResult[]);
         } catch {
-            setError('Something went wrong checking that name. Please try again.');
+            setError(copy.genericError);
             setResults(null);
         } finally {
             setChecking(false);
@@ -128,7 +144,7 @@ function ExtensionPickerInner({
                             onChange(null);
                         }
                     }}
-                    placeholder="yourbusiness"
+                    placeholder={copy.placeholder}
                     disabled={checking}
                     className={`w-full rounded-lg border ${border} ${inputBg} px-3 py-2.5 text-[13.5px] outline-none ${focusBorder} disabled:opacity-60`}
                 />
@@ -142,7 +158,7 @@ function ExtensionPickerInner({
                     }
                 >
                     {checking ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
-                    Check
+                    {copy.checkLabel}
                 </button>
             </form>
 
@@ -151,7 +167,7 @@ function ExtensionPickerInner({
             {results && !error && (
                 <div className="mt-3 space-y-1.5">
                     <p className={`text-[11px] uppercase tracking-wide ${mutedText}`}>
-                        Pick an extension — price shown is the standard registration fee, live from availability.
+                        {copy.pickHint}
                     </p>
                     {results.map((r) => {
                         const disabled = !r.succeeded || !r.available;
@@ -180,12 +196,12 @@ function ExtensionPickerInner({
                                     )}
                                     <span className={`font-medium ${strongText}`}>{r.tld}</span>
                                     <span className={mutedText}>
-                                        {!r.succeeded ? r.message ?? 'Unavailable to check' : r.available ? 'Available' : 'Taken'}
+                                        {!r.succeeded ? r.message ?? copy.unavailableLabel : r.available ? copy.availableLabel : copy.takenLabel}
                                     </span>
                                 </span>
                                 <span className={`text-[13px] font-semibold ${strongText}`}>
                                     {r.price != null
-                                        ? `₦${Number(r.price).toLocaleString()}${r.premium ? ' (premium)' : ''}`
+                                        ? `₦${Number(r.price).toLocaleString()}${r.premium ? ` ${copy.premiumNote}` : ''}`
                                         : r.succeeded
                                         ? '—'
                                         : ''}
@@ -198,7 +214,7 @@ function ExtensionPickerInner({
 
             {selectedDomain && (
                 <p className={`mt-2 text-[12.5px] ${mutedText}`}>
-                    Selected: <span className={`font-medium ${strongText}`}>{selectedDomain}</span>
+                    {copy.selectedLabel} <span className={`font-medium ${strongText}`}>{selectedDomain}</span>
                 </p>
             )}
         </div>

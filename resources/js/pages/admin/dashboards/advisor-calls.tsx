@@ -86,7 +86,7 @@ function CallCard({ call }: { call: CallRow }) {
   const asked = [formatDate(call.preferred_date), call.preferred_time].filter(Boolean).join(" · ");
 
   return (
-    <div className="rounded-2xl border border-[#0A1F1C]/8 bg-white p-3.5 md:p-5">
+    <div title={call.status === "assigned" ? "Open call" : undefined} className={`rounded-2xl border border-[#0A1F1C]/8 bg-white p-3.5 md:p-5 ${call.status === "assigned" ? "border-[#B3401F]/30! hover:border-[#B3401F]/30! shadow-[inset_4px_0_0_#B3401F]" : ""}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <span

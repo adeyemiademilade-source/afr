@@ -18,6 +18,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class BusinessEnquiry extends Model
 {
+    use \App\Models\Concerns\FlagsAttention;
+
     use HasReference;
 
     public const STATUS_PENDING = 'pending';
@@ -63,5 +65,16 @@ class BusinessEnquiry extends Model
     public function getNameAttribute(): string
     {
         return trim("{$this->first_name} {$this->last_name}");
+    }
+
+    /** Staff "needs attention" rule — see FlagsAttention. */
+    public function attentionReason(): ?string
+    {
+        return ($this->attributes['status'] ?? null) === self::STATUS_PENDING ? 'New enquiry' : null;
+    }
+
+    public function scopeNeedsAttention($query)
+    {
+        return $query->where('status', self::STATUS_PENDING);
     }
 }

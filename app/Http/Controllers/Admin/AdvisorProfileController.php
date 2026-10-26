@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\JobTitle;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -15,7 +16,7 @@ use Inertia\Response;
  * location, bio, photo — after admin invites them (see
  * AdvisorController::store). Mirrors VendorProfileController: saving a
  * change to any of the fields verification actually depends on
- * (title/department/location/bio/photo) resets verification_status to
+ * (title/department/location/bio/photo or a new CV/certification) resets verification_status to
  * 'pending', so admin reviews it at /admin/advisors again. Editing
  * anything else doesn't touch verification.
  *
@@ -44,7 +45,19 @@ class AdvisorProfileController extends Controller
     {
         $advisor = $request->user()->advisor;
 
-        abort_if(! $advisor, 403, 'No advisor profile is linked to this account.');
+        // An agent account admin hasn't added as an advisor yet (role was
+        // changed to agent, but no Advisor row linked — see
+        // AdvisorController::store). Show a "being set up" state instead of
+        // a 403 so their first sign-in isn't a dead end; the form appears
+        // as soon as admin links them.
+        if (! $advisor) {
+            return Inertia::render('admin/dashboards/advisor-profile', [
+                'advisor' => null,
+                'account' => [],
+                'jobTitles' => [],
+                'departments' => [],
+            ]);
+        }
 
         $jobTitles = JobTitle::where('is_active', true)->orderBy('sort_order')->pluck('name');
 
@@ -63,6 +76,7 @@ class AdvisorProfileController extends Controller
                 // True when photo_url is the account avatar (followed
                 // automatically) — the page then shows it read-only.
                 'photo_from_account' => $advisor->photoFollowsAccount(),
+                'document_original_name' => $advisor->document_original_name,
                 'verification_status' => $advisor->verification_status,
                 'verification_notes' => $advisor->verification_notes,
                 'profile_submitted_at' => $advisor->profile_submitted_at,
@@ -116,6 +130,8 @@ class AdvisorProfileController extends Controller
             // for advisor photos yet, matching how photo_url already
             // reads elsewhere in the codebase.
             'photo_url' => ['nullable', 'string', 'max:2048'],
+            // CV / professional certification — same rules as the vendor's.
+            'document' => ['nullable', 'file', 'max:10240', 'mimes:pdf,doc,docx,jpg,jpeg,png'],
         ]);
 
         // Compare BEFORE applying the new values — this is what decides
@@ -135,7 +151,18 @@ class AdvisorProfileController extends Controller
             $changedPhoto = ($validated['photo_url'] ?? null) !== $advisor->getRawOriginal('photo_url');
         }
 
-        if ($changedSensitiveField || $changedPhoto) {
+        $changedDocument = $request->hasFile('document');
+
+        if ($changedDocument) {
+            if ($advisor->document_path) {
+                Storage::disk('local')->delete($advisor->document_path);
+            }
+            $validated['document_path'] = $request->file('document')->store('advisor-documents', 'local');
+            $validated['document_original_name'] = $request->file('document')->getClientOriginalName();
+        }
+        unset($validated['document']);
+
+        if ($changedSensitiveField || $changedPhoto || $changedDocument) {
             $validated['verification_status'] = 'pending';
             $validated['verification_notes'] = null;
             $validated['profile_submitted_at'] = now();
@@ -147,7 +174,7 @@ class AdvisorProfileController extends Controller
 
         return back()->with(
             'status',
-            $changedSensitiveField || $changedPhoto
+            $changedSensitiveField || $changedPhoto || $changedDocument
                 ? 'Profile saved and submitted for review.'
                 : 'Profile saved.'
         );

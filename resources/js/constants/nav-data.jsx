@@ -24,6 +24,9 @@ import {
   Briefcase,
   IdCard,
   Phone,
+  Wallet,
+  Calculator,
+  Fingerprint,
 } from "lucide-react";
 
 // Shared "Users" section sub-nav. `module` matches the `module:<key>`
@@ -157,22 +160,28 @@ export const Data = {
             adminOnly: true, // route is role:admin-only (see admin.php)
         },
         {
+            title: 'Dashboard',
+            href: "/admin/vendor",
+            icon: LayoutGrid,
+            vendorOnly: true, // route is role:vendor-only (see admin.php) — the vendor's own home
+        },
+        {
             title: 'My Jobs',
             href: "/admin/my-jobs",
             icon: Briefcase,
             vendorOnly: true, // route is role:vendor-only (see admin.php) — the vendor's own work queue, not a toggleable module
         },
         {
+            title: 'My Payments',
+            href: "/admin/my-payments",
+            icon: Wallet,
+            vendorOnly: true, // route is role:vendor-only (see admin.php) — invoices, balances and payments across all jobs
+        },
+        {
             title: 'My Profile',
             href: "/admin/my-profile",
             icon: IdCard,
             vendorOnly: true, // route is role:vendor-only (see admin.php) — self-service profile completion for admin review
-        },
-        {
-            title: 'Messages',
-            href: "/admin/my-messages",
-            icon: MessageCircle,
-            vendorOnly: true, // route is role:vendor-only (see admin.php) — the vendor's own thread with admin/staff
         },
         {
             title: 'Dashboard',
@@ -211,6 +220,12 @@ export const Data = {
             module: 'cac-name-searches',
         },
         {
+            title: 'KYC Verification',
+            href: "/admin/kyc-verifications",
+            icon: Fingerprint,
+            module: 'kyc-verifications',
+        },
+        {
             title: 'Domain Name Searches',
             href: "/admin/domain-name-searches",
             icon: Globe,
@@ -245,6 +260,12 @@ export const Data = {
             href: "/admin/payments",
             icon: CreditCard,
             module: 'payments',
+        },
+        {
+            title: 'Accounting',
+            href: "/admin/accounting",
+            icon: Calculator,
+            module: 'accounting',
         },
         {
             title: 'Users',
@@ -285,6 +306,7 @@ export const Data = {
         { label: "Service Orders",      icon: ClipboardList, route: "admin.service-orders.index",     module: 'service-orders' },
         { label: "Documents",           icon: FileText,    route: "admin.documents.index",            module: 'documents' },
         { label: "Payments",            icon: CreditCard,  route: "admin.payments.index",             module: 'payments' },
+        { label: "Accounting",          icon: Calculator,  route: "admin.accounting.index",           module: 'accounting' },
         { label: "Compliance",          icon: ShieldCheck, route: "admin.compliance-obligations.index", module: 'compliance-obligations' },
         { label: "Branding Orders",     icon: Palette,     route: "admin.branding-orders.index",      module: 'branding-orders' },
         { label: "Virtual Address",     icon: MapPin,      route: "admin.virtual-address.index",      module: 'virtual-address' },

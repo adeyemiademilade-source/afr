@@ -9,6 +9,7 @@ type AdvisorProfile = {
   bio: string | null;
   photo_url: string | null;
   photo_from_account?: boolean;
+  document_original_name: string | null;
   verification_status: "pending" | "verified" | "rejected";
   verification_notes: string | null;
   profile_submitted_at: string | null;
@@ -161,7 +162,7 @@ const SYNC_LABEL: Record<keyof AccountDefaults, string> = {
   title: "title",
 };
 
-export default function AdvisorProfile({
+function AdvisorProfileForm({
   advisor,
   account = {},
   jobTitles,
@@ -173,6 +174,7 @@ export default function AdvisorProfile({
   departments: string[];
 }) {
   const [photoPreviewError, setPhotoPreviewError] = useState(false);
+  const [fileName, setFileName] = useState<string | null>(null);
 
   // Blank fields start pre-filled from the advisor's account (Settings >
   // Profile); anything they've already saved here wins. Nothing is saved
@@ -187,6 +189,7 @@ export default function AdvisorProfile({
     location: advisor.location || account.location || "",
     bio: advisor.bio ?? "",
     photo_url: advisor.photo_url ?? "",
+    document: null as File | null,
   });
 
   // Fields where the account has a value that differs from what's in the form.
@@ -202,7 +205,7 @@ export default function AdvisorProfile({
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    form.post(route("admin.advisor.profile.update"), { preserveScroll: true });
+    form.post(route("admin.advisor.profile.update"), { forceFormData: true, preserveScroll: true });
   }
 
   return (
@@ -213,7 +216,7 @@ export default function AdvisorProfile({
         <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">My Profile</h1>
         <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">
           Keep your profile up to date — admin reviews this before assigning you clients or engagements.
-          Changing your title, department, location, bio, or photo sends it back for a fresh review.
+          Changing your title, department, location, bio, photo, or CV/certification sends it back for a fresh review.
         </p>
       </div>
 
@@ -307,6 +310,36 @@ export default function AdvisorProfile({
           )}
         </div>
 
+        <div>
+          <label
+            htmlFor="profile-document"
+            className="flex cursor-pointer items-center justify-between rounded-lg border border-dashed border-[#0A1F1C]/20 bg-[#0A1F1C]/[0.02] px-3 py-2.5 text-[13px] hover:border-[#373461]/40"
+          >
+            <span className="text-[#0A1F1C]/60">{fileName ?? "Upload CV or certification"}</span>
+            <span className="text-[11.5px] font-semibold text-[#373461]">{fileName ? "Change" : "Upload"}</span>
+          </label>
+          <input
+            id="profile-document"
+            type="file"
+            accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              setFileName(file?.name ?? null);
+              form.setData("document", file);
+            }}
+          />
+          {form.errors.document && <p className="mt-1 text-[11.5px] text-[#B3401F]">{form.errors.document}</p>}
+          {!fileName && advisor.document_original_name && (
+            <p className="mt-1 text-[11.5px] text-[#0A1F1C]/40">
+              Current file: {advisor.document_original_name} · choose a new file to replace it.
+            </p>
+          )}
+          {!fileName && !advisor.document_original_name && (
+            <p className="mt-1 text-[11.5px] text-[#0A1F1C]/40">PDF, Word, or image, up to 10MB.</p>
+          )}
+        </div>
+
         <button
           disabled={form.processing}
           className="rounded-lg bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px] disabled:opacity-50"
@@ -318,7 +351,31 @@ export default function AdvisorProfile({
   );
 }
 
-AdvisorProfile.layout = {
+export default function AdvisorProfilePage(props: {
+  advisor: AdvisorProfile | null;
+  account?: AccountDefaults;
+  jobTitles: string[];
+  departments: string[];
+}) {
+  if (!props.advisor) {
+    return (
+      <>
+        <Head title="My Profile" />
+        <div className="max-w-2xl rounded-2xl border border-[#C9A227]/30 bg-[#FBF3E1] p-4 md:p-5">
+          <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">Your advisor account is being set up</h1>
+          <p className="mt-1 text-[12.5px] leading-snug text-[#0A1F1C]/60 md:text-[13px]">
+            Admin hasn't finished adding you as an advisor yet. Once they do, you'll be able to complete your
+            profile here — title, location, bio, photo and your CV or certification. Check back shortly.
+          </p>
+        </div>
+      </>
+    );
+  }
+
+  return <AdvisorProfileForm {...props} advisor={props.advisor} />;
+}
+
+AdvisorProfilePage.layout = {
   breadcrumbs: [
     { title: "My profile", href: "/admin/my-advisor-profile" },
   ],

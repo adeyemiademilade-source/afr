@@ -239,7 +239,7 @@ export default function VendorJobShow({ job }: { job: Job }) {
 
       <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-2">
         {/* What the client asked for */}
-        <SectionCard title="Client's request (intake answers)">
+        <SectionCard title="Client Response">
           {!detail || detail.intake.length === 0 ? (
             <p className="text-[13px] text-[#0A1F1C]/40">No intake questions on file for this order.</p>
           ) : (
@@ -247,7 +247,7 @@ export default function VendorJobShow({ job }: { job: Job }) {
               {detail.intake.map((item, i) => (
                 <div key={i}>
                   <dt className="text-[12px] font-medium text-[#0A1F1C]/50">{item.label}</dt>
-                  <dd className="text-[13.5px] text-[#0A1F1C]">{item.answer || "—"}</dd>
+                  <dd className="whitespace-pre-line break-words text-[13.5px] text-[#0A1F1C]">{item.answer || "—"}</dd>
                 </div>
               ))}
             </dl>

@@ -46,6 +46,10 @@ class PageContentSeeder extends Seeder
 
         // Login + register copy. Insert-only (doesn't overwrite admin edits).
         \App\Support\AuthPageContent::ensureRows();
+
+        // Labels, FAQs, step blocks etc. added after the original seed, plus the
+        // package-detail / service-detail pages. Insert-only like the above.
+        \App\Support\MarketingPageContent::ensure();
     }
 
     protected function page(string $slug, string $title, string $template, ?string $metaTitle = null, ?string $metaDescription = null): Page
@@ -86,103 +90,18 @@ class PageContentSeeder extends Seeder
     {
         $page = $this->page('home', 'Home', 'welcome', 'DAS Formation — Register, Run, and Grow Your Nigerian Business', 'A technology-enabled business services platform for company registration, compliance, virtual address, branding, and digital marketing in Nigeria.');
 
-        // Live package pricing further down the page (PricingSection)
-        // stays out of the pages module entirely — it's a fully
-        // interactive/live-data block with no copy of its own to edit.
-        // DomainSearchBlock's own hosting-plan prices/names likewise stay
-        // live (Admin > Services / Packages) — only its surrounding copy
-        // is a page section, added below as 'domain_search'.
+        // The live package cards, prices and comparison table in
+        // PricingSection stay driven by Packages / Services; its heading,
+        // FAQs and CTA copy are the 'pricing' section. DomainSearchBlock's
+        // hosting-plan prices/names likewise stay live — only its
+        // surrounding copy is the 'domain_search' section.
 
-        $this->section($page, 'hero', 'Hero', [
-            'title' => 'Register your business name in Nigeria, the easy way',
-            'subtitle' => 'Search CAC records instantly, lock in your name, and let our team handle the registration, from start to certificate.',
-            'searchLabel' => 'Check if your business name is available',
-            'trustPoints' => [
-                'Instant CAC name availability check',
-                'We handle all CAC paperwork for you',
-                'Lifetime free business support, not just on day one',
-            ],
-            'rating' => '4.9/5',
-            'reviewText' => '2,300+ businesses registered across Nigeria',
-            'verifiedBadge' => ['title' => 'CAC Verified', 'subtitle' => 'Accredited agent'],
-            'activityBadge' => ['title' => 'Registered this week', 'subtitle' => '147 new businesses'],
-            // Left blank so FormationHero.jsx falls back to the bundled
-            // ../../../assets/img/right-img.png asset until an admin
-            // uploads a real photo through this field (Admin > Website
-            // Pages > Home > Hero). isImageKey() in
-            // generic-content-editor.tsx matches on "image" in the key
-            // name, so this renders as an upload field automatically.
-            'heroImage' => '',
-        ], 0);
-
-        $this->section($page, 'about_teaser', 'About teaser', [
-            'overlayTitle' => 'Who We Are',
-            'heading' => 'Nigerian-built, Nigerian-operated — since 2015.',
-            'body' => "DAS Formation was founded by lawyers and compliance professionals who saw capable Nigerian entrepreneurs losing momentum to avoidable bureaucratic friction. Nine years later, we've helped over 5,200 businesses get legally registered get, properly addressed, and commercially ready — all in one place.",
-            'statCard' => ['value' => '5,200+', 'label' => 'businesses formed'],
-            // 'icon' matches a key in about-teaser.jsx's PILL_ICON_MAP
-            // (Award, MapPin, Users) — any other value falls back to Users.
-            'pills' => $this->json('home_about_teaser_pills.json'),
-            'cta' => ['label' => 'Meet the team', 'href' => '/team'],
-        ], 1);
-
-        $this->section($page, 'why_us', 'Why choose us', [
-            'tagline' => "Nigeria's corporate compliance infrastructure",
-            'descriptionParas' => [
-                "Formation was established with a singular mandate: to eliminate the institutional friction that has historically prevented Nigerian entrepreneurs from converting ambition into legally constituted enterprises. We operate as a fully accredited Corporate Affairs Commission filing agent, embedding compliance expertise, proprietary technology, and dedicated relationship management into a single, cohesive platform.",
-            ],
-            // 'icon' matches a key in why-us-feature.jsx's REASON_ICON_MAP
-            // (ShieldCheck, Zap, HeadphonesIcon, FileCheck2, Globe2, Lock).
-            'reasons' => $this->json('home_why_reasons.json'),
-            'trustPartners' => $this->json('home_why_trust_partners.json'),
-        ], 2);
-
-        $this->section($page, 'services_teaser', 'Services teaser', [
-            'overlayTitle' => 'What we do',
-            'heading' => 'Everything your business needs — in one place.',
-            // 'icon' matches a key in service-section.jsx's SERVICE_ICON_MAP
-            // (FileText, Building2, Gavel, Monitor, Palette, Globe).
-            'services' => $this->json('home_services_teaser.json'),
-        ], 3);
-
-        $this->section($page, 'virtual_address_cta', 'Virtual address CTA', [
-            'eyebrow' => 'Virtual address service',
-            'heading' => 'A prestigious Nigerian address — without the office cost',
-            'locations' => $this->json('home_address_locations.json'),
-            'mailItems' => $this->json('home_address_mail_items.json'),
-            'perks' => $this->json('home_address_perks.json'),
-            'stats' => $this->json('home_address_stats.json'),
-        ], 4);
-
-        $this->section($page, 'branding_teaser', 'Branding teaser', [
-            'overlayTitle' => 'Brand & Identity',
-            'heading' => 'Your company is registered. Now make it unforgettable.',
-            'subtitle' => "A legally constituted enterprise demands a brand presence worthy of its ambitions. Formation's creative studio delivers end-to-end identity systems — from the first mark on paper to a live digital presence.",
-            'logoFeatures' => $this->json('home_brand_logo_features.json'),
-            'websiteFeatures' => $this->json('home_brand_website_features.json'),
-            'brochureFeatures' => $this->json('home_brand_brochure_features.json'),
-        ], 5);
-
-        // Surrounding copy for DomainSearchBlock (components/ui/domain-search-block.jsx).
-        // The live search itself, the hosting-plan prices/names, and the
-        // "Domain & Hosting" bundle card stay driven by the Services /
-        // Packages catalog, not this section — see that component's doc
-        // comment for the exact split.
-        $this->section($page, 'domain_search', 'Domain search CTA', [
-            'eyebrow' => 'Domain Availability',
-            'heading' => 'Find the perfect domain for your brand',
-            'description' => 'Check availability instantly, then take it straight into a domain, hosting, and website bundle — no need to search twice.',
-            'browserLabel' => 'Check availability',
-            'availableSuffix' => 'is available.',
-            'continueNote' => 'Continues straight into the Domain & Hosting bundle — pick your hosting plan and site details next.',
-            'unavailableSuffix' => 'is already taken — try another extension or name.',
-            'emptyStateNote' => 'Free to check — register it as part of your website package once you find one you like.',
-            'bundleBlurb' => 'Domain registration, standard hosting, and website development — one bundle.',
-            'hostingPlansLabel' => 'Hosting plans',
-            'hostingDisclaimer' => 'Priced separately from the bundle above — its hosting is included in the flat package price.',
-            'linkLabel' => 'See all hosting & website services',
-            'linkHref' => '/services',
-        ], 6);
+        // All home copy lives in HomePageContent so the migration that
+        // upgrades live sites and this seeder can't drift apart.
+        foreach (\App\Support\HomePageContent::defaults() as $key => $content) {
+            [$type, $order] = \App\Support\HomePageContent::SECTIONS[$key];
+            $this->section($page, $key, $type, $content, $order);
+        }
     }
 
     protected function seedAbout(): void

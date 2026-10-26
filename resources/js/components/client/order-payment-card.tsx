@@ -10,7 +10,7 @@ import { formatDate, formatNaira, humanize } from "@/lib/order-status";
 export type PayableType = "service-order" | "engagement";
 
 export type PaymentInfo = {
-  state: "paid" | "cancelled" | "awaiting_quote" | "awaiting_confirmation" | "processing" | "payable";
+  state: "paid" | "refunded" | "cancelled" | "awaiting_quote" | "awaiting_confirmation" | "processing" | "payable";
   can_pay: boolean;
   amount: number | string | null;
   last_failed: boolean;
@@ -24,6 +24,7 @@ export type PaymentRecord = {
   status: string;
   amount: number | string;
   submitted_ref: string | null;
+  has_proof?: boolean;
   created_at: string;
   paid_at: string | null;
 };
@@ -99,7 +100,9 @@ export default function OrderPaymentCard({
   payments: PaymentRecord[];
 }) {
   const { errors } = usePage().props as { errors?: Record<string, string> };
-  const transfer = useForm({ transaction_ref: "" });
+  const transfer = useForm<{ transaction_ref: string; proof: File | null }>({ transaction_ref: "", proof: null });
+  // Bumped after a successful submit so the (uncontrolled) file input clears too.
+  const [fileKey, setFileKey] = useState(0);
 
   const pendingTransfer = payments.find((p) => p.status === "pending" && p.provider !== "paystack");
   const amountLabel = formatNaira(payment.amount);
@@ -108,12 +111,17 @@ export default function OrderPaymentCard({
     e.preventDefault();
     transfer.post(route("portal.payments.store", [payableType, payableId]), {
       preserveScroll: true,
-      onSuccess: () => transfer.reset(),
+      forceFormData: true,
+      onSuccess: () => {
+        transfer.reset();
+        setFileKey((k) => k + 1);
+      },
     });
   }
 
   const badge = {
     paid: <IconLabel icon={TONE_ICON.green} label="Paid" tone="green" />,
+    refunded: <IconLabel icon={TONE_ICON.gray} label="Refunded" tone="gray" />,
     cancelled: <IconLabel icon={TONE_ICON.red} label="Cancelled" tone="gray" />,
     awaiting_quote: <IconLabel icon={Clock} label="Awaiting quote" tone="gold" />,
     awaiting_confirmation: <IconLabel icon={Clock} label="Awaiting confirmation" tone="gold" />,
@@ -139,6 +147,11 @@ export default function OrderPaymentCard({
         </p>
       )}
 
+      {payment.state === "refunded" && (
+        <p className="text-[13.5px] text-[#0A1F1C]/75">
+          Your payment for this order was refunded, so there's nothing to pay. Message your advisor if you have any questions.
+        </p>
+      )}
       {payment.state === "cancelled" && (
         <p className="text-[13.5px] text-[#0A1F1C]/75">This order was cancelled, so there's nothing to pay.</p>
       )}
@@ -154,6 +167,16 @@ export default function OrderPaymentCard({
             Work begins once it's confirmed
             {pendingTransfer?.submitted_ref ? ` — reference submitted: ${pendingTransfer.submitted_ref}` : "."}
           </p>
+          {pendingTransfer?.has_proof && (
+            <a
+              href={route("portal.payments.proof", pendingTransfer.id)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1 inline-block text-[13px] font-semibold text-[#0A1F1C]/75 hover:text-[#0A1F1C] hover:underline"
+            >
+              View the proof of payment you uploaded
+            </a>
+          )}
         </div>
       )}
 
@@ -204,8 +227,22 @@ export default function OrderPaymentCard({
                 {transfer.errors.transaction_ref && (
                   <p className="text-[13px] text-[#B3401F]">{transfer.errors.transaction_ref}</p>
                 )}
+                <label className="block text-[13px] font-semibold text-[#0A1F1C]/80">
+                  Proof of payment <span className="text-[#B3401F]">*</span>
+                  <input
+                    key={fileKey}
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                    onChange={(e) => transfer.setData("proof", e.target.files?.[0] ?? null)}
+                    className="mt-1 block w-full text-[13px] font-normal file:mr-3 file:rounded-lg file:border-0 file:bg-[#0A1F1C]/8 file:px-3 file:py-1.5 file:text-[13px] file:font-semibold file:text-[#0A1F1C]"
+                  />
+                  <span className="mt-0.5 block text-[12px] font-normal text-[#0A1F1C]/60">
+                    Your bank receipt or a screenshot of the transfer — PDF, JPG or PNG, up to 10 MB.
+                  </span>
+                </label>
+                {transfer.errors.proof && <p className="text-[13px] text-[#B3401F]">{transfer.errors.proof}</p>}
                 <button
-                  disabled={transfer.processing || !transfer.data.transaction_ref}
+                  disabled={transfer.processing || !transfer.data.transaction_ref || !transfer.data.proof}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0A1F1C]/8 py-2 text-[14.5px] font-semibold text-[#0A1F1C] disabled:opacity-50"
                 >
                   {transfer.processing ? (
@@ -233,6 +270,16 @@ export default function OrderPaymentCard({
                     {formatDate(p.paid_at ?? p.created_at)} · {providerLabel(p.provider)} · {formatNaira(p.amount)}
                   </div>
                   <div className="flex items-center gap-3">
+                    {p.has_proof && (
+                      <a
+                        href={route("portal.payments.proof", p.id)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-[#0A1F1C]/75 hover:text-[#0A1F1C] hover:underline"
+                      >
+                        View proof
+                      </a>
+                    )}
                     {p.status === "success" && (
                       <a
                         href={route("portal.payments.invoice.download", p.id)}

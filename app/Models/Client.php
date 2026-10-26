@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Client extends Model
 {
+    use \App\Models\Concerns\FlagsAttention;
+
     use HasFactory, HasReference, SoftDeletes;
 
     protected $fillable = [
@@ -26,6 +28,56 @@ class Client extends Model
     protected static function referencePrefix(): string
     {
         return 'CLT';
+    }
+
+    /**
+     * Give a freshly created User their CRM client record.
+     *
+     * clients.email is unique and clients.user_id is nullable, so a client
+     * row can already exist for this address without a live account: one an
+     * advisor created before the person signed up, one orphaned when an
+     * admin deleted the user (user_id is nulled on delete), or a
+     * soft-deleted one (the unique index still covers those). Creating a
+     * second row 500s with clients_email_unique, so claim the existing row
+     * instead — it keeps its history, orders and advisor.
+     *
+     * @throws \Illuminate\Validation\ValidationException when the address
+     *         belongs to a client already linked to a different account
+     */
+    public static function linkOrCreateForUser(User $user): self
+    {
+        $existing = static::withTrashed()
+            ->whereRaw('lower(email) = ?', [mb_strtolower($user->email)])
+            ->lockForUpdate()
+            ->first();
+
+        if ($existing === null) {
+            return static::create([
+                'user_id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone,
+            ]);
+        }
+
+        if ($existing->user_id !== null && (int) $existing->user_id !== (int) $user->id
+            && User::query()->whereKey($existing->user_id)->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'email' => 'This email address is already in use.',
+            ]);
+        }
+
+        if ($existing->trashed()) {
+            $existing->restore();
+        }
+
+        $existing->user_id = $user->id;
+        if (blank($existing->phone) && filled($user->phone)) {
+            $existing->phone = $user->phone;
+        }
+        $existing->save();
+
+        return $existing;
     }
 
     public function user(): BelongsTo
@@ -84,4 +136,15 @@ class Client extends Model
     }
 
     
+
+    /** Staff "needs attention" rule — see FlagsAttention. */
+    public function attentionReason(): ?string
+    {
+        return ($this->attributes['kyc_status'] ?? null) === 'submitted' ? 'KYC awaiting review' : null;
+    }
+
+    public function scopeNeedsAttention($query)
+    {
+        return $query->where('kyc_status', 'submitted');
+    }
 }

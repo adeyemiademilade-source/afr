@@ -1,4 +1,6 @@
 import { Head, usePage } from "@inertiajs/react";
+import { withDefaults } from "@/lib/section-content";
+import { useCheckoutCopy, DEFAULT_CART_BUTTONS } from "@/lib/use-checkout-copy";
 import React, { useEffect, useState } from "react";
 import {
     ArrowRight,
@@ -123,6 +125,22 @@ interface RelatedPackage {
  * idea and wording as service-detail.tsx's PROCESS_STEPS, adjusted for
  * a bundled package rather than a single service.
  */
+const DEFAULT_LABELS = {
+    feesBadge: "All statutory fees included",
+    supportBadge: "Free lifetime support",
+    turnaroundPrefix: "Est. turnaround:",
+    whyEyebrow: "Why this package",
+    whyHeading: "What you get",
+    stepsEyebrow: "How it works",
+    stepsHeading: "Three simple steps",
+    relatedEyebrow: "You may also like",
+    relatedHeading: "Other packages",
+    domainCheckedNote: "Availability already checked — you won't need to search again after payment.",
+    domainOwnNote: "Marked as your own domain — our team will confirm access.",
+    domainNotCheckedNote: "Not checked yet — we'll check it when you add this package to your cart.",
+    domainHint: "Check a domain now — or choose \"I already own a domain\" when you add to cart.",
+};
+
 const PROCESS_STEPS = [
     {
         icon: MousePointerClick,
@@ -260,10 +278,14 @@ function RelatedPackageCard({ pkg }: { pkg: RelatedPackage }) {
 }
 
 export default function PackageDetailPage() {
-    const { package: pkg, related } = usePage().props as unknown as {
+    const { package: pkg, related, sections } = usePage().props as unknown as {
         package: PackageItem;
         related: RelatedPackage[];
+        sections?: Record<string, any>;
     };
+    const L = withDefaults(DEFAULT_LABELS, sections?.labels);
+    const CB = useCheckoutCopy("cart_buttons", DEFAULT_CART_BUTTONS);
+    const steps = PROCESS_STEPS.map((d, i) => withDefaults(d as Record<string, any>, sections?.steps?.items?.[i]) as typeof d);
 
     const [bookCallOpen, setBookCallOpen] = useState(false);
     const { url } = usePage();
@@ -285,9 +307,18 @@ export default function PackageDetailPage() {
 
     // Business name already checked for this package (from the gate, or the cart).
     const requirements = packageSearchRequirements(pkg as any);
-    const [nameCheck, setNameCheck] = useState<CartCheck | null>(() =>
-        requirements.nameEntityType !== null && isPackageInCart(pkg.id) ? getCartPackageName() : null
-    );
+    // A name already proved available is handed over from the homepage search
+    // modal as ?name=&name_search_id= — it rides into the cart with the
+    // package and on to checkout, so it is never asked for again.
+    const [nameCheck, setNameCheck] = useState<CartCheck | null>(() => {
+        const params = new URL(url, "http://localhost").searchParams;
+        const name = params.get("name")?.trim().replace(/\s+/g, " ");
+        const id = Number(params.get("name_search_id"));
+        if (name && name.length >= 3 && Number.isInteger(id) && id > 0) {
+            return { name, search_id: id, own: false };
+        }
+        return isPackageInCart(pkg.id) ? getCartPackageName() : null;
+    });
     const [gateOpen, setGateOpen] = useState(false);
     const [addError, setAddError] = useState<string | null>(null);
     const [inCart, setInCart] = useState(false);
@@ -308,7 +339,9 @@ export default function PackageDetailPage() {
     function currentChecks(): CartChecks {
         return {
             domain: needsDomain && domain && (domain.search_id || domain.own) ? { name: domain.name, search_id: domain.search_id, own: Boolean(domain.own) } : null,
-            name: requirements.nameEntityType !== null ? nameCheck : null,
+            // Optional for packages with no name check of their own — the
+            // server keeps it only when it verifies.
+            name: nameCheck,
         };
     }
 
@@ -389,8 +422,8 @@ export default function PackageDetailPage() {
                                     </ul>
                                 ) : (
                                     <div className="mt-6 flex flex-wrap items-center gap-4 text-[13px] text-white/55">
-                                        <span className="flex items-center gap-1.5"><ShieldCheck size={14} className="text-white/70" /> All statutory fees included</span>
-                                        <span className="flex items-center gap-1.5"><Clock size={14} className="text-white/70" /> {pkg.turnaround_estimate ? `Est. turnaround: ${pkg.turnaround_estimate}` : "Free lifetime support"}</span>
+                                        <span className="flex items-center gap-1.5"><ShieldCheck size={14} className="text-white/70" /> {L.feesBadge}</span>
+                                        <span className="flex items-center gap-1.5"><Clock size={14} className="text-white/70" /> {pkg.turnaround_estimate ? `${L.turnaroundPrefix} ${pkg.turnaround_estimate}` : L.supportBadge}</span>
                                     </div>
                                 )}
                             </div>
@@ -415,14 +448,24 @@ export default function PackageDetailPage() {
                                     <div className="mt-4 flex items-center gap-2 rounded-xl bg-white/5 px-3.5 py-2">
                                         <Clock size={13} className="text-white/60" />
                                         <span className="text-[12px] font-semibold text-white/70">
-                                            Est. turnaround: {pkg.turnaround_estimate}
+                                            {L.turnaroundPrefix} {pkg.turnaround_estimate}
                                         </span>
+                                    </div>
+                                )}
+
+                                {nameCheck && (
+                                    <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-3.5">
+                                        <p className="text-[11px] font-semibold uppercase tracking-wide text-white/40">Your company name</p>
+                                        <p className="mt-1.5 flex min-w-0 items-center gap-1.5 text-[14px] font-semibold text-white">
+                                            <CheckCircle2 size={15} className="shrink-0 text-emerald-400" />
+                                            <span className="min-w-0 truncate" title={nameCheck.name}>{nameCheck.name}</span>
+                                        </p>
                                     </div>
                                 )}
 
                                 {needsDomain && (
                                     <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-3.5">
-                                        <p className="text-[11px] font-semibold uppercase tracking-wide text-white/40">Your domain</p>
+                                        <p className="text-[11px] font-semibold uppercase tracking-wide text-white/40">{CB.yourDomainLabel}</p>
                                         {domain && !changingDomain ? (
                                             <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
                                                 <span className="flex min-w-0 items-center gap-1.5 break-all text-[14px] font-semibold text-white">
@@ -434,21 +477,21 @@ export default function PackageDetailPage() {
                                                     onClick={() => setChangingDomain(true)}
                                                     className="text-[12px] font-semibold text-[#D4A954] hover:underline"
                                                 >
-                                                    Change
+                                                    {CB.changeLabel}
                                                 </button>
                                                 <p className="w-full text-[11.5px] text-white/45">
                                                     {domain.search_id
-                                                        ? "Availability already checked — you won't need to search again after payment."
+                                                        ? L.domainCheckedNote
                                                         : domain.own
-                                                          ? "Marked as your own domain — our team will confirm access."
-                                                          : "Not checked yet — we'll check it when you add this package to your cart."}
+                                                          ? L.domainOwnNote
+                                                          : L.domainNotCheckedNote}
                                                 </p>
                                             </div>
                                         ) : (
                                             <div className="mt-2">
                                                 <DomainSearchField resetKey={`pkg-${pkg.id}`} onChange={onDomainChecked} theme="dark" />
                                                 <p className="mt-2 text-[11.5px] text-white/40">
-                                                    Check a domain now — or choose "I already own a domain" when you add to cart.
+                                                    {L.domainHint}
                                                 </p>
                                                 {domain && (
                                                     <button
@@ -456,7 +499,7 @@ export default function PackageDetailPage() {
                                                         onClick={() => setChangingDomain(false)}
                                                         className="mt-2 text-[12px] font-semibold text-white/60 hover:underline"
                                                     >
-                                                        Keep {domain.name}
+                                                        {CB.keepLabel} {domain.name}
                                                     </button>
                                                 )}
                                             </div>
@@ -468,7 +511,7 @@ export default function PackageDetailPage() {
                                     {inCart ? (
                                         <div className="space-y-2">
                                             <div className="flex w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-6 py-3 text-[15px] font-semibold text-white/60">
-                                                <CheckCircle2 size={15} /> In your cart
+                                                <CheckCircle2 size={15} /> {CB.inYourCartLabel}
                                             </div>
                                             {needsDomain && domain && domain.name !== getCartDomain()?.name && (
                                                 <button
@@ -476,14 +519,14 @@ export default function PackageDetailPage() {
                                                     onClick={handleAddToCart}
                                                     className="w-full rounded-full border border-[#C9A227]/50 px-6 py-2.5 text-[13.5px] font-semibold text-[#D4A954] transition-colors hover:bg-[#C9A227]/10"
                                                 >
-                                                    Update cart with {domain.name}
+                                                    {CB.updateCartWithLabel} {domain.name}
                                                 </button>
                                             )}
                                             <a
                                                 href="/cart"
                                                 className="flex w-full items-center justify-center gap-2 rounded-full bg-[#C9A227] px-6 py-3 text-[15px] font-semibold text-[#18172b] shadow-sm transition-colors hover:bg-[#dab647]"
                                             >
-                                                View cart <ArrowRight size={15} />
+                                                {CB.viewCartLabel} <ArrowRight size={15} />
                                             </a>
                                         </div>
                                     ) : (
@@ -492,7 +535,7 @@ export default function PackageDetailPage() {
                                             onClick={handleAddToCart}
                                             className="flex w-full items-center justify-center gap-2 rounded-full bg-[#C9A227] px-6 py-3 text-[15px] font-semibold text-[#18172b] shadow-sm transition-colors hover:bg-[#dab647] active:scale-95"
                                         >
-                                            <ShoppingCart size={15} /> Add to cart
+                                            <ShoppingCart size={15} /> {CB.addToCartLabel}
                                         </button>
                                     )}
                                 </div>
@@ -506,7 +549,7 @@ export default function PackageDetailPage() {
                                         title={pkg.name}
                                         requirements={requirements}
                                         initial={currentChecks()}
-                                        confirmLabel={inCart ? "Update cart" : "Add to cart"}
+                                        confirmLabel={inCart ? CB.updateCartLabel : CB.addToCartLabel}
                                         onConfirm={addWith}
                                         onClose={() => setGateOpen(false)}
                                     />
@@ -516,7 +559,7 @@ export default function PackageDetailPage() {
                                     onClick={() => setBookCallOpen(true)}
                                     className="mt-2.5 w-full rounded-full border border-white/15 px-6 py-2.5 text-[13.5px] font-semibold text-white/80 transition-colors hover:bg-white/5"
                                 >
-                                    Talk to an advisor
+                                    {CB.talkToAdvisorLabel}
                                 </button>
                                 <p className="mt-3 text-center text-[11px] text-white/30">
                                     {ctaForPackage(pkg)} — pay securely via Paystack
@@ -557,10 +600,10 @@ export default function PackageDetailPage() {
                             <div className="max-w-3xl">
                                 <div className="mb-5 flex items-center gap-2">
                                     <span className="h-px w-8 bg-[#34325d]/50" />
-                                    <span className="text-xs font-semibold uppercase tracking-widest text-[#34325d]">Why this package</span>
+                                    <span className="text-xs font-semibold uppercase tracking-widest text-[#34325d]">{L.whyEyebrow}</span>
                                 </div>
                                 <h2 className="font-serif text-2xl sm:text-3xl text-[#0A1F1C] font-bold sm:font-semibold">
-                                    What you get
+                                    {L.whyHeading}
                                 </h2>
                             </div>
                             <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -584,14 +627,14 @@ export default function PackageDetailPage() {
                         <div className="max-w-3xl">
                             <div className="mb-5 flex items-center gap-2">
                                 <span className="h-px w-8 bg-[#34325d]/50" />
-                                <span className="text-xs font-semibold uppercase tracking-widest text-[#34325d]">How it works</span>
+                                <span className="text-xs font-semibold uppercase tracking-widest text-[#34325d]">{L.stepsEyebrow}</span>
                             </div>
                             <h2 className="font-serif text-2xl sm:text-3xl text-[#0A1F1C] font-bold sm:font-semibold">
-                                Three simple steps
+                                {L.stepsHeading}
                             </h2>
                         </div>
                         <div className="mt-8 grid gap-6 sm:grid-cols-3">
-                            {PROCESS_STEPS.map((step, i) => {
+                            {steps.map((step, i) => {
                                 const StepIcon = step.icon;
                                 return (
                                     <div key={i} className="relative rounded-3xl border border-[#0A1F1C]/6 bg-white p-6 shadow-xs">
@@ -646,10 +689,10 @@ export default function PackageDetailPage() {
                         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10 py-12 sm:py-16">
                             <div className="mb-8 flex items-center gap-2">
                                 <span className="h-px w-8 bg-[#34325d]/50" />
-                                <span className="text-xs font-semibold uppercase tracking-widest text-[#34325d]">You may also like</span>
+                                <span className="text-xs font-semibold uppercase tracking-widest text-[#34325d]">{L.relatedEyebrow}</span>
                             </div>
                             <h2 className="font-serif text-2xl sm:text-3xl text-[#0A1F1C] font-bold sm:font-semibold">
-                                Other packages
+                                {L.relatedHeading}
                             </h2>
                             <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                                 {related.map((item) => (

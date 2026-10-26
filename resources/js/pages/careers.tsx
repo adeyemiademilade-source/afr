@@ -1,3 +1,4 @@
+import { withDefaults } from "@/lib/section-content";
 import { Head, usePage } from '@inertiajs/react';
 import { Briefcase, MapPin, Clock, ArrowRight } from 'lucide-react';
 import Header3 from '@/components/ui/header-3';
@@ -41,6 +42,14 @@ export default function CareersPage() {
   const { sections } = usePage().props as any;
 
   const hero = sections?.hero?.title ? { ...DEFAULT_HERO, ...sections.hero } : DEFAULT_HERO;
+  const LABELS = withDefaults(
+    {
+      noRolesMessage:
+        "We don't have any open roles listed right now, but we're always happy to hear from strong candidates — see below for how to reach us.",
+      helpTitle: "Don't see the right role?",
+    },
+    sections?.labels,
+  );
   const perks: string[] = sections?.perks?.length ? sections.perks : DEFAULT_PERKS;
   const roles: Role[] = sections?.open_roles ?? DEFAULT_ROLES;
   const howToApply = sections?.how_to_apply?.email
@@ -154,8 +163,7 @@ export default function CareersPage() {
               </div>
             ) : (
               <p className="text-sm sm:text-base leading-relaxed text-[#0A1F1C]/60">
-                We don't have any open roles listed right now, but we're always happy to hear from
-                strong candidates — see below for how to reach us.
+                {LABELS.noRolesMessage}
               </p>
             )}
           </div>
@@ -167,7 +175,7 @@ export default function CareersPage() {
         <section className="bg-gray-50 py-12 sm:py-20">
           <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-10 text-center">
             <h2 className="font-serif text-xl sm:text-2xl text-[#373461] font-bold sm:font-semibold">
-              Don't see the right role?
+              {LABELS.helpTitle}
             </h2>
             <p className="mt-3 text-sm sm:text-base leading-relaxed text-[#373461]/70 max-w-2xl mx-auto">
               {howToApply.text}

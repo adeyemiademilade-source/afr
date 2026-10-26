@@ -12,6 +12,9 @@ use App\Models\ServiceOrder;
 use App\Support\AdvisorCases;
 use App\Notifications\DocumentsRequestedNotification;
 use App\Support\CaseActivityFeed;
+use App\Support\CaseDiscussion;
+use App\Support\DocumentRequests;
+use App\Support\IntakeAnswers;
 use App\Support\CaseActivityLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -69,9 +72,12 @@ class AdvisorCaseController extends Controller
     {
         $advisor = $this->advisor($request);
 
-        return Inertia::render('admin/dashboards/advisor-cases', [
-            'cases' => AdvisorCases::rows($advisor)->values(),
-        ]);
+        // Search / filter / sort / paging happen here (AdvisorCases::listing),
+        // so the page receives one page of rows, not every case.
+        return Inertia::render('admin/dashboards/advisor-cases', AdvisorCases::listing(
+            $advisor,
+            $request->only(['q', 'status', 'sort', 'page'])
+        ));
     }
 
     public function show(Request $request, Engagement $engagement): Response
@@ -82,7 +88,10 @@ class AdvisorCaseController extends Controller
         $engagement->load([
             'client:id,name,email,phone',
             'package:id,name,service_type',
-            'serviceOrders.service:id,name',
+            // The whole service row + its type (not just id,name): the service's
+            // intake questions come from its intake_schema / its type's, and
+            // orderPayload() pairs them with the answers stored on the order.
+            'serviceOrders.service.serviceType:id,name,slug,intake_schema',
             'serviceOrders.documents' => fn ($q) => $q->latest(),
             'serviceOrders.documentRequests' => fn ($q) => $q->open()->latest(),
         ]);
@@ -150,6 +159,9 @@ class AdvisorCaseController extends Controller
                 // Audit trail — the owner sees the whole case, a partial
                 // advisor only their own filings (CaseActivityFeed).
                 'activity' => CaseActivityFeed::forAdvisorOnEngagement($engagement, $advisor),
+                // Internal discussion — the owner reads all of it, a partial
+                // advisor the case-wide messages and those on their filings.
+                'discussion' => CaseDiscussion::forAdvisorOnEngagement($engagement, $advisor, $request->user()->id),
                 // URLs come from the server so the page never depends on the
                 // static ziggy.js knowing these routes.
                 'urls' => [
@@ -158,6 +170,7 @@ class AdvisorCaseController extends Controller
                     'approve_pending' => url("/admin/my-cases/{$engagement->id}/documents/approve-pending"),
                     'request_document' => url("/admin/my-cases/{$engagement->id}/document-requests"),
                     // Case-level asks are the owner's; a partial advisor asks per filing.
+                    'discussion' => url("/admin/my-cases/{$engagement->id}/discussion"),
                     'request_case_document' => $owner ? url("/admin/my-cases/{$engagement->id}/document-requests") : null,
                 ],
             ],
@@ -181,7 +194,7 @@ class AdvisorCaseController extends Controller
 
         $serviceOrder->load([
             'client:id,name,email,phone',
-            'service:id,name',
+            'service.serviceType:id,name,slug,intake_schema', // whole service: its intake questions are needed
             'documents' => fn ($q) => $q->latest(),
             'documentRequests' => fn ($q) => $q->open()->latest(),
         ]);
@@ -212,6 +225,7 @@ class AdvisorCaseController extends Controller
                 'case_documents' => [],
                 'case_requests' => [],
                 'activity' => CaseActivityFeed::forOrder($serviceOrder),
+                'discussion' => CaseDiscussion::forOrder($serviceOrder, $request->user()->id),
                 // The shared case log hangs off an engagement, which a
                 // standalone order doesn't have — the filing's own Notes
                 // field covers it.
@@ -222,6 +236,7 @@ class AdvisorCaseController extends Controller
                     'approve_pending' => url("/admin/my-cases/orders/{$serviceOrder->id}/documents/approve-pending"),
                     'request_document' => url("/admin/my-cases/orders/{$serviceOrder->id}/document-requests"),
                     'request_case_document' => null,
+                    'discussion' => url("/admin/my-cases/orders/{$serviceOrder->id}/discussion"),
                 ],
             ],
         ]);
@@ -505,16 +520,9 @@ class AdvisorCaseController extends Controller
 
         abort_unless($this->advisorHolds($documentable, $advisor), 403);
 
-        if ($documentRequest->status !== DocumentRequest::STATUS_OPEN) {
-            return back()->with('error', 'This request has already been closed.');
-        }
+        [$flash, $message] = DocumentRequests::cancel($documentRequest);
 
-        $documentRequest->update(['status' => DocumentRequest::STATUS_CANCELLED]);
-
-        [$engagementId, $orderId] = $this->anchors($documentable);
-        CaseActivityLog::record('document_request_cancelled', $engagementId, $orderId, ['label' => $documentRequest->label]);
-
-        return back()->with('status', 'Request cancelled.');
+        return back()->with($flash, $message);
     }
 
     public function previewDocument(Request $request, Document $document)
@@ -731,70 +739,16 @@ class AdvisorCaseController extends Controller
             : sprintf('%d document%s approved.', $count, $count === 1 ? '' : 's'));
     }
 
-    /** [engagement_id, service_order_id] a request/document row should be anchored to. */
-    private function anchors(mixed $documentable): array
-    {
-        return match (true) {
-            $documentable instanceof ServiceOrder => [$documentable->engagement_id, $documentable->id],
-            $documentable instanceof Engagement => [$documentable->id, null],
-            default => [null, null],
-        };
-    }
-
     private function createDocumentRequest(Request $request, Engagement|ServiceOrder $target, array $validated): RedirectResponse
     {
-        // Closed work can't take uploads (Client\DocumentController::replace
-        // refuses the same way), so asking would only confuse the client.
-        if (! $target->isClientEditable()) {
-            return back()->with('error', 'This is already closed, so the client can no longer upload to it.');
-        }
+        [$flash, $message] = DocumentRequests::create($request->user(), $target, $validated, byAdvisor: true);
 
-        $label = trim($validated['label']);
-
-        $duplicate = $target->documentRequests()->open()
-            ->whereRaw('LOWER(label) = ?', [mb_strtolower($label)])
-            ->exists();
-
-        if ($duplicate) {
-            return back()->with('error', "You've already asked the client for \"{$label}\".");
-        }
-
-        $documentRequest = $target->documentRequests()->create([
-            'client_id' => $target->client_id,
-            'label' => $label,
-            'note' => $validated['note'] ?? null,
-            'status' => DocumentRequest::STATUS_OPEN,
-            'requested_by_user_id' => $request->user()->id,
-        ]);
-
-        [$engagementId, $orderId] = $this->anchors($target);
-        CaseActivityLog::record('document_requested', $engagementId, $orderId, [
-            'label' => $label,
-            'note' => $documentRequest->note,
-        ]);
-
-        $target->loadMissing('client.user');
-        $target->client?->user?->notify(new DocumentsRequestedNotification(
-            $target,
-            "Your advisor has asked for a document: {$label}.",
-            $documentRequest->note,
-        ));
-
-        return back()->with('status', 'Request sent to the client.');
+        return back()->with($flash, $message);
     }
 
     private function requestsPayload($requests): array
     {
-        return collect($requests ?? [])
-            ->map(fn (DocumentRequest $r) => [
-                'id' => $r->id,
-                'label' => $r->label,
-                'note' => $r->note,
-                'created_at' => $r->created_at,
-                'cancel_url' => url("/admin/my-cases/document-requests/{$r->id}"),
-            ])
-            ->values()
-            ->all();
+        return DocumentRequests::payloads($requests ?? [], fn (DocumentRequest $r) => url("/admin/my-cases/document-requests/{$r->id}"));
     }
 
     private function orderPayload(ServiceOrder $o, string $updateUrl): array
@@ -806,7 +760,13 @@ class AdvisorCaseController extends Controller
             'status' => $o->status,
             'sub_status' => $o->sub_status,
             'paid' => $o->paid,
+            'refunded' => (bool) $o->refunded,
             'notes' => $o->notes,
+            // What the client answered when ordering THIS filing (cart and
+            // single-service orders keep their answers on the order itself,
+            // details.answers — not on the engagement). Only answered
+            // questions: the advisor needs what was said, not a wall of blanks.
+            'intake' => $this->orderIntake($o),
             'documents_required' => $o->details['documents_required'] ?? 0,
             'documents' => $o->documents->map(fn (Document $d) => $this->documentPayload($d))->values(),
             'requests' => $this->requestsPayload($o->relationLoaded('documentRequests') ? $o->documentRequests : []),
@@ -828,16 +788,35 @@ class AdvisorCaseController extends Controller
     }
 
     /**
-     * @param array<int, array{key: string, label: string}> $questions
-     * @param array<string, string> $answers
+     * Case-level "Client Response": every question the client was asked
+     * (unanswered ones show as a dash), labelled with the question text — the
+     * same pairing the admin pages use (IntakeAnswers::resolve). The proposed
+     * name/domain have their own card on the page, so they aren't repeated here.
+     *
+     * @param array<int, array<string, mixed>> $questions
+     * @param array<string, mixed> $answers
+     * @return array<int, array{label: string, answer: ?string}>
      */
     private function pairIntake(array $questions, array $answers): array
     {
-        return collect($questions)
-            ->map(fn ($q) => [
-                'label' => $q['label'] ?? $q['key'] ?? 'Question',
-                'answer' => $answers[$q['key'] ?? ''] ?? null,
-            ])
+        return collect(IntakeAnswers::resolve($questions, $answers))
+            ->reject(fn (array $row) => in_array($row['key'], ['proposed_name', 'proposed_domain'], true))
+            ->map(fn (array $row) => ['label' => $row['label'], 'answer' => $row['value']])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * One filing's answers, answered questions only. Includes the proposed
+     * name / domain the wizard captured, which sit in the same answers blob.
+     *
+     * @return array<int, array{label: string, answer: ?string}>
+     */
+    private function orderIntake(ServiceOrder $o): array
+    {
+        return collect(IntakeAnswers::resolve($o->service?->intake_questions ?? [], $o->details['answers'] ?? null))
+            ->filter(fn (array $row) => filled($row['value']))
+            ->map(fn (array $row) => ['label' => $row['label'], 'answer' => $row['value']])
             ->values()
             ->all();
     }

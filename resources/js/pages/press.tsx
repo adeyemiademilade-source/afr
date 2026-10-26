@@ -1,3 +1,4 @@
+import { withDefaults } from "@/lib/section-content";
 import { Head, usePage } from '@inertiajs/react';
 import { Newspaper, Mail } from 'lucide-react';
 import Header3 from '@/components/ui/header-3';
@@ -35,6 +36,7 @@ export default function PressPage() {
   const { sections } = usePage().props as any;
 
   const hero = sections?.hero?.title ? { ...DEFAULT_HERO, ...sections.hero } : DEFAULT_HERO;
+  const LABELS = withDefaults({ featuredLabel: "As featured in", latestLabel: "Latest news" }, sections?.labels);
   const mentions: PressMention[] = sections?.press_mentions?.length
     ? sections.press_mentions
     : DEFAULT_MENTIONS;
@@ -96,7 +98,7 @@ export default function PressPage() {
               <div className="flex items-center gap-2 mb-6">
                 <span className="h-px w-8 bg-gray-300" />
                 <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-                  As featured in
+                  {LABELS.featuredLabel}
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
@@ -132,7 +134,7 @@ export default function PressPage() {
               <div className="flex items-center gap-2 mb-6">
                 <span className="h-px w-8 bg-gray-300" />
                 <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-                  Latest news
+                  {LABELS.latestLabel}
                 </span>
               </div>
               <div className="space-y-4">

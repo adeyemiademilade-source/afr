@@ -34,7 +34,10 @@ class DomainNameSearchController extends Controller
             'status' => ['nullable', 'in:available,taken,failed'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
+            'provider' => ['nullable', 'in:namecheap,smartweb'],
+            'per_page' => ['nullable', 'integer', 'in:10,20,50,100'],
         ]);
+        $perPage = (int) ($filters['per_page'] ?? 20);
 
         $query = DomainNameSearch::query()
             ->with('user:id,name,email')
@@ -55,6 +58,10 @@ class DomainNameSearchController extends Controller
             };
         }
 
+        if (!empty($filters['provider'])) {
+            $query->where('provider', $filters['provider']);
+        }
+
         if (!empty($filters['from'])) {
             $query->whereDate('created_at', '>=', $filters['from']);
         }
@@ -68,7 +75,7 @@ class DomainNameSearchController extends Controller
         // correct) — location is resolved per row here rather than on
         // the model itself so DomainNameSearch stays a plain log of what
         // the provider returned, with no runtime HTTP lookup baked in.
-        $searches = $query->paginate(20)->withQueryString()->through(
+        $searches = $query->paginate($perPage)->withQueryString()->through(
             fn (DomainNameSearch $search) => [
                 'id' => $search->id,
                 'domain' => $search->domain,
@@ -90,6 +97,8 @@ class DomainNameSearchController extends Controller
         $recent = DomainNameSearch::where('created_at', '>=', now()->subDays(30));
         $recentTotal = (clone $recent)->count();
         $recentFailed = (clone $recent)->where('succeeded', false)->count();
+        $recentAvailable = (clone $recent)->where('succeeded', true)->where('available', true)->count();
+        $recentTaken = (clone $recent)->where('succeeded', true)->where('available', false)->count();
 
         return Inertia::render('admin/domain-name-searches/Index', [
             'searches' => $searches,
@@ -97,6 +106,8 @@ class DomainNameSearchController extends Controller
             'stats' => [
                 'total_30d' => $recentTotal,
                 'failed_30d' => $recentFailed,
+                'available_30d' => $recentAvailable,
+                'taken_30d' => $recentTaken,
                 'success_rate_30d' => $recentTotal > 0
                     ? round((($recentTotal - $recentFailed) / $recentTotal) * 100, 1)
                     : null,

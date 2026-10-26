@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\Model;
 class OrderPaymentState
 {
     public const PAID = 'paid';
+    /** The payment that settled this order was refunded — nothing left to pay. */
+    public const REFUNDED = 'refunded';
     public const CANCELLED = 'cancelled';
     public const AWAITING_QUOTE = 'awaiting_quote';
     /** A bank-transfer reference was submitted; staff haven't confirmed it yet. */
@@ -40,6 +42,7 @@ class OrderPaymentState
 
         $state = match (true) {
             (bool) $payable->paid => self::PAID,
+            (bool) $payable->refunded => self::REFUNDED,
             $payable->status === 'cancelled' => self::CANCELLED,
             self::awaitingQuote($payable) => self::AWAITING_QUOTE,
             $payments->contains(fn ($p) => $p->status === 'pending' && $p->provider !== 'paystack') => self::AWAITING_CONFIRMATION,
@@ -66,6 +69,7 @@ class OrderPaymentState
     {
         return match (self::for($payable)['state']) {
             self::PAID => 'This order is already paid.',
+            self::REFUNDED => 'This order was refunded, so it can no longer be paid.',
             self::CANCELLED => 'This order was cancelled, so it can no longer be paid.',
             self::AWAITING_QUOTE => 'This order is still awaiting a quote — you can pay once the price is confirmed.',
             self::AWAITING_CONFIRMATION => 'A payment for this order is already pending review.',

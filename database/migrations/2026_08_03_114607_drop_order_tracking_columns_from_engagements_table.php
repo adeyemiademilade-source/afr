@@ -18,9 +18,37 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('engagements', function (Blueprint $table) {
-            $table->dropColumn(['status', 'amount', 'paid', 'documents_required', 'documents_uploaded']);
+        $columns = ['status', 'amount', 'paid', 'documents_required', 'documents_uploaded'];
+
+        // engagements_status_index and engagements_client_id_status_index
+        // cover `status`; SQLite can't drop a column that is still indexed.
+        $this->dropIndexesCovering('engagements', $columns);
+
+        Schema::table('engagements', function (Blueprint $table) use ($columns) {
+            $table->dropColumn($columns);
         });
+    }
+
+    /**
+     * Drop every non-primary index on $tableName that includes any of
+     * $columns. SQLite refuses to drop a column that is still indexed;
+     * MySQL/Postgres don't care, so this is harmless there.
+     */
+    private function dropIndexesCovering(string $tableName, array $columns): void
+    {
+        foreach (Schema::getIndexes($tableName) as $index) {
+            if ($index['primary'] ?? false) {
+                continue;
+            }
+
+            if (array_intersect($columns, $index['columns'])) {
+                $name = $index['name'];
+
+                Schema::table($tableName, function (Blueprint $table) use ($name) {
+                    $table->dropIndex($name);
+                });
+            }
+        }
     }
 
     public function down(): void

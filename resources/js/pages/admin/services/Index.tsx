@@ -1,6 +1,6 @@
 import { Head, router, useForm } from "@inertiajs/react";
 import ResponsiveTable, { RowActions } from "@/components/responsive-table";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Pencil, Archive, Package as PackageIcon, LucideIcon } from "lucide-react";
 import * as Icons from "lucide-react";
 import Modal from "@/components/admin/modal";
@@ -9,6 +9,7 @@ import ExportControls, { ExportColumn } from "@/components/admin/export-controls
 import { FloatingInput, FloatingSelect, FloatingTextarea } from "@/components/admin/floating-field";
 
 import { route } from "ziggy-js";
+import { INTAKE_QUESTION_TYPES, questionShapeErrors } from "@/lib/intake-questions";
 
 /**
  * Resolves a stored icon name (services.icon) to its lucide-react
@@ -32,6 +33,15 @@ interface ServiceType {
   id: number;
   name: string;
   intake_schema?: IntakeSchema | null;
+  service_phase?: { name: string; is_active: boolean } | null;
+}
+
+/** A Services-dropdown group (e.g. START > Company Formation) a service can be filed under. */
+interface ServiceGroup {
+  id: number;
+  name: string;
+  phase: string | null;
+  is_active: boolean;
 }
 
 interface Service {
@@ -41,13 +51,15 @@ interface Service {
   icon: string | null;
   description: string | null;
   detailed_description: string | null;
-  page_extras: { benefits?: { title: string; body: string }[]; faqs?: { q: string; a: string }[] } | null;
+  page_extras: { timeline?: string; benefits?: { title: string; body: string }[]; faqs?: { q: string; a: string }[] } | null;
   intake_schema: IntakeSchema | null;
   price: number | null;
   is_active: boolean;
   sort_order: number;
   service_type_id: number | null;
   service_type?: ServiceType | null;
+  service_group_id: number | null;
+  service_group?: { id: number; name: string; is_active: boolean; service_phase?: { name: string; is_active: boolean } | null } | null;
   packages_count: number;
 }
 
@@ -72,7 +84,8 @@ interface Analytics {
 interface IndexProps {
   services: Paginated<Service>;
   serviceTypes: ServiceType[];
-  filters: { search?: string; service_type_id?: string };
+  serviceGroups: ServiceGroup[];
+  filters: { search?: string; service_type_id?: string; service_group_id?: string };
   analytics: Analytics;
 }
 
@@ -81,10 +94,56 @@ const EXPORT_COLUMNS: ExportColumn[] = [
   { label: "Name", key: "name" },
   { label: "Icon", key: "icon", format: (row: Service) => row.icon ?? "—" },
   { label: "Type", key: "service_type", format: (row: Service) => row.service_type?.name ?? "—" },
+  { label: "Dropdown group", key: "service_group", format: (row: Service) => dropdownPath(row) ?? "Not in dropdown" },
   { label: "Price", key: "price", format: (row: Service) => (row.price == null ? "Quote per job" : `₦${Number(row.price).toLocaleString()}`) },
   { label: "Packages", key: "packages_count" },
   { label: "Status", key: "is_active", format: (row: Service) => (row.is_active ? "Active" : "Inactive") },
 ];
+
+/**
+ * Where the header Services dropdown lists this service ("START › Company
+ * Formation"), or null when it isn't listed. Mirrors buildPhases() in
+ * constants/service-phases.js: an active group under an active phase wins;
+ * a service with NO group falls back to its service type's phase; anything
+ * else is left out. (Inactive services are never listed -- see is_active.)
+ */
+function dropdownPath(s: Service): string | null {
+  const g = s.service_group;
+  if (g) {
+    const phase = g.service_phase;
+    return g.is_active && phase?.is_active ? `${phase.name} › ${g.name}` : null;
+  }
+  const t = s.service_type;
+  if (t?.service_phase?.is_active) return `${t.service_phase.name} › ${t.name} (by service type)`;
+  return null;
+}
+
+/** Select options for "Services dropdown group", grouped by phase like the dropdown's columns. */
+function GroupOptions({ groups }: { groups: ServiceGroup[] }) {
+  const byPhase = new Map<string, ServiceGroup[]>();
+  groups.forEach((g) => {
+    const key = g.phase ?? "No phase";
+    byPhase.set(key, [...(byPhase.get(key) ?? []), g]);
+  });
+  return (
+    <>
+      <option value="">Not in the dropdown</option>
+      {[...byPhase.entries()].map(([phase, list]) => (
+        <optgroup key={phase} label={phase}>
+          {list.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name}
+              {!g.is_active ? " (inactive)" : ""}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </>
+  );
+}
+
+const GROUP_HELP =
+  "The group the header Services dropdown lists this service under (only active services are shown there). Choose \"Not in the dropdown\" to keep it out of that tree.";
 
 /** Text input for a lucide-react icon name, with a live resolved preview. */
 function IconField({
@@ -141,6 +200,7 @@ function jsonError(raw: string): string | null {
 }
 
 const PAGE_EXTRAS_PLACEHOLDER = `{
+  "timeline": "2 – 3 Days",
   "benefits": [
     { "title": "Fast turnaround", "body": "Most filings complete within..." }
   ],
@@ -199,14 +259,19 @@ function PageExtrasField({
 const INTAKE_OVERRIDE_PLACEHOLDER = `{
   "questions": [
     { "key": "pages_needed", "label": "How many pages do you need?", "type": "select", "options": ["1-5", "6-10", "10+"] },
+    { "key": "has_logo", "label": "Do you already have a logo?", "type": "radio", "options": ["Yes", "No"] },
+    { "key": "contact_email", "label": "Contact email", "type": "email", "required": true },
+    { "key": "launch_date", "label": "Target launch date", "type": "date" },
+    { "key": "channels", "label": "Where do you promote?", "type": "multiselect", "options": ["Facebook", "Instagram"], "other": true },
+    { "key": "accept_terms", "label": "I confirm the details above are correct", "type": "checkbox", "required": true },
     { "key": "reference_site", "label": "A site you like (optional)", "type": "text" }
   ],
   "required_documents": [
     { "type": "brand_guidelines", "label": "Brand guidelines", "required": false }
   ]
-}`;
+}
 
-const QUESTION_TYPES = ["text", "textarea", "select"];
+Question types: ${INTAKE_QUESTION_TYPES.join(", ")}`;
 
 /**
  * Shape check for the override. The server only verifies that the JSON
@@ -233,18 +298,7 @@ function intakeShapeErrors(raw: string): string[] {
   if (!Array.isArray(docs)) errors.push('"required_documents" must be a list.');
 
   if (Array.isArray(questions)) {
-    const seen = new Set<string>();
-    questions.forEach((q: any, i: number) => {
-      const n = i + 1;
-      if (!q || typeof q !== "object") return errors.push(`Question ${n} must be an object.`);
-      if (typeof q.key !== "string" || q.key.trim() === "") errors.push(`Question ${n} needs a "key".`);
-      else if (seen.has(q.key)) errors.push(`Question ${n}: the key "${q.key}" is used more than once.`);
-      else seen.add(q.key);
-      if (typeof q.label !== "string" || q.label.trim() === "") errors.push(`Question ${n} needs a "label".`);
-      if (!QUESTION_TYPES.includes(q.type)) errors.push(`Question ${n}: "type" must be text, textarea or select.`);
-      if (q.type === "select" && (!Array.isArray(q.options) || q.options.length === 0))
-        errors.push(`Question ${n}: a select needs a non-empty "options" list.`);
-    });
+    errors.push(...questionShapeErrors(questions));
   }
 
   if (Array.isArray(docs)) {
@@ -351,13 +405,19 @@ function IntakeOverrideField({
   );
 }
 
-export default function Index({ services, serviceTypes, filters, analytics }: IndexProps) {
+export default function Index({ services, serviceTypes, serviceGroups, filters, analytics }: IndexProps) {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Service | null>(null);
   const [search, setSearch] = useState(filters.search ?? "");
+  const [searching, setSearching] = useState(false);
+  const mounted = useRef(false);
+  // Latest filters, so a debounced search never fires with stale type/group values.
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
 
   const createForm = useForm({
     service_type_id: serviceTypes[0]?.id ?? "",
+    service_group_id: "" as number | string,
     name: "",
     icon: "",
     description: "",
@@ -369,6 +429,7 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
 
   const editForm = useForm({
     service_type_id: "" as number | string,
+    service_group_id: "" as number | string,
     name: "",
     icon: "",
     description: "",
@@ -394,6 +455,7 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
     setEditing(service);
     editForm.setData({
       service_type_id: service.service_type_id ?? "",
+      service_group_id: service.service_group_id ?? "",
       name: service.name,
       icon: service.icon || "",
       description: service.description || "",
@@ -422,13 +484,41 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
     }
   }
 
-  function applyFilters(next: Partial<{ search: string; service_type_id: string }>) {
+  function applyFilters(next: Partial<{ search: string; service_type_id: string; service_group_id: string }>) {
     router.get(
       route("admin.services.index"),
-      { search, service_type_id: filters.service_type_id ?? "", ...next },
-      { preserveState: true, preserveScroll: true, replace: true }
+      {
+        search: filtersRef.current.search ?? "",
+        service_type_id: filtersRef.current.service_type_id ?? "",
+        service_group_id: filtersRef.current.service_group_id ?? "",
+        ...next,
+      },
+      {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+        // Only the table + active filters change; skip the analytics/options.
+        only: ["services", "filters"],
+        onStart: () => setSearching(true),
+        onFinish: () => setSearching(false),
+      }
     );
   }
+
+  // Live search: query the server (all services, every page) shortly after
+  // the admin stops typing. A new request cancels any one still in flight.
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    const term = search.trim();
+    if (term === (filtersRef.current.search ?? "").trim()) return;
+
+    const timer = setTimeout(() => applyFilters({ search: term }), 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
 
   return (
     <>
@@ -462,10 +552,12 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && applyFilters({ search })}
-            placeholder="Search services…"
+            onKeyDown={(e) => e.key === "Enter" && applyFilters({ search: search.trim() })}
+            placeholder="Search name, reference, type, group…"
+            aria-label="Search services"
             className="rounded-lg border border-[#0A1F1C]/12 px-2.5 py-1.5 text-[12.5px] md:px-3 md:py-2 md:text-[13px]"
           />
+          {searching && <span className="text-[12px] text-[#0A1F1C]/40">Searching…</span>}
           <select
             value={filters.service_type_id ?? ""}
             onChange={(e) => applyFilters({ service_type_id: e.target.value })}
@@ -475,6 +567,20 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
             {serviceTypes.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={filters.service_group_id ?? ""}
+            onChange={(e) => applyFilters({ service_group_id: e.target.value })}
+            className="min-w-[8.5rem] flex-1 rounded-xl border border-[#0A1F1C]/12 bg-white px-2.5 py-1.5 text-[12.5px] text-[#0A1F1C] md:min-w-0 md:flex-none md:px-3 md:py-2 md:text-[13px]"
+          >
+            <option value="">All dropdown groups</option>
+            <option value="none">Not in the dropdown</option>
+            {serviceGroups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.phase ? `${g.phase} › ` : ""}
+                {g.name}
               </option>
             ))}
           </select>
@@ -522,6 +628,9 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
                   <td data-cell="title" className="px-4 py-3">
                     <p>{s.name}</p>
                     <p data-rt-sub className="text-[#0A1F1C]/50">{s.service_type?.name ?? "—"}</p>
+                    <p data-rt-sub className={dropdownPath(s) ? "text-[#0A1F1C]/50" : "text-[#B3401F]/70"}>
+                      {dropdownPath(s) ? `Dropdown: ${dropdownPath(s)}` : "Not in the Services dropdown"}{!s.is_active && dropdownPath(s) ? " (hidden while inactive)" : ""}
+                    </p>
                   </td>
                   <td data-cell="meta" data-label="Price" className="px-4 py-3">
                     {s.price == null ? (
@@ -573,6 +682,18 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
                 </option>
               ))}
             </FloatingSelect>
+            <div>
+              <FloatingSelect
+                id="create-service-group"
+                label="Services dropdown group"
+                value={createForm.data.service_group_id}
+                onChange={(e) => createForm.setData("service_group_id", e.target.value)}
+                error={createForm.errors.service_group_id}
+              >
+                <GroupOptions groups={serviceGroups} />
+              </FloatingSelect>
+              <p className="mt-1 text-[12px] text-[#0A1F1C]/40">{GROUP_HELP}</p>
+            </div>
             <FloatingInput
               id="create-service-name"
               label="Name"
@@ -667,6 +788,18 @@ export default function Index({ services, serviceTypes, filters, analytics }: In
                 </option>
               ))}
             </FloatingSelect>
+            <div>
+              <FloatingSelect
+                id="edit-service-group"
+                label="Services dropdown group"
+                value={editForm.data.service_group_id}
+                onChange={(e) => editForm.setData("service_group_id", e.target.value)}
+                error={editForm.errors.service_group_id}
+              >
+                <GroupOptions groups={serviceGroups} />
+              </FloatingSelect>
+              <p className="mt-1 text-[12px] text-[#0A1F1C]/40">{GROUP_HELP}</p>
+            </div>
             <FloatingInput
               id="edit-service-name"
               label="Name"

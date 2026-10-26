@@ -5,6 +5,8 @@ import Modal from "@/components/admin/modal";
 import { FloatingInput, FloatingSelect, FloatingTextarea } from "@/components/admin/floating-field";
 import StatusBadge from "@/components/admin/status-badge";
 import ActivityTimeline, { type ActivityItem } from "@/components/admin/activity-timeline";
+import CaseDiscussion, { type DiscussionMessage } from "@/components/admin/case-discussion";
+import RequestDocumentForm, { type DocumentRequestItem } from "@/components/admin/request-document-form";
 import { Pencil, Trash2, Truck } from "lucide-react";
 import { documentTypeLabel } from "@/lib/document-requirements";
 import { formatDate } from "@/lib/order-status";
@@ -54,7 +56,7 @@ interface Payment {
   id: number;
   status: string;
   amount?: number;
-  meta?: { submitted_transaction_ref?: string };
+  meta?: { submitted_transaction_ref?: string; proof?: { original_filename?: string } };
 }
 
 interface DocumentItem {
@@ -94,6 +96,7 @@ interface ServiceOrder {
   status: string;
   amount: number | null;
   paid: boolean;
+  refunded?: boolean;
   notes: string | null;
   created_at: string;
   client?: { id: number; name: string };
@@ -111,6 +114,12 @@ interface ShowProps {
   comment_threads: CommentThreadData[];
   // Audit trail — empty for vendors (admin/staff only, server-side).
   activity?: ActivityItem[];
+  // Internal discussion about this order — admin/staff only (can_discuss).
+  can_discuss?: boolean;
+  discussion?: DiscussionMessage[];
+  // Documents asked of the client and still unanswered — admin/staff only (can_request_documents).
+  can_request_documents?: boolean;
+  document_requests?: DocumentRequestItem[];
   vendors: Vendor[];
   advisors: Advisor[];
 }
@@ -124,7 +133,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export default function Show({ order, intake, comment_threads, activity = [], vendors, advisors }: ShowProps) {
+export default function Show({ order, intake, comment_threads, activity = [], can_discuss = false, discussion = [], can_request_documents = false, document_requests = [], vendors, advisors }: ShowProps) {
   const [editing, setEditing] = useState(false);
   const [assigning, setAssigning] = useState(false);
 
@@ -261,6 +270,19 @@ export default function Show({ order, intake, comment_threads, activity = [], ve
                   <p className="text-[13.5px] font-semibold text-[#8A6D1D]">Awaiting confirmation</p>
                   <p className="mt-1 text-[12px] text-[#0A1F1C]/50">
                     Ref submitted: {pendingPayment.meta?.submitted_transaction_ref ?? "—"}
+                    {" · "}
+                    {pendingPayment.meta?.proof ? (
+                      <a
+                        href={route("admin.payments.proof", pendingPayment.id)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-[#373461] hover:underline"
+                      >
+                        View proof of payment
+                      </a>
+                    ) : (
+                      <span className="font-semibold text-[#B3401F]">No proof of payment uploaded</span>
+                    )}
                   </p>
                 </div>
                 <button
@@ -323,6 +345,8 @@ export default function Show({ order, intake, comment_threads, activity = [], ve
                   </a>
                 )}
               </div>
+            ) : order.refunded ? (
+              <span className="font-semibold text-[#8A6D1D]">Refunded</span>
             ) : (
               "No"
             )}
@@ -454,6 +478,26 @@ export default function Show({ order, intake, comment_threads, activity = [], ve
           </div>
         )}
 
+        {can_request_documents && (
+          <div className="border-t border-[#0A1F1C]/8 pt-6">
+            <div className="mb-1 text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Documents from the client</div>
+            <p className="text-[12.5px] text-[#0A1F1C]/55">
+              Ask for something that isn&apos;t one of the standard slots. The client is notified and uploads it from their order page.
+            </p>
+            <RequestDocumentForm
+              url={`/admin/service-orders/${order.id}/document-requests`}
+              requests={document_requests}
+            />
+          </div>
+        )}
+
+        {can_discuss && (
+          <div className="border-t border-[#0A1F1C]/8 pt-6">
+            <div className="mb-3 text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Discussion with the advisor</div>
+            <CaseDiscussion messages={discussion} postUrl={`/admin/service-orders/${order.id}/discussion`} />
+          </div>
+        )}
+
         {activity.length > 0 && (
           <div className="border-t border-[#0A1F1C]/8 pt-6">
             <div className="mb-3 text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Activity</div>
@@ -555,4 +599,4 @@ Show.layout = {
     { title: "Service orders", href: "/admin/service-orders" },
     { title: "Order details", href: "#" },
   ],
-};
+};

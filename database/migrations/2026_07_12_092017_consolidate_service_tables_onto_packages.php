@@ -24,6 +24,12 @@ return new class extends Migration
     {
         // Drop the redundant classification columns.
         foreach ($this->columnsToDrop as $tableName => $columns) {
+            // SQLite (used by the test suite) refuses to drop a column that
+            // is still covered by an index, so drop those indexes first.
+            // MySQL/Postgres would handle this implicitly; doing it
+            // explicitly is harmless there.
+            $this->dropIndexesCovering($tableName, $columns);
+
             Schema::table($tableName, function ($table) use ($columns) {
                 $table->dropColumn($columns);
             });
@@ -45,6 +51,26 @@ return new class extends Migration
                 // the table; enforce via model/request validation locally.
                 default => null,
             };
+        }
+    }
+
+    /**
+     * Drop every index on $tableName that includes any of $columns.
+     */
+    private function dropIndexesCovering(string $tableName, array $columns): void
+    {
+        foreach (Schema::getIndexes($tableName) as $index) {
+            if ($index['primary'] ?? false) {
+                continue;
+            }
+
+            if (array_intersect($columns, $index['columns'])) {
+                $name = $index['name'];
+
+                Schema::table($tableName, function ($table) use ($name) {
+                    $table->dropIndex($name);
+                });
+            }
         }
     }
 

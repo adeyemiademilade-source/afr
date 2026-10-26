@@ -30,7 +30,7 @@ class DashboardController extends Controller
         $orderStats = [
             'total' => (clone $base)->count(),
             'active' => (clone $base)->whereNotIn('status', ['completed', 'cancelled'])->count(),
-            'pending_payment' => (clone $base)->where('paid', false)->whereNotIn('status', ['cancelled'])->count(),
+            'pending_payment' => (clone $base)->where('paid', false)->whereNull('refunded_at')->whereNotIn('status', ['cancelled'])->count(),
             'completed' => (clone $base)->where('status', 'completed')->count(),
         ];
 

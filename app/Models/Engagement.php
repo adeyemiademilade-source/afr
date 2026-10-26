@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Engagement extends Model
 {
+    use \App\Models\Concerns\FlagsAttention;
+
     use HasFactory, HasReference, SoftDeletes;
 
     /**
@@ -64,7 +66,7 @@ class Engagement extends Model
      * serviceOrders (see EngagementController::index()) or every row
      * triggers its own queries computing these.
      */
-    protected $appends = ['status', 'amount', 'paid', 'documents_required', 'documents_uploaded', 'type'];
+    protected $appends = ['status', 'amount', 'paid', 'refunded', 'documents_required', 'documents_uploaded', 'type'];
 
     protected static function referencePrefix(): string
     {
@@ -156,6 +158,24 @@ class Engagement extends Model
                 $active = $this->serviceOrders->reject(fn (ServiceOrder $o) => $o->status === 'cancelled');
 
                 return $active->isNotEmpty() && $active->every(fn (ServiceOrder $o) => $o->paid);
+            },
+        );
+    }
+
+    /**
+     * True once this order was refunded — see Payment::refund(): at least one
+     * serviceOrder carries the refunded mark and every other one is
+     * cancelled. (Refunding cancels the orders, so "every live order is
+     * refunded" can't be the test: by then none of them is live.)
+     */
+    protected function refunded(): Attribute
+    {
+        return Attribute::make(
+            get: function () {
+                $orders = $this->serviceOrders;
+
+                return $orders->contains(fn (ServiceOrder $o) => $o->refunded_at !== null)
+                    && $orders->every(fn (ServiceOrder $o) => $o->refunded_at !== null || $o->status === 'cancelled');
             },
         );
     }
@@ -304,5 +324,42 @@ class Engagement extends Model
     public function serviceOrders(): HasMany
     {
         return $this->hasMany(ServiceOrder::class);
+    }
+
+    /**
+     * A paid cart order whose client still hasn't filled in the intake page
+     * (Client\CartController::intake()). The Paystack redirect sends them
+     * there straight after paying, but a bank transfer is only confirmed
+     * later by staff — and a client can simply close the page — so My
+     * Orders and the payment-confirmed email use this to point them back.
+     */
+    public function needsIntake(): bool
+    {
+        $this->loadMissing('serviceOrders');
+
+        return $this->source === 'cart'
+            && $this->paid
+            && $this->status !== 'cancelled'
+            && $this->serviceOrders->contains(
+                fn (ServiceOrder $o) => $o->status !== 'cancelled' && ! $o->hasIntake()
+            );
+    }
+
+    /** Staff "needs attention" rule — see FlagsAttention. */
+    public function attentionReason(): ?string
+    {
+        if (! in_array($this->attributes['sla_status'] ?? null, ['at_risk', 'breached'], true)) {
+            return null;
+        }
+        if (in_array($this->status, ['completed', 'cancelled'], true)) {
+            return null;
+        }
+
+        return $this->attributes['sla_status'] === 'breached' ? 'SLA breached' : 'SLA at risk';
+    }
+
+    public function scopeNeedsAttention($query)
+    {
+        return $query->whereIn('sla_status', ['at_risk', 'breached'])->open();
     }
 }

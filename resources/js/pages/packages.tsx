@@ -1,4 +1,5 @@
-import { Head } from "@inertiajs/react";
+import { Head, usePage } from "@inertiajs/react";
+import { withDefaults } from "@/lib/section-content";
 import { useMemo, useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Check, X, ArrowRight, Phone, ChevronDown, Star, Clock, CheckCircle2, ShoppingBag } from "lucide-react";
@@ -119,6 +120,57 @@ const staggerContainer = {
   }
 };
 
+const DEFAULT_LABELS = {
+  inCartLabel: "In cart",
+  addToCartLabel: "Add to cart",
+  feesNote: "All statutory fees included · No hidden charges",
+  emptyMessage: "No packages are available right now — check back soon.",
+  allFeesLabel: "All fees included",
+  customQuoteLabel: "Get custom quote",
+  selectedSuffix: "selected",
+  addonsHint: "Select the services you're interested in and click \"Get custom quote\" — our team will respond within one business day with a tailored proposal.",
+  faqEyebrow: "Common questions",
+};
+
+const DEFAULT_HELP_CTA = {
+  title: "Not sure which package to choose?",
+  body: "Book a free 15-minute advisory call and our team will recommend the right option for your business stage and goals.",
+  buttonLabel: "Book a free call",
+};
+
+const DEFAULT_FAQ_ITEMS: { q: string; a: string }[] = [
+  {
+    "q": "Are all statutory fees included?",
+    "a": "Yes. Every Formation package includes all statutory filing fees, government charges, and courier delivery costs. The price you see is the price you pay."
+  },
+  {
+    "q": "Can I upgrade my package later?",
+    "a": "Absolutely. You can upgrade to a higher package at any time — you'll only pay the difference. Our team handles the additional filings on your behalf."
+  },
+  {
+    "q": "What documents do I need to provide?",
+    "a": "A valid government-issued ID (National ID, international passport, or driver's licence) and a recent utility bill for each director. For company registrations, we'll guide you through everything."
+  },
+  {
+    "q": "How do I receive my documents?",
+    "a": "Scanned copies are emailed immediately upon approval. Original certificates are couriered to your specified address within 3–5 working days of issuance."
+  },
+  {
+    "q": "What happens if my application is rejected?",
+    "a": "We refile at no additional charge in the event of a rejection due to name conflict or documentation issues. Our compliance rate is above 98%."
+  },
+  {
+    "q": "Do you offer ongoing compliance support?",
+    "a": "Yes — annual returns filing, change of directors, and regulatory filings are all available as add-ons through the services marketplace above."
+  }
+];
+
+/** Admin-editable labels (Website pages > Packages > "labels"), shared by the card components below. */
+function usePackageLabels() {
+  const { sections } = usePage().props as any;
+  return withDefaults(DEFAULT_LABELS, sections?.labels);
+}
+
 function SectionEyebrow({ light, label }: { light?: boolean; label: string }) {
   return (
     <div className="flex items-center justify-center max-w-full gap-2 mb-4">
@@ -162,6 +214,7 @@ function AddPackageToCartButton({ pkg, isFeatured, color }: { pkg: Package; isFe
   const [added, setAdded] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+  const L = usePackageLabels();
   const requirements = packageSearchRequirements(pkg);
 
   useEffect(() => {
@@ -190,11 +243,11 @@ function AddPackageToCartButton({ pkg, isFeatured, color }: { pkg: Package; isFe
     >
       {added ? (
         <>
-          <CheckCircle2 size={14} /> In cart
+          <CheckCircle2 size={14} /> {L.inCartLabel}
         </>
       ) : (
         <>
-          <ShoppingBag size={14} /> Add to cart
+          <ShoppingBag size={14} /> {L.addToCartLabel}
         </>
       )}
     </button>
@@ -212,6 +265,7 @@ function AddPackageToCartButton({ pkg, isFeatured, color }: { pkg: Package; isFe
 
 function PackageCard({ pkg, index, onGetStarted }: { pkg: Package; index: number; onGetStarted: (pkg: Package) => void }) {
   const isFeatured = pkg.is_featured;
+  const L = usePackageLabels();
   const color = accentForIndex(index);
   const number = String(index + 1).padStart(2, "0");
 
@@ -336,7 +390,7 @@ function PackageCard({ pkg, index, onGetStarted }: { pkg: Package; index: number
         </button>
         <AddPackageToCartButton pkg={pkg} isFeatured={isFeatured} color={color} />
         <p className="mt-2.5 text-center text-[11px]" style={{ color: isFeatured ? "rgba(255,255,255,0.25)" : "rgba(10,31,28,0.30)" }}>
-          All statutory fees included · No hidden charges
+          {L.feesNote}
         </p>
       </div>
     </motion.div>
@@ -344,6 +398,9 @@ function PackageCard({ pkg, index, onGetStarted }: { pkg: Package; index: number
 }
 
 export default function PackagesPage({ packages, services, sections }: PackagesPageProps) {
+  const L = withDefaults(DEFAULT_LABELS, sections?.labels);
+  const helpCta = withDefaults(DEFAULT_HELP_CTA, sections?.help_cta);
+  const faqItems = sections?.faq_items?.items?.length ? sections.faq_items.items : DEFAULT_FAQ_ITEMS;
   const hero = sections?.hero;
 
   const DEFAULT_PACKAGES_HEADING = {
@@ -466,7 +523,7 @@ export default function PackagesPage({ packages, services, sections }: PackagesP
           </motion.div>
 
           {visiblePackages.length === 0 ? (
-            <p className="text-center text-[14px] text-[#373461]/50 py-12">No packages are available right now — check back soon.</p>
+            <p className="text-center text-[14px] text-[#373461]/50 py-12">{L.emptyMessage}</p>
           ) : (
             <motion.div 
               initial="hidden"
@@ -490,9 +547,9 @@ export default function PackagesPage({ packages, services, sections }: PackagesP
             className="mt-8 flex flex-col items-center gap-4 rounded-2xl border border-[#373461]/10 bg-white p-6 sm:px-8 sm:py-6 text-center shadow-xs sm:flex-row sm:justify-between sm:text-left"
           >
             <div>
-              <p className="font-semibold text-[#373461] text-base sm:text-lg">Not sure which package to choose?</p>
+              <p className="font-semibold text-[#373461] text-base sm:text-lg">{helpCta.title}</p>
               <p className="mt-1 text-xs sm:text-[14px] text-[#373461]/60">
-                Book a free 15-minute advisory call and our team will recommend the right option for your business stage and goals.
+                {helpCta.body}
               </p>
             </div>
             <button
@@ -500,7 +557,7 @@ export default function PackagesPage({ packages, services, sections }: PackagesP
               onClick={() => setBookCallOpen(true)}
               className="shrink-0 flex items-center justify-center w-full sm:w-auto gap-2 rounded-full border border-[#373461]/30 bg-[#373461]/5 px-6 py-3 text-xs sm:text-[14px] font-semibold text-[#373461] transition-all hover:bg-[#373461]/10"
             >
-              <Phone size={14} /> Book a free call
+              <Phone size={14} /> {helpCta.buttonLabel}
             </button>
           </motion.div>
         </section>
@@ -597,7 +654,7 @@ export default function PackagesPage({ packages, services, sections }: PackagesP
                 </div>
 
                 <div className="grid min-w-[640px] border-t border-white/10 bg-white/5" style={{ gridTemplateColumns: `1.6fr repeat(${visiblePackages.length}, 1fr)` }}>
-                  <div className="px-5 py-4 text-[12px] font-semibold text-white/30">All fees included</div>
+                  <div className="px-5 py-4 text-[12px] font-semibold text-white/30">{L.allFeesLabel}</div>
                   {visiblePackages.map((pkg, i) => (
                     <div key={pkg.id} className="flex items-center justify-center border-l border-white/10 px-4 py-4">
                       <button
@@ -641,9 +698,9 @@ export default function PackagesPage({ packages, services, sections }: PackagesP
               </div>
               {selectedAddons.length > 0 && (
                 <div className="shrink-0 flex items-center gap-3">
-                  <span className="rounded-full bg-[#373461]/10 px-3 py-1 text-xs sm:text-[13px] font-semibold text-[#373461]">{selectedAddons.length} selected</span>
+                  <span className="rounded-full bg-[#373461]/10 px-3 py-1 text-xs sm:text-[13px] font-semibold text-[#373461]">{selectedAddons.length} {L.selectedSuffix}</span>
                   <button onClick={() => setQuoteModalOpen(true)} className="flex items-center gap-1.5 rounded-full bg-[#373461] px-5 py-2.5 text-xs sm:text-[13px] font-semibold text-white transition hover:bg-[#09573F] cursor-pointer">
-                    Get custom quote <ArrowRight size={13} />
+                    {L.customQuoteLabel} <ArrowRight size={13} />
                   </button>
                 </div>
               )}
@@ -697,7 +754,7 @@ export default function PackagesPage({ packages, services, sections }: PackagesP
             )}
 
             <p className="mt-5 text-xs sm:text-[13px] text-[#373461]/45">
-              Select the services you're interested in and click "Get custom quote" — our team will respond within one business day with a tailored proposal.
+              {L.addonsHint}
             </p>
           </motion.div>
         </section>
@@ -723,7 +780,7 @@ export default function PackagesPage({ packages, services, sections }: PackagesP
               viewport={{ once: true, margin: "-50px" }}
               variants={fadeInUp}
             >
-              <SectionEyebrow light label="Common questions" />
+              <SectionEyebrow light label={L.faqEyebrow} />
             </motion.div>
 
             <motion.div 
@@ -733,14 +790,7 @@ export default function PackagesPage({ packages, services, sections }: PackagesP
               variants={staggerContainer}
               className="grid grid-cols-1 gap-4 sm:gap-5 sm:grid-cols-2 lg:grid-cols-3"
             >
-              {[
-                { q: "Are all statutory fees included?", a: "Yes. Every Formation package includes all statutory filing fees, government charges, and courier delivery costs. The price you see is the price you pay." },
-                { q: "Can I upgrade my package later?", a: "Absolutely. You can upgrade to a higher package at any time — you'll only pay the difference. Our team handles the additional filings on your behalf." },
-                { q: "What documents do I need to provide?", a: "A valid government-issued ID (National ID, international passport, or driver's licence) and a recent utility bill for each director. For company registrations, we'll guide you through everything." },
-                { q: "How do I receive my documents?", a: "Scanned copies are emailed immediately upon approval. Original certificates are couriered to your specified address within 3–5 working days of issuance." },
-                { q: "What happens if my application is rejected?", a: "We refile at no additional charge in the event of a rejection due to name conflict or documentation issues. Our compliance rate is above 98%." },
-                { q: "Do you offer ongoing compliance support?", a: "Yes — annual returns filing, change of directors, and regulatory filings are all available as add-ons through the services marketplace above." },
-              ].map(({ q, a }) => (
+              {faqItems.map(({ q, a }: { q: string; a: string }) => (
                 <motion.div key={q} variants={fadeInUp} className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
                   <p className="font-serif text-sm sm:text-base font-semibold text-white mb-2">{q}</p>
                   <p className="text-xs sm:text-[13px] leading-relaxed text-white/60">{a}</p>
