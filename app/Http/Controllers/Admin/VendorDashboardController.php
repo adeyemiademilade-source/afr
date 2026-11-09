@@ -26,7 +26,8 @@ class VendorDashboardController extends Controller
         $vendor = $user->vendor;
 
         $rows = $vendor ? VendorJobs::rows($vendor) : collect();
-        $open = $rows->filter(fn (array $r) => $r['status'] !== 'completed')->values();
+        // A declined assignment isn't the vendor's open work any more.
+        $open = $rows->filter(fn (array $r) => $r['status'] !== 'completed' && $r['acceptance_status'] !== 'declined')->values();
         $money = VendorJobs::totals($rows);
         $byId = $rows->keyBy('id');
 
@@ -59,6 +60,11 @@ class VendorDashboardController extends Controller
                     && filled($vendor->phone) && filled($vendor->address)
                     && filled($vendor->document_path),
                 'has_bank_details' => (bool) $vendor->has_bank_details,
+                'suspension_reason' => $vendor->suspension_reason,
+                // Onboarding progress, and whether the partnership agreement
+                // is waiting on them.
+                'steps' => $vendor->onboardingSteps(),
+                'agreement_needed' => $vendor->agreementIsRequested(),
             ] : null,
             'kpis' => [
                 'open_jobs' => $open->count(),
@@ -89,7 +95,8 @@ class VendorDashboardController extends Controller
                 'invoices_returned' => $rows->where('invoice_status', 'returned')->count(),
                 'payments_to_confirm' => (int) $rows->sum('payments_to_confirm'),
                 'invoices_needed' => $rows->where('invoice_needed', true)->count(),
-                'not_started' => $rows->where('status', 'pending')->count(),
+                'not_started' => $rows->where('status', 'pending')->where('acceptance_status', 'accepted')->count(),
+                'to_respond' => $rows->where('action', 'respond')->count(),
             ],
             'recentJobs' => $rows->take(6)->values(),
             'recentPayments' => $recentPayments,

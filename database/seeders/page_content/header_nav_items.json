@@ -155,6 +155,12 @@
             "href": "/blog"
           },
           {
+            "icon": "BookOpen",
+            "label": "Knowledge Base",
+            "sub": "Step-by-step help guides",
+            "href": "/knowledge-base"
+          },
+          {
             "icon": "HelpCircle",
             "label": "FAQs",
             "sub": "Common questions answered",

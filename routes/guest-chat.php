@@ -8,7 +8,7 @@ Route::prefix('guest-chat')->name('guest-chat.')->group(function () {
         ->name('availability');
 
     Route::post('/', [GuestChatController::class, 'store'])
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:5,1')
         ->name('store');
 
     Route::get('{guestConversation}', [GuestChatController::class, 'show'])

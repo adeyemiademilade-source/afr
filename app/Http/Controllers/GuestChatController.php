@@ -100,7 +100,7 @@ class GuestChatController extends Controller
     protected function authorizeVisitor(Request $request, GuestConversation $conversation): void
     {
         abort_unless(
-            $request->header('X-Visitor-Token') === $conversation->visitor_token,
+            hash_equals((string) $conversation->visitor_token, (string) $request->header('X-Visitor-Token', '')),
             403
         );
     }

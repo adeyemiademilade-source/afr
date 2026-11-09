@@ -254,7 +254,10 @@ class KycVerificationPageTest extends AdvisorPortalTestCase
             ->assertForbidden();
 
         $this->assertSame(0, KycVerification::count());
-        Http::assertNothingSent();
+
+        // Lists the offending requests in the failure message.
+        $sent = Http::recorded()->map(fn ($pair) => $pair[0]->method().' '.$pair[0]->url())->values()->all();
+        $this->assertSame([], $sent, 'Unexpected outbound HTTP requests');
     }
 
     public function test_an_advisor_can_only_attach_a_check_to_their_own_client(): void

@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm } from "@inertiajs/react";
 import { FormEvent, useState } from "react";
 import { route } from "ziggy-js";
+import { AssignmentTermsFields, EditAssignmentTermsModal, today } from "@/components/admin/assignment-terms";
 import Modal from "@/components/admin/modal";
 import { FloatingInput, FloatingSelect, FloatingTextarea } from "@/components/admin/floating-field";
 import StatusBadge from "@/components/admin/status-badge";
@@ -98,6 +99,9 @@ interface VendorAssignment {
   quote_notes?: string | null;
   quote_lines?: QuoteLine[] | null;
   quote_review_notes?: string | null;
+  acceptance_status?: "pending" | "accepted" | "declined" | null;
+  due_at?: string | null;
+  scope_notes?: string | null;
 }
 
 interface FilingOrder {
@@ -198,6 +202,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 export default function Show({ engagement, intake, comment_threads, activity = [], can_discuss = false, discussion = [], discussion_filings = [], can_request_documents = false, document_requests = [], advisors, vendors }: ShowProps) {
   const [editing, setEditing] = useState(false);
   const [assigning, setAssigning] = useState(false);
+  const [editingTerms, setEditingTerms] = useState(false);
 
   const editForm = useForm({
     status: engagement.status,
@@ -212,6 +217,8 @@ export default function Show({ engagement, intake, comment_threads, activity = [
     assignable_type: "engagement",
     assignable_id: String(engagement.id),
     vendor_id: engagement.vendor_assignment?.vendor?.id ? String(engagement.vendor_assignment.vendor.id) : "",
+    due_at: "",
+    scope_notes: "",
   });
 
   function submitEdit(e: FormEvent<HTMLFormElement>) {
@@ -455,6 +462,32 @@ export default function Show({ engagement, intake, comment_threads, activity = [
                 <span className="ml-1 text-[12px] capitalize text-[#0A1F1C]/50">
                   ({engagement.vendor_assignment.status.replace(/_/g, " ")})
                 </span>
+              )}
+            </Field>
+            <Field label="Scope & due date">
+              {engagement.vendor_assignment ? (
+                <span className="flex flex-col gap-1">
+                  <span>
+                    {engagement.vendor_assignment.due_at ? new Date(engagement.vendor_assignment.due_at).toLocaleDateString() : "No due date"}
+                    {engagement.vendor_assignment.acceptance_status && (
+                      <span className="ml-1 text-[12px] capitalize text-[#0A1F1C]/50">({engagement.vendor_assignment.acceptance_status})</span>
+                    )}
+                  </span>
+                  {engagement.vendor_assignment.scope_notes && (
+                    <span className="whitespace-pre-line text-[12.5px] text-[#0A1F1C]/60">{engagement.vendor_assignment.scope_notes}</span>
+                  )}
+                  {engagement.vendor_assignment.status !== "completed" && engagement.vendor_assignment.acceptance_status !== "declined" && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingTerms(true)}
+                      className="w-fit text-[12px] font-semibold text-[#373461] hover:underline"
+                    >
+                      Edit scope & due date
+                    </button>
+                  )}
+                </span>
+              ) : (
+                "Not assigned"
               )}
             </Field>
             <Field label="Documents">
@@ -777,11 +810,28 @@ export default function Show({ engagement, intake, comment_threads, activity = [
                 </option>
               ))}
             </FloatingSelect>
+            <AssignmentTermsFields
+              idPrefix="show-engagement"
+              dueAt={assignForm.data.due_at}
+              scopeNotes={assignForm.data.scope_notes}
+              onDueAt={(v) => assignForm.setData("due_at", v)}
+              onScopeNotes={(v) => assignForm.setData("scope_notes", v)}
+              errors={assignForm.errors}
+              minDate={today()}
+            />
             <button disabled={assignForm.processing} className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50">
               {assignForm.processing ? "Saving…" : "Assign vendor"}
             </button>
           </form>
         </Modal>
+      )}
+
+      {editingTerms && engagement.vendor_assignment && (
+        <EditAssignmentTermsModal
+          assignment={engagement.vendor_assignment}
+          title={`Scope & due date — ${engagement.reference}`}
+          onClose={() => setEditingTerms(false)}
+        />
       )}
     </>
   );

@@ -47,7 +47,12 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $user,
+                'user' => $user
+                    ? tap(clone $user)
+                        // Internal columns the browser never needs.
+                        ->makeHidden(['google_id', 'disabled_at', 'avatar_path'])
+                        ->setAttribute('google_linked', filled($user->google_id))
+                    : null,
             ],
             // Feeds ProfileCompletionBanner and the progress card on
             // Settings > Profile — see App\Support\ProfileCompletion.
@@ -61,6 +66,12 @@ class HandleInertiaRequests extends Middleware
                 'status' => fn () => $request->session()->get('status'),
                 'error' => fn () => $request->session()->get('error'),
             ],
+            // Display currency for prices (IP country / switcher choice) —
+            // see App\Support\DisplayCurrency. Charges stay in naira.
+            'currency' => fn () => app(\App\Support\DisplayCurrency::class)->payload($request),
+            // VAT % and whether the card fee is passed on — the cart shows an
+            // estimate from this; the real figures come from PaymentCharges.
+            'chargePolicy' => fn () => \App\Models\PaymentChargeSetting::current()->publicSummary(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // Every module key the current user's role is allowed to reach,
             // computed via Module::accessibleTo() — the same cached lookup
@@ -78,8 +89,8 @@ class HandleInertiaRequests extends Middleware
             // never render it, to avoid the extra queries on every
             // authenticated admin request.
             ...($request->routeIs('admin.*') ? [] : [
-                'packages' => fn () => PackagesPageController::activePackages(),
-                'services' => fn () => PackagesPageController::activeServices(),
+                'packages' => fn () => \App\Support\SharedCatalog::packages(),
+                'services' => fn () => \App\Support\SharedCatalog::services(),
                 // Session cart — see App\Support\SessionCart / resources/js/lib/cart.js.
                 'cart' => fn () => \App\Support\SessionCart::get(),
                 // Feeds header-3.jsx (the utility stripe + nav mega-menu),
@@ -89,10 +100,7 @@ class HandleInertiaRequests extends Middleware
                 // pages module under the reserved slug "site-header" (see
                 // PageContentSeeder::seedSiteHeader and Admin > Website
                 // Pages), not a real routed page.
-                'header' => fn () => Page::where('slug', 'site-header')
-                    ->where('is_published', true)
-                    ->first()
-                    ?->sectionsForRender() ?? [],
+                'header' => fn () => \App\Support\SharedCatalog::pageSections('site-header'),
                 // Feeds cta-footer.jsx (the CTA strip + <footer>), mounted
                 // at the bottom of every marketing page. Shared globally
                 // — rather than passed per-page like the `sections` prop
@@ -102,10 +110,7 @@ class HandleInertiaRequests extends Middleware
                 // the pages module under the reserved slug "site-footer"
                 // (see PageContentSeeder::seedSiteFooter and
                 // Admin > Website Pages), not a real routed page.
-                'footer' => fn () => Page::where('slug', 'site-footer')
-                    ->where('is_published', true)
-                    ->first()
-                    ?->sectionsForRender() ?? [],
+                'footer' => fn () => \App\Support\SharedCatalog::pageSections('site-footer'),
                 // Labels and messages for the cart page, the domain /
                 // business-name search fields and the "before you add this
                 // to your cart" prompt. Shared globally because those
@@ -113,10 +118,7 @@ class HandleInertiaRequests extends Middleware
                 // order wizard alike (see resources/js/lib/use-checkout-copy.ts).
                 // Reserved slug "site-checkout" in Admin > Website Pages, not
                 // a routed page.
-                'checkoutCopy' => fn () => Page::where('slug', 'site-checkout')
-                    ->where('is_published', true)
-                    ->first()
-                    ?->sectionsForRender() ?? [],
+                'checkoutCopy' => fn () => \App\Support\SharedCatalog::pageSections('site-checkout'),
             ]),
             // Feeds ChatWidget, mounted in ClientLayout for every client-role
             // page. Guarded to the client role (rather than a route prefix,

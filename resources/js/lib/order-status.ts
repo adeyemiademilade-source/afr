@@ -1,3 +1,5 @@
+import { formatMoney } from "@/lib/currency";
+
 // Shared by the client's My Orders list and both order view pages
 // (services/Show.tsx, business-registration/Show.tsx) so a status reads
 // the same everywhere.
@@ -47,7 +49,9 @@ export function stageLabel(subStatus: string): string {
 }
 
 export function formatNaira(value: number | string | null | undefined): string {
-  return `₦${Number(value ?? 0).toLocaleString()}`;
+  // Shown in the visitor's display currency (naira unless they're abroad or
+  // picked another) — see lib/currency.ts. Admin screens are always naira.
+  return formatMoney(value);
 }
 
 // dd/mm/yy, same as the order page always used. A bare date

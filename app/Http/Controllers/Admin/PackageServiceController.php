@@ -56,6 +56,7 @@ class PackageServiceController extends Controller
         ]);
 
         $package->services()->sync($sync);
+        \App\Support\SharedCatalog::flush();
 
         return back();
     }
@@ -81,6 +82,7 @@ class PackageServiceController extends Controller
                 'sort_order' => $validated['sort_order'] ?? 0,
             ],
         ]);
+        \App\Support\SharedCatalog::flush();
 
         return back();
     }
@@ -88,6 +90,7 @@ class PackageServiceController extends Controller
     public function detach(Package $package, Service $service): RedirectResponse
     {
         $package->services()->detach($service->id);
+        \App\Support\SharedCatalog::flush();
 
         return back();
     }

@@ -31,9 +31,20 @@
 
         <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}?=1" />
 
+        {{-- Fonts: Encode Sans is self-hosted (public/fonts) — no request to Google, no
+             render-blocking third-party CSS. One variable file (wdth pinned to 100,
+             weights 100-900, Latin + Naira sign) covers every font-* weight class.
+             Preloaded so it is fetched in parallel with the app bundle. --}}
+        <link rel="preload" href="{{ asset('fonts/EncodeSans-var.woff') }}" as="font" type="font/woff" crossorigin>
         <style>
-            @import url('https://fonts.googleapis.com/css2?family=Encode+Sans:wght@100;200;300;400;500;600;700;800;900&display=swap');
-            
+            @font-face {
+                font-family: 'Encode Sans';
+                src: url('{{ asset('fonts/EncodeSans-var.woff') }}') format('woff');
+                font-weight: 100 900;
+                font-style: normal;
+                font-display: swap;
+            }
+
             * {
                 font-family: 'Encode Sans', sans-serif;
             }

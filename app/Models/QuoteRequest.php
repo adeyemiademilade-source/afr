@@ -6,6 +6,7 @@ use App\Models\Concerns\HasReference;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A custom-quote request submitted from the "Services marketplace"
@@ -62,6 +63,12 @@ class QuoteRequest extends Model
     public function handledBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'handled_by');
+    }
+
+    /** Invoices staff have raised against this request (newest first where it matters — see the admin index). */
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(QuoteInvoice::class);
     }
 
     public function scopeStatus(Builder $query, string $status): Builder

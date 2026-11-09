@@ -353,8 +353,21 @@ function TeamCard({ member, onClick, index }) {
             }}
             onError={(e) => {
               e.target.style.display = "none";
-              e.target.parentElement.style.background = member.color;
-              e.target.parentElement.innerHTML = `<span style="color:white;font-family:serif;font-size:1.5rem;font-weight:700;display:flex;align-items:center;justify-content:center;height:100%">${member.initials}</span>`;
+              const wrap = e.target.parentElement;
+              wrap.style.background = member.color;
+              const initials = document.createElement("span");
+              initials.textContent = member.initials;
+              Object.assign(initials.style, {
+                color: "white",
+                fontFamily: "serif",
+                fontSize: "1.5rem",
+                fontWeight: "700",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                height: "100%",
+              });
+              wrap.replaceChildren(initials);
             }}
           />
         </div>

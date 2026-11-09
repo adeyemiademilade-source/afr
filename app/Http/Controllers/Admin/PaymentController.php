@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\Engagement;
 use App\Models\Payment;
+use App\Models\PaymentChargeSetting;
+use App\Support\PaymentCharges;
 use App\Support\PaymentProof;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -36,11 +38,15 @@ class PaymentController extends Controller
             'payments' => $payments,
             'filters' => $request->only(['status', 'provider']),
             'stats' => [
-                'total_revenue' => Payment::where('status', 'success')->sum('amount'),
+                // Excludes the VAT and gateway fees collected on top of prices.
+                'total_revenue' => Payment::netRevenue(),
+                'vat_collected' => (float) Payment::where('status', 'success')->sum('vat_amount'),
+                'fees_collected' => (float) Payment::where('status', 'success')->sum('gateway_fee'),
                 'successful' => Payment::where('status', 'success')->count(),
                 'pending' => Payment::where('status', 'pending')->count(),
                 'refunded' => Payment::where('status', 'refunded')->count(),
             ],
+            'chargeSettings' => self::chargeSettingsPayload(),
             'clients' => Client::select('id', 'name')->orderBy('name')->get(),
             // 'amount' isn't a real column anymore (see the amount() accessor
             // on Engagement, which sums serviceOrders.amount) — select the
@@ -57,6 +63,54 @@ class PaymentController extends Controller
             // the two removed keys.
             'serviceOrders' => ServiceOrder::select('id', 'reference', 'client_id', 'amount')->get(),
         ]);
+    }
+
+    /**
+     * Save the VAT percentage and the payment gateway fee policy. Admin only:
+     * these change what every customer is charged, so a staff member with just
+     * the payments module can't edit them.
+     */
+    public function updateCharges(Request $request): \Illuminate\Http\RedirectResponse
+    {
+        abort_unless($request->user()?->hasRole('admin'), 403);
+
+        $data = $request->validate([
+            'vat_enabled' => ['required', 'boolean'],
+            'vat_rate' => ['required', 'numeric', 'min:0', 'max:100'],
+            'vat_label' => ['nullable', 'string', 'max:20'],
+            'pass_gateway_fee' => ['required', 'boolean'],
+            'fee_percent' => ['required', 'numeric', 'min:0', 'max:20'],
+            'fee_flat' => ['required', 'numeric', 'min:0', 'max:100000'],
+            'fee_flat_waived_below' => ['nullable', 'numeric', 'min:0'],
+            'fee_cap' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        $data['vat_label'] = trim((string) ($data['vat_label'] ?? '')) ?: 'VAT';
+        // A blank (or 0) cap means "no cap"; a blank waiver means "flat fee always applies".
+        $data['fee_cap'] = filled($data['fee_cap'] ?? null) && (float) $data['fee_cap'] > 0 ? $data['fee_cap'] : null;
+        $data['fee_flat_waived_below'] = filled($data['fee_flat_waived_below'] ?? null) ? $data['fee_flat_waived_below'] : null;
+
+        PaymentChargeSetting::current()->update($data);
+
+        return back()->with('status', 'Payment charges updated.');
+    }
+
+    /** @return array<string, mixed> The settings plus worked examples under them. */
+    private static function chargeSettingsPayload(): array
+    {
+        $settings = PaymentChargeSetting::current();
+
+        return [
+            ...$settings->only([
+                'vat_enabled', 'vat_rate', 'vat_label',
+                'pass_gateway_fee', 'fee_percent', 'fee_flat', 'fee_flat_waived_below', 'fee_cap',
+            ]),
+            'examples' => collect([2000, 50000, 250000, 1000000])->map(fn ($price) => [
+                'price' => $price,
+                'card' => PaymentCharges::forCard($price, $settings),
+                'transfer' => PaymentCharges::forTransfer($price, $settings),
+            ])->all(),
+        ];
     }
 
     /**

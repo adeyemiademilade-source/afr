@@ -4,7 +4,9 @@ namespace App\Observers;
 
 use App\Models\JobAssignment;
 use App\Notifications\JobAssignmentAssignedNotification;
+use App\Notifications\JobAssignmentResponseNotification;
 use App\Notifications\JobAssignmentStatusChangedNotification;
+use App\Notifications\JobAssignmentTermsUpdatedNotification;
 use Illuminate\Support\Facades\Auth;
 
 class JobAssignmentObserver
@@ -22,6 +24,26 @@ class JobAssignmentObserver
      */
     public function updated(JobAssignment $assignment): void
     {
+        // The vendor accepting or declining the assignment (step 5 of the
+        // onboarding workflow). Only the assigner needs to hear it — the
+        // vendor made the change themselves.
+        if ($assignment->wasChanged('acceptance_status')
+            && in_array($assignment->acceptance_status, ['accepted', 'declined'], true)
+            && $assignment->assigned_by
+            && $assignment->assigned_by !== Auth::id()) {
+            $assignment->assignedBy?->notify(new JobAssignmentResponseNotification($assignment));
+        }
+
+        // Admin changed the scope or delivery date. Tell the vendor, unless
+        // the vendor is the one making the change.
+        if ($assignment->wasChanged(['due_at', 'scope_notes'])) {
+            $vendorUser = $assignment->vendor?->user;
+
+            if ($vendorUser && $vendorUser->id !== Auth::id()) {
+                $vendorUser->notify(new JobAssignmentTermsUpdatedNotification($assignment));
+            }
+        }
+
         if (! $assignment->wasChanged('status')) {
             return;
         }

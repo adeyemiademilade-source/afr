@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Client;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Support\OrderPaymentState;
+use App\Support\PaymentCharges;
 use App\Support\PaymentProof;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
@@ -47,7 +48,7 @@ class PaymentController extends Controller
                 'client_id' => $payable->client_id,
                 'payable_type' => get_class($payable),
                 'payable_id' => $payable->id,
-                'amount' => $payable->amount,
+                ...Payment::chargeColumns(PaymentCharges::forTransfer((float) $payable->amount)),
                 'type' => 'full',
                 'provider' => 'bank_transfer',
                 'status' => 'pending',

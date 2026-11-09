@@ -27,7 +27,9 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        // cac_visitor is only a random id that groups a browser's free name
+        // searches — nothing secret — so it is sent and read as-is.
+        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'cac_visitor']);
 
         $middleware->web(append: [
             HandleAppearance::class,

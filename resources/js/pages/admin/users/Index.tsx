@@ -528,7 +528,7 @@ export default function Index({ users, roles }: { users: any; roles: RoleOption[
           <form onSubmit={submitCreate} className="space-y-3">
             <FloatingField id="create-name" label="Full name" required value={createForm.data.name} onChange={(v) => createForm.setData("name", v)} />
             <FloatingField id="create-email" label="Email" type="email" required value={createForm.data.email} onChange={(v) => createForm.setData("email", v)} />
-            <FloatingField id="create-password" label="Password" type="password" required helperText="At least 8 characters." value={createForm.data.password} onChange={(v) => createForm.setData("password", v)} />
+            <FloatingField id="create-password" label="Password" type="password" required helperText="At least 12 characters, with upper and lower case letters, a number and a symbol." value={createForm.data.password} onChange={(v) => createForm.setData("password", v)} />
             <FloatingSelect id="create-role" label="Role" value={createForm.data.role} onChange={(v) => createForm.setData("role", v)} options={roles} />
             <button disabled={createForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
               {createForm.processing ? "Saving…" : "Save user"}
@@ -543,7 +543,7 @@ export default function Index({ users, roles }: { users: any; roles: RoleOption[
             <FloatingField id="edit-name" label="Full name" required value={editForm.data.name} onChange={(v) => editForm.setData("name", v)} />
             <FloatingField id="edit-email" label="Email" type="email" required value={editForm.data.email} onChange={(v) => editForm.setData("email", v)} />
             <FloatingSelect id="edit-role" label="Role" value={editForm.data.role} onChange={(v) => editForm.setData("role", v)} options={roles} />
-            <FloatingField id="edit-password" label="New password" type="password" helperText="Leave blank to keep the current password." value={editForm.data.password} onChange={(v) => editForm.setData("password", v)} />
+            <FloatingField id="edit-password" label="New password" type="password" helperText="Leave blank to keep the current password. To change it: at least 12 characters, with upper and lower case letters, a number and a symbol." value={editForm.data.password} onChange={(v) => editForm.setData("password", v)} />
             <button disabled={editForm.processing} className="w-full rounded-lg bg-[#373461] py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">
               {editForm.processing ? "Saving…" : "Save changes"}
             </button>

@@ -4,7 +4,7 @@ import { route } from "ziggy-js";
 import StatusBadge from "@/components/admin/status-badge";
 import ResponsiveTable from "@/components/responsive-table";
 
-type VerificationStatus = "pending" | "verified" | "rejected";
+type VerificationStatus = "pending" | "under_review" | "active" | "suspended" | "rejected";
 
 type Vendor = {
   id: number;
@@ -14,6 +14,9 @@ type Vendor = {
   email: string | null;
   phone: string | null;
   address: string | null;
+  registration_number: string | null;
+  service_coverage: string | null;
+  qualifications: string | null;
   category: string | null;
   service_type: string | null;
   payment_term: string | null;
@@ -100,15 +103,40 @@ const STATUS_TONE: Record<Job["status"], string> = {
 };
 
 const VERIFICATION_LABEL: Record<VerificationStatus, string> = {
-  pending: "Pending review",
-  verified: "Verified",
+  pending: "Pending",
+  under_review: "Under review",
+  active: "Active",
+  suspended: "Suspended",
   rejected: "Changes requested",
 };
 
 const VERIFICATION_TONE: Record<VerificationStatus, string> = {
   pending: "gold",
-  verified: "green",
+  under_review: "gold",
+  active: "green",
+  suspended: "red",
   rejected: "red",
+};
+
+type OnboardingStep = { key: string; label: string; state: "done" | "current" | "todo" };
+
+type Onboarding = {
+  steps: OnboardingStep[];
+  blockers: string[];
+  can: {
+    start_review: boolean;
+    approve_screening: boolean;
+    request_changes: boolean;
+    activate: boolean;
+    suspend: boolean;
+    reinstate: boolean;
+    map_services: boolean;
+  };
+  screening: { passed_at: string | null; by: string | null };
+  agreement: { accepted_at: string | null; version: string | null; outdated: boolean };
+  suspension: { at: string | null; reason: string | null };
+  service_types: { id: number; name: string; state: "requested" | "approved" | null }[];
+  documents: { id: number; name: string; size_bytes: number | null; uploaded_at: string }[];
 };
 
 const QUOTE_STATUS_LABEL: Record<string, string> = {
@@ -518,7 +546,198 @@ function InvoiceCard({ job, vendor }: { job: Job; vendor: Vendor }) {
   );
 }
 
-export default function VendorShow({ vendor, jobs, stats }: { vendor: Vendor; jobs: Job[]; stats: Stats }) {
+/**
+ * The vendor onboarding checklist (Vendor_Onboarding_Workflow.docx): the
+ * four steps, what's blocking activation, the actions that are valid right
+ * now, service mapping, and the vendor's supporting documents. The server
+ * decides what's valid (`onboarding.can`) and re-checks on every action.
+ */
+function OnboardingCard({ vendor, onboarding }: { vendor: Vendor; onboarding: Onboarding }) {
+  const { can } = onboarding;
+  const [selected, setSelected] = useState<number[]>(
+    onboarding.service_types.filter((t) => t.state === "approved").map((t) => t.id)
+  );
+
+  const act = (name: string, data: Record<string, unknown> = {}, method: "patch" | "put" = "patch") =>
+    router[method](route(name, vendor.id), data, { preserveScroll: true });
+
+  function requestChanges() {
+    const verification_notes = window.prompt(
+      `What should ${vendor.name} fix before resubmitting? This note is shown on their profile page.`
+    );
+    if (verification_notes) act("admin.vendors.reject", { verification_notes });
+  }
+
+  function suspend() {
+    const suspension_reason = window.prompt(
+      `Why is ${vendor.name} being suspended? This is shown to the vendor. Existing jobs are not affected.`
+    );
+    if (suspension_reason) act("admin.vendors.suspend", { suspension_reason });
+  }
+
+  const toggle = (id: number) =>
+    setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+
+  const btn = "rounded-lg px-3 py-1.5 text-[12.5px] font-semibold";
+
+  return (
+    <div className="mb-5 rounded-2xl border border-[#0A1F1C]/8 bg-white p-4 md:p-6">
+      <div className="mb-4 text-[15px] font-semibold text-[#0A1F1C]">Onboarding</div>
+
+      <ol className="mb-4 grid gap-2 sm:grid-cols-4">
+        {onboarding.steps.map((st, i) => (
+          <li
+            key={st.key}
+            className={`rounded-xl border px-3 py-2 text-[12px] ${
+              st.state === "done"
+                ? "border-[#373461]/20 bg-[#373461]/5 text-[#373461]"
+                : st.state === "current"
+                  ? "border-[#C9A227]/40 bg-[#FBF3E1] text-[#8a6d16]"
+                  : "border-[#0A1F1C]/8 text-[#0A1F1C]/40"
+            }`}
+          >
+            <span className="font-semibold">{st.state === "done" ? "✓" : i + 1}</span> {st.label}
+          </li>
+        ))}
+      </ol>
+
+      <div className="mb-4 space-y-1 text-[12.5px] text-[#0A1F1C]/60">
+        <div>
+          Screening:{" "}
+          {onboarding.screening.passed_at
+            ? `passed ${formatDate(onboarding.screening.passed_at)}${onboarding.screening.by ? ` by ${onboarding.screening.by}` : ""}`
+            : "not yet approved"}
+        </div>
+        <div>
+          Partnership agreement:{" "}
+          {onboarding.agreement.accepted_at
+            ? `accepted ${formatDate(onboarding.agreement.accepted_at)} (${onboarding.agreement.version})${onboarding.agreement.outdated ? " — older version" : ""}`
+            : "not yet accepted"}
+        </div>
+        {onboarding.suspension.reason && vendor.verification_status === "suspended" && (
+          <div className="text-[#B3401F]">Suspended: {onboarding.suspension.reason}</div>
+        )}
+      </div>
+
+      {onboarding.blockers.length > 0 && (
+        <ul className="mb-4 list-disc rounded-xl bg-[#FBF3E1] py-2 pl-8 pr-3 text-[12.5px] text-[#8A6D1D]">
+          {onboarding.blockers.map((b) => (
+            <li key={b}>{b}</li>
+          ))}
+        </ul>
+      )}
+
+      <div className="mb-5 flex flex-wrap gap-2">
+        {can.start_review && (
+          <button onClick={() => act("admin.vendors.start-review")} className={`${btn} bg-[#373461] text-white`}>
+            Start review
+          </button>
+        )}
+        {can.approve_screening && (
+          <button
+            onClick={() => confirm("Documents, qualifications and licences check out? The vendor will be asked to accept the partnership agreement.") && act("admin.vendors.approve-screening")}
+            className={`${btn} bg-[#373461] text-white`}
+          >
+            Approve screening
+          </button>
+        )}
+        {can.activate && (
+          <button onClick={() => act("admin.vendors.activate")} className={`${btn} bg-[#2f7d4f] text-white`}>
+            Activate vendor
+          </button>
+        )}
+        {can.request_changes && (
+          <button onClick={requestChanges} className={`${btn} border border-[#B3401F] text-[#B3401F]`}>
+            Request changes
+          </button>
+        )}
+        {can.suspend && (
+          <button onClick={suspend} className={`${btn} border border-[#B3401F] text-[#B3401F]`}>
+            Suspend
+          </button>
+        )}
+        {can.reinstate && (
+          <button onClick={() => act("admin.vendors.reinstate")} className={`${btn} bg-[#373461] text-white`}>
+            Reinstate
+          </button>
+        )}
+      </div>
+
+      {can.map_services && (
+        <div className="mb-5 border-t border-[#0A1F1C]/8 pt-4">
+          <div className="mb-1 text-[13px] font-semibold text-[#0A1F1C]">Service mapping</div>
+          <p className="mb-2 text-[12px] text-[#0A1F1C]/50">
+            Categories this vendor can be assigned work in. Dashed = requested by the vendor, not yet approved.
+          </p>
+          <div className="mb-3 flex flex-wrap gap-2">
+            {onboarding.service_types.map((t) => {
+              const on = selected.includes(t.id);
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggle(t.id)}
+                  className={`rounded-full border px-3 py-1 text-[12px] font-medium ${
+                    on
+                      ? "border-[#373461] bg-[#373461] text-white"
+                      : t.state === "requested"
+                        ? "border-dashed border-[#C9A227] bg-[#FBF3E1] text-[#8a6d16]"
+                        : "border-[#0A1F1C]/15 text-[#0A1F1C]/60"
+                  }`}
+                >
+                  {t.name}
+                  {t.state === "requested" && !on ? " (requested)" : ""}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            onClick={() => act("admin.vendors.services.map", { service_type_ids: selected }, "put")}
+            className={`${btn} border border-[#373461] text-[#373461]`}
+          >
+            Save mapping
+          </button>
+        </div>
+      )}
+
+      <div className="border-t border-[#0A1F1C]/8 pt-4">
+        <div className="mb-1 text-[13px] font-semibold text-[#0A1F1C]">Supporting documents</div>
+        {onboarding.documents.length === 0 ? (
+          <p className="text-[12.5px] text-[#0A1F1C]/40">Nothing uploaded.</p>
+        ) : (
+          <ul className="space-y-1 text-[13px]">
+            {onboarding.documents.map((d) => (
+              <li key={d.id}>
+                <a
+                  href={route("admin.vendors.documents.show", [vendor.id, d.id])}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-[#373461] hover:underline"
+                >
+                  {d.name}
+                </a>{" "}
+                <span className="text-[#0A1F1C]/40">· {formatDate(d.uploaded_at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function VendorShow({
+  vendor,
+  jobs,
+  stats,
+  onboarding,
+}: {
+  vendor: Vendor;
+  jobs: Job[];
+  stats: Stats;
+  onboarding: Onboarding;
+}) {
   const quoteHistory = jobs
     .filter((j) => j.quoted_at)
     .slice()
@@ -595,6 +814,8 @@ export default function VendorShow({ vendor, jobs, stats }: { vendor: Vendor; jo
           <Field label="Email">{vendor.email}</Field>
           <Field label="Phone">{vendor.phone}</Field>
           <Field label="Address">{vendor.address}</Field>
+          <Field label="Registration no.">{vendor.registration_number}</Field>
+          <Field label="Coverage">{vendor.service_coverage}</Field>
           <Field label="Category">{vendor.category}</Field>
           <Field label="Service type">{vendor.service_type}</Field>
           <Field label="Payment term">{vendor.payment_term}</Field>
@@ -608,7 +829,7 @@ export default function VendorShow({ vendor, jobs, stats }: { vendor: Vendor; jo
             )}
           </Field>
           <Field label="Linked login">{vendor.user ? `${vendor.user.name} (${vendor.user.email})` : "No login yet"}</Field>
-          <Field label="Verified by">
+          <Field label="Activated by">
             {vendor.verified_at ? `${vendor.verified_by?.name ?? "—"} on ${formatDate(vendor.verified_at)}` : "—"}
           </Field>
           <Field label="Document">
@@ -634,6 +855,13 @@ export default function VendorShow({ vendor, jobs, stats }: { vendor: Vendor; jo
           </div>
         )}
 
+        {vendor.qualifications && (
+          <div className="mt-6 border-t border-[#0A1F1C]/8 pt-6">
+            <div className="text-[11px] uppercase tracking-wide text-[#0A1F1C]/40">Qualifications & licences</div>
+            <p className="mt-1 whitespace-pre-line text-[14px] text-[#0A1F1C]/80">{vendor.qualifications}</p>
+          </div>
+        )}
+
         {vendor.verification_status === "rejected" && vendor.verification_notes && (
           <div className="mt-6 border-t border-[#0A1F1C]/8 pt-6">
             <div className="text-[11px] uppercase tracking-wide text-[#B3401F]">Sent back for changes</div>
@@ -641,6 +869,8 @@ export default function VendorShow({ vendor, jobs, stats }: { vendor: Vendor; jo
           </div>
         )}
       </div>
+
+      <OnboardingCard vendor={vendor} onboarding={onboarding} />
 
       {/* Assigned jobs */}
       <div className="mb-5">

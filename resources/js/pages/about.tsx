@@ -15,7 +15,7 @@ import {
   User,
 } from "lucide-react";
 import Header3 from '@/components/ui/header-3';
-import SavingsImg from '../../assets/img/savings-bg.jpg';
+import SavingsImg from '../../assets/img/savings-bg.webp';
 import ScrollMeter from '@/components/ui/scroll-meter';
 import CTAFooter from '@/components/ui/cta-footer';
 

@@ -5,11 +5,18 @@ namespace App\Providers;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use App\Support\PasswordPolicy;
 use Illuminate\Validation\Rules\Password;
+use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Part\DataPart;
+use Symfony\Component\Mime\Part\File;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -29,12 +36,72 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         $this->configureRateLimiting();
 
+        // Keeps the cached shared catalog (App\Support\SharedCatalog) fresh.
+        \App\Support\SharedCatalog::registerInvalidation();
+
+        // When the site is served over HTTPS (APP_URL starts with https://),
+        // generate every URL with https — emailed links, signed URLs, assets —
+        // even if a proxy hides the original scheme from the request.
+        if (str_starts_with((string) config('app.url'), 'https://')) {
+            URL::forceScheme('https');
+        }
+
+        $this->embedMailLogo();
+
         // NOTE: do NOT manually register
         // Event::listen(Registered::class, SendEmailVerificationNotification::class)
         // here. Laravel's own EventServiceProvider::configureEmailVerification()
         // already registers it for any app whose User implements MustVerifyEmail,
         // so a second registration makes every signup fire the verification
         // email twice.
+    }
+
+    /**
+     * Sends the email header logo as an inline (cid:) attachment instead of a
+     * remote image. Brevo rewrites remote image URLs through its tracking
+     * domain, and when that domain or its copy of the image fails the logo
+     * shows as broken. An embedded image has no URL to rewrite or block, and
+     * most clients show it without "display images". The Blade header keeps
+     * using the URL, so browser previews still work; only the outgoing
+     * message is changed here.
+     */
+    private function embedMailLogo(): void
+    {
+        Event::listen(function (MessageSending $event): void {
+            $message = $event->message;
+
+            if (! $message instanceof Email || ! is_string($html = $message->getHtmlBody())) {
+                return;
+            }
+
+            $path = collect([
+                resource_path('assets/img/mail-logo.jpg'),
+                public_path('images/mail-logo.jpg'),
+            ])->first(fn ($p) => is_file($p));
+
+            if (! $path) {
+                return;
+            }
+
+            try {
+                $url = config('company.mail.logo_url') ?: route('mail.logo');
+            } catch (\Throwable) {
+                return;
+            }
+
+            $needles = array_unique([$url, htmlspecialchars($url, ENT_QUOTES)]);
+
+            if (! collect($needles)->contains(fn ($n) => str_contains($html, $n))) {
+                return;
+            }
+
+            $cid = 'mail-logo@dasformation';
+
+            $message->addPart(
+                (new DataPart(new File($path), 'logo.jpg', 'image/jpeg'))->setContentId($cid)->asInline()
+            );
+            $message->html(str_replace($needles, 'cid:'.$cid, $html), $message->getHtmlCharset() ?? 'utf-8');
+        });
     }
 
     /**
@@ -66,14 +133,12 @@ class AppServiceProvider extends ServiceProvider
             app()->isProduction(),
         );
 
-        Password::defaults(fn (): ?Password => app()->isProduction()
-            ? Password::min(12)
-                ->mixedCase()
-                ->letters()
-                ->numbers()
-                ->symbols()
-                ->uncompromised()
-            : null,
+        // Strong rule in every environment (previously production only, so
+        // local/staging accepted weak passwords). The test suite keeps the
+        // framework default because its fixtures use throwaway passwords.
+        Password::defaults(fn (): ?Password => app()->runningUnitTests()
+            ? null
+            : PasswordPolicy::rule(rejectBreached: app()->isProduction()),
         );
     }
 }

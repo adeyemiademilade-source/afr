@@ -44,7 +44,7 @@ class DigitalMarketingOrderController extends Controller
     public function index(Request $request): Response
     {
         $orders = $this->baseQuery()
-            ->with(['client:id,name', 'advisor.user:id,name', 'service:id,name,price'])
+            ->with(['client:id,name', 'advisor.user:id,name', 'service:id,name,price,service_type_id'])
             // 'completed' is in SUB_STATUSES but also a valid top-level
             // value — routed to the JSON path here anyway since
             // update() always keeps details.sub_status in sync with it,
@@ -86,7 +86,7 @@ class DigitalMarketingOrderController extends Controller
                 ->get(['id', 'user_id', 'title'])
                 ->map(fn ($a) => ['id' => $a->id, 'user' => $a->user, 'title' => $a->title])
                 ->values(),
-            'vendors' => Vendor::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'vendors' => Vendor::assignmentOptions(null, true),
         ]);
     }
 

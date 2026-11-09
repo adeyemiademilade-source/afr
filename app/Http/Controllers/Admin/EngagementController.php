@@ -114,7 +114,7 @@ class EngagementController extends Controller
             'boardEngagements' => $boardEngagements,
             'view' => $view,
             'filters' => $request->only(['status', 'sla_status']),
-            'vendors' => Vendor::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'vendors' => Vendor::assignmentOptions(),
         ]);
     }
 
@@ -216,7 +216,7 @@ class EngagementController extends Controller
                 )
                 : [],
             'advisors' => $this->advisorOptions(),
-            'vendors' => Vendor::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'vendors' => Vendor::assignmentOptions(),
         ]);
     }
 

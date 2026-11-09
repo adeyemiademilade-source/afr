@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Models\Payment;
 use App\Support\OrderPaymentState;
+use App\Support\PaymentCharges;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -62,7 +63,10 @@ trait InitializesPaystackPayment
             }
         }
 
-        $chargeAmount = $amount ?? (float) $payable->amount;
+        // The order's price, then what the customer is actually charged: price +
+        // VAT + (if staff pass it on) Paystack's fee — see PaymentCharges.
+        $charges = PaymentCharges::forCard($amount ?? (float) $payable->amount);
+        $chargeAmount = $charges['total'];
 
         // A card checkout the client opened and walked away from stays
         // 'pending' forever, and used to block every later attempt with
@@ -101,7 +105,7 @@ trait InitializesPaystackPayment
             'client_id' => $payable->client_id,
             'payable_type' => get_class($payable),
             'payable_id' => $payable->id,
-            'amount' => $chargeAmount,
+            ...Payment::chargeColumns($charges),
             'type' => 'full',
             'provider' => 'paystack',
             'status' => 'pending',

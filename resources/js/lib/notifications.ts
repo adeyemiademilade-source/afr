@@ -1,4 +1,4 @@
-import { AlertTriangle, Bell, Briefcase, CalendarClock, FilePlus2, FileCheck2, Inbox, MessageCircle, Package, PhoneCall, Receipt, ShieldCheck, Wallet } from 'lucide-react';
+import { AlertTriangle, Bell, Briefcase, CalendarClock, FilePlus2, FileCheck2, Inbox, MessageCircle, Package, PhoneCall, Receipt, ShieldCheck, Wallet, LifeBuoy } from 'lucide-react';
 import type { ComponentType } from 'react';
 
 export type NotificationData = {
@@ -31,13 +31,21 @@ const DESCRIBE: Record<string, (data: NotificationData) => string> = {
     guest_message_received: (d) => `${d.name}: ${d.preview}`,
     job_assignment_assigned: (d) => `New job assigned: ${d.label}`,
     job_assignment_status_changed: (d) => `${d.label} is now ${d.new_status}`,
+    job_assignment_terms_updated: (d) => `${d.label}: scope or due date was updated`,
     vendor_verification_status_changed: (d) =>
         d.status === 'pending'
-            ? 'Your profile was submitted and is pending review'
-            : d.status === 'rejected'
-              ? `Your profile needs changes${d.verification_notes ? `: ${d.verification_notes}` : ''}`
-              : 'Your profile has been verified',
+            ? 'Your registration was received and is pending review'
+            : d.status === 'under_review'
+              ? 'Your registration is under review'
+              : d.status === 'rejected'
+                ? `Your profile needs changes${d.verification_notes ? `: ${d.verification_notes}` : ''}`
+                : d.status === 'suspended'
+                  ? 'Your vendor profile has been suspended'
+                  : 'Your vendor profile is active — you can now receive assignments',
     vendor_profile_submitted: (d) => `${d.name} submitted their vendor profile for review`,
+    vendor_screening_approved: () => 'Your documents are verified — please accept the partnership agreement',
+    vendor_agreement_accepted: (d) => `${d.name} accepted the partnership agreement and is ready to activate`,
+    job_assignment_response: (d) => d.headline,
     quote_request_submitted: (d) => `${d.name} requested a custom quote (${d.reference})`,
     service_order_unpaid: (d) => `New order ${d.reference} (${d.label}) awaiting payment`,
     engagement_sla_at_risk: (d) => `Engagement ${d.reference} is ${d.status === 'breached' ? 'SLA breached' : 'at risk of missing SLA'}`,
@@ -49,6 +57,14 @@ const DESCRIBE: Record<string, (data: NotificationData) => string> = {
     client_message_received: (d) => `${d.name}${d.case ? ` (${d.case})` : ''}: ${d.preview}`,
     documents_requested: (d) => `${d.headline} (${d.reference})`,
     service_order_status_changed: (d) => `${d.label} ${d.reference} is now ${d.status_label ?? d.new_status}`,
+    ticket_activity: (d) =>
+        d.event === 'created'
+            ? `New ticket ${d.reference}: ${d.subject}`
+            : d.event === 'status'
+              ? `Ticket ${d.reference} is now ${d.status_label}`
+              : d.event === 'assigned'
+                ? `Ticket ${d.reference} was assigned to you`
+                : `${d.author ?? 'Someone'} replied on ${d.reference}: ${d.preview ?? ''}`,
     cac_wallet_low: (d) =>
         `${d.label} wallet is ${Number(d.balance) <= 0 ? 'empty' : 'running low'} (₦${Number(d.balance).toLocaleString()} left)`,
 };
@@ -62,8 +78,12 @@ const ICON: Record<string, ComponentType<{ size?: number; className?: string }>>
     guest_message_received: MessageCircle,
     job_assignment_assigned: Briefcase,
     job_assignment_status_changed: Briefcase,
+    job_assignment_terms_updated: Briefcase,
     vendor_verification_status_changed: ShieldCheck,
     vendor_profile_submitted: ShieldCheck,
+    vendor_screening_approved: ShieldCheck,
+    vendor_agreement_accepted: ShieldCheck,
+    job_assignment_response: Briefcase,
     quote_request_submitted: Inbox,
     service_order_unpaid: Receipt,
     engagement_sla_at_risk: AlertTriangle,
@@ -75,6 +95,7 @@ const ICON: Record<string, ComponentType<{ size?: number; className?: string }>>
     case_message_posted: MessageCircle,
     service_order_status_changed: Package,
     documents_requested: FilePlus2,
+    ticket_activity: LifeBuoy,
     cac_wallet_low: Wallet,
 };
 

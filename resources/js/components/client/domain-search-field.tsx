@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/currency';
 import { useCheckoutCopy } from '@/lib/use-checkout-copy';
 import { useEffect, useState } from 'react';
 import axios from 'axios';
@@ -154,7 +155,7 @@ function DomainSearchFieldInner({
                             />
                             <span className={theme === 'dark' ? 'text-white/80' : 'text-[#0A1F1C]/70'}>
                                 <span className={`font-medium ${theme === 'dark' ? '' : 'text-[#0A1F1C]'}`}>{result.domain}</span> {copy.availableLead}
-                                {result.price ? ` — ₦${result.price}${result.premium ? ` ${copy.premiumNote}` : ''}` : ''}
+                                {result.price ? ` — ${formatMoney(result.price)}${result.premium ? ` ${copy.premiumNote}` : ''}` : ''}
                             </span>
                         </>
                     ) : (

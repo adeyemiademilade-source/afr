@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/currency';
 import { Head, Link, router, useForm } from "@inertiajs/react";
 import { useState } from "react";
 import Modal from "@/components/admin/modal";
@@ -116,7 +117,7 @@ export default function Index({ orders, stats, filters, engagements, packages }:
                   {o.paid ? (
                     <span className="text-[13px] font-semibold text-[#373461]">Paid</span>
                   ) : (
-                    <span className="text-[13px] font-semibold text-[#B3401F]">₦{Number(o.amount).toLocaleString()} due</span>
+                    <span className="text-[13px] font-semibold text-[#B3401F]">{formatMoney(o.amount)} due</span>
                   )}
                 </td>
                 <td data-cell="status" className="px-4 py-3">
@@ -162,7 +163,7 @@ export default function Index({ orders, stats, filters, engagements, packages }:
             <select value={createForm.data.package_id} onChange={(e) => createForm.setData("package_id", e.target.value)} className="input">
               <option value="">Select package…</option>
               {packages.map((p) => (
-                <option key={p.id} value={p.id}>{p.name} — ₦{Number(p.price).toLocaleString()} / {p.billing_cycle}</option>
+                <option key={p.id} value={p.id}>{p.name} — {formatMoney(p.price)} / {p.billing_cycle}</option>
               ))}
             </select>
             {createForm.errors.package_id && <p className="text-[13px] text-[#B3401F]">{createForm.errors.package_id}</p>}

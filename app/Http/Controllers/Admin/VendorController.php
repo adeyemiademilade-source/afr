@@ -11,7 +11,9 @@ use App\Models\JobAssignment;
 use App\Models\ServiceOrder;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Models\ServiceType;
 use App\Models\VendorCategory;
+use App\Models\VendorDocument;
 use App\Models\VendorPayment;
 use App\Models\VendorType;
 use Illuminate\Http\Request;
@@ -64,7 +66,7 @@ class VendorController extends Controller
      */
     public function show(Vendor $vendor): Response
     {
-        $vendor->load(['user:id,name,email', 'verifiedBy:id,name']);
+        $vendor->load(['user:id,name,email', 'verifiedBy:id,name', 'screenedBy:id,name', 'documents', 'serviceTypes']);
 
         $assignments = $vendor->jobAssignments()
             ->with(['payments' => fn ($q) => $q->with('paidBy:id,name')->latest('paid_at')])
@@ -146,10 +148,93 @@ class VendorController extends Controller
         ];
 
         return Inertia::render('admin/vendors/Show', [
-            'vendor' => $vendor,
+            // The relations loaded above ride along on the model; the
+            // onboarding payload below is what the page actually renders
+            // from, so keep the raw pivot rows and the vendor's IP out of it.
+            'vendor' => $vendor->makeHidden(['service_types', 'documents', 'agreement_accepted_ip']),
             'jobs' => $jobs,
             'stats' => $stats,
+            'onboarding' => $this->onboarding($vendor),
         ]);
+    }
+
+    /**
+     * Everything the Onboarding card on admin/vendors/Show.tsx renders:
+     * the step tracker, what is blocking activation, which actions are
+     * valid right now (the page only shows those — the endpoints in
+     * VendorOnboardingController re-check regardless), the picker for
+     * service mapping, and the vendor's supporting documents.
+     */
+    private function onboarding(Vendor $vendor): array
+    {
+        $status = $vendor->verification_status;
+        $mapped = $vendor->serviceTypes->keyBy('id');
+        $approvedCount = $mapped->filter(fn ($t) => $t->pivot->approved_at)->count();
+
+        $blockers = [];
+        if ($status === Vendor::STATUS_UNDER_REVIEW) {
+            if (! $vendor->screening_passed_at) {
+                $blockers[] = 'Approve screening';
+            }
+            if (! $vendor->hasAcceptedAgreement()) {
+                $blockers[] = $vendor->screening_passed_at
+                    ? 'Waiting for the vendor to accept the partnership agreement'
+                    : 'Vendor must accept the partnership agreement (after screening)';
+            }
+            if ($approvedCount === 0) {
+                $blockers[] = 'Map to at least one service category';
+            }
+        }
+
+        return [
+            'steps' => $vendor->onboardingSteps(),
+            'blockers' => $blockers,
+            'can' => [
+                'start_review' => $status === Vendor::STATUS_PENDING,
+                'approve_screening' => $status === Vendor::STATUS_UNDER_REVIEW && ! $vendor->screening_passed_at,
+                'request_changes' => in_array($status, [Vendor::STATUS_PENDING, Vendor::STATUS_UNDER_REVIEW], true),
+                'activate' => $status === Vendor::STATUS_UNDER_REVIEW && $blockers === [],
+                'suspend' => $status === Vendor::STATUS_ACTIVE,
+                'reinstate' => $status === Vendor::STATUS_SUSPENDED,
+                'map_services' => $status !== Vendor::STATUS_REJECTED,
+            ],
+            'screening' => [
+                'passed_at' => $vendor->screening_passed_at,
+                'by' => $vendor->screenedBy?->name,
+            ],
+            'agreement' => [
+                'accepted_at' => $vendor->agreement_accepted_at,
+                'version' => $vendor->agreement_version,
+                'outdated' => $vendor->agreementIsOutdated(),
+            ],
+            'suspension' => [
+                'at' => $vendor->suspended_at,
+                'reason' => $vendor->suspension_reason,
+            ],
+            // Every active category, flagged with where this vendor stands
+            // on it: requested at registration, approved, or neither.
+            'service_types' => ServiceType::query()
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get()
+                ->map(function (ServiceType $type) use ($mapped) {
+                    $row = $mapped->get($type->id);
+
+                    return [
+                        'id' => $type->id,
+                        'name' => $type->name,
+                        'state' => $row ? ($row->pivot->approved_at ? 'approved' : 'requested') : null,
+                    ];
+                })
+                ->values(),
+            'documents' => $vendor->documents->map(fn (VendorDocument $d) => [
+                'id' => $d->id,
+                'name' => $d->original_filename,
+                'size_bytes' => $d->size_bytes,
+                'uploaded_at' => $d->created_at,
+            ])->values(),
+        ];
     }
 
     /**
@@ -323,37 +408,32 @@ class VendorController extends Controller
     }
 
     /**
-     * Approves the vendor's currently-submitted profile — clears any
-     * prior rejection note and records who/when. Once verified, this
-     * vendor can be assigned work (see JobAssignmentController::store's
-     * guard).
-     */
-    public function verify(Vendor $vendor)
-    {
-        $vendor->update([
-            'verification_status' => 'verified',
-            'verification_notes' => null,
-            'verified_at' => now(),
-            'verified_by' => auth()->id(),
-        ]);
-
-        return back()->with('status', "{$vendor->name} verified.");
-    }
-
-    /**
-     * Sends the profile back to the vendor with feedback on what to
-     * fix — shown on their own /admin/my-profile page. Clears any prior
-     * verification; they'll need to resubmit and be reviewed again.
+     * Sends the registration back to the vendor with feedback on what to
+     * fix — shown on their own /admin/my-profile page. Only valid while it
+     * is pending or under review (to take an ACTIVE vendor out of the
+     * assignable pool use suspend instead); they'll need to resubmit and be
+     * reviewed again.
      */
     public function reject(Request $request, Vendor $vendor)
     {
+        abort_unless(
+            in_array($vendor->verification_status, [Vendor::STATUS_PENDING, Vendor::STATUS_UNDER_REVIEW], true),
+            422,
+            'Changes can only be requested while a registration is pending or under review.'
+        );
+
         $validated = $request->validate([
             'verification_notes' => ['required', 'string', 'max:2000'],
         ]);
 
+        // Screening is voided too: whatever the vendor changes needs
+        // checking again before they can be activated.
         $vendor->update([
-            'verification_status' => 'rejected',
+            'verification_status' => Vendor::STATUS_REJECTED,
             'verification_notes' => $validated['verification_notes'],
+            'under_review_at' => null,
+            'screening_passed_at' => null,
+            'screened_by' => null,
             'verified_at' => null,
             'verified_by' => null,
         ]);

@@ -170,6 +170,7 @@ export default function Profile({
     const { auth, profileCompletion } = usePage<{
         profileCompletion?: ProfileCompletion | null;
     }>().props;
+    const [emailChanged, setEmailChanged] = useState(false);
     const user = auth.user;
 
     return (
@@ -225,7 +226,24 @@ export default function Profile({
                                     autoComplete="email"
                                     placeholder="Email address"
                                     error={errors.email}
+                                    onChange={(e) =>
+                                        setEmailChanged(
+                                            e.target.value.trim().toLowerCase() !==
+                                                String(user.email).toLowerCase(),
+                                        )
+                                    }
                                 />
+                                {emailChanged && !user.google_linked && (
+                                    <Field
+                                        label="Current password"
+                                        name="current_password"
+                                        type="password"
+                                        autoComplete="current-password"
+                                        placeholder="Required to change your email"
+                                        className="sm:col-span-2"
+                                        error={errors.current_password}
+                                    />
+                                )}
                                 <Field
                                     label="Phone number"
                                     name="phone"

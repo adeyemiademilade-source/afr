@@ -116,7 +116,7 @@ class ServiceController extends Controller
             // dropdown lists this service under. Blank = not in that tree.
             'service_group_id' => ['nullable', 'exists:service_groups,id'],
             'group_sort_order' => ['nullable', 'integer', 'min:0'],
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255', $this->uniqueSlugRule()],
             // Stored as a lucide-react icon name (e.g. "Palette") — not
             // validated against the actual icon library here, same
             // "trust the input, degrade gracefully" stance as
@@ -180,7 +180,7 @@ class ServiceController extends Controller
             'service_type_id' => ['nullable', 'exists:service_types,id'],
             'service_group_id' => ['nullable', 'exists:service_groups,id'],
             'group_sort_order' => ['nullable', 'integer', 'min:0'],
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'name' => ['sometimes', 'required', 'string', 'max:255', $this->uniqueSlugRule($service)],
             'icon' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'detailed_description' => ['nullable', 'string'],
@@ -191,7 +191,9 @@ class ServiceController extends Controller
             'sort_order' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        if (isset($validated['name'])) {
+        // Only re-derive the slug when the name really changed, so saving
+        // other fields never touches a slug that links/intake forms rely on.
+        if (isset($validated['name']) && $validated['name'] !== $service->name) {
             $validated['slug'] = Str::slug($validated['name']);
         }
 
@@ -237,6 +239,30 @@ class ServiceController extends Controller
         $service->update(['is_active' => ! $service->is_active]);
 
         return back();
+    }
+
+    /**
+     * The name becomes the slug, and services.slug is unique across ALL rows
+     * including soft-deleted ones, so a name whose slug is already taken
+     * (even by a deleted service) must fail validation instead of hitting
+     * the database constraint.
+     */
+    private function uniqueSlugRule(?Service $ignore = null): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($ignore) {
+            $slug = Str::slug((string) $value);
+
+            $taken = Service::withTrashed()
+                ->where('slug', $slug)
+                ->when($ignore, fn ($q) => $q->where('id', '!=', $ignore->id))
+                ->first();
+
+            if ($taken) {
+                $fail($taken->trashed()
+                    ? 'A deleted service already uses this name. Restore it or choose a different name.'
+                    : 'Another service already uses this name.');
+            }
+        };
     }
 
     private function nextReference(): string

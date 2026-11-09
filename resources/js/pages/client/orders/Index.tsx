@@ -137,7 +137,9 @@ function ServiceList({ id, services }: { id: string; services: ServiceLine[] }) 
   );
 }
 
-export default function Index({ orders }: { orders: any }) {
+type PendingInvoice = { reference: string; total: number; expires_at: string | null; url: string };
+
+export default function Index({ orders, pending_invoices = [] }: { orders: any; pending_invoices?: PendingInvoice[] }) {
   const { errors } = usePage().props as { errors?: Record<string, string> };
   // Which rows are open — every order starts collapsed.
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -176,6 +178,29 @@ export default function Index({ orders }: { orders: any }) {
           back here with errors.payment. */}
       {errors?.payment && (
         <p className="mb-4 rounded-lg bg-[#FBEEE9] px-3 py-2 text-[12.5px] text-[#B3401F]">{errors.payment}</p>
+      )}
+
+      {/* Invoices we've sent for a quote request and that are waiting to be paid. */}
+      {pending_invoices.length > 0 && (
+        <div className="mb-4 space-y-2">
+          {pending_invoices.map((invoice) => (
+            <div
+              key={invoice.reference}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#373461]/20 bg-[#373461]/5 px-3 py-2.5"
+            >
+              <p className="text-[12.5px] text-[#0A1F1C] md:text-[13px]">
+                <span className="font-semibold">Invoice {invoice.reference}</span> for {formatNaira(invoice.total)} is waiting for payment
+                {invoice.expires_at ? ` (valid until ${invoice.expires_at})` : ""}.
+              </p>
+              <a
+                href={invoice.url}
+                className="inline-flex shrink-0 items-center rounded-lg bg-[#373461] px-3 py-1.5 text-[12px] font-semibold text-white md:text-[12.5px]"
+              >
+                View &amp; pay
+              </a>
+            </div>
+          ))}
+        </div>
       )}
 
       {pageKeys.length > 0 && (

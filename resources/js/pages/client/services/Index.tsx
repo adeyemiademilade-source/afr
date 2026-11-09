@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/currency';
 import { Head, Link } from "@inertiajs/react";
 import { Search } from "lucide-react";
 import { ViewLink } from "@/components/client/status-icon";
@@ -52,7 +53,7 @@ export default function Index({ orders }: { orders: any }) {
                   ) : o.amount == null ? (
                     <span className="text-[12px] font-semibold text-[#8A6D1D]">Awaiting quote</span>
                   ) : (
-                    <span className="text-[12px] font-semibold text-[#B3401F]">₦{Number(o.amount).toLocaleString()} due</span>
+                    <span className="text-[12px] font-semibold text-[#B3401F]">{formatMoney(o.amount)} due</span>
                   )}
                 </td>
                 <td data-cell="status" className="px-4 py-3 capitalize">{o.status.replace(/_/g, " ")}</td>

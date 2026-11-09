@@ -43,6 +43,8 @@ use Inertia\Response;
  */
 class VendorJobController extends Controller
 {
+    use \App\Http\Controllers\Concerns\ServesStoredFiles;
+
     public function index(Request $request): Response
     {
         $vendor = $request->user()->vendor;
@@ -73,6 +75,13 @@ class VendorJobController extends Controller
             'job' => [
                 'id' => $jobAssignment->id,
                 'status' => $jobAssignment->status,
+                // The scope/timeline being accepted, and the vendor's answer
+                // — see respond().
+                'acceptance_status' => $jobAssignment->acceptance_status ?: 'accepted',
+                'responded_at' => $jobAssignment->responded_at,
+                'decline_reason' => $jobAssignment->decline_reason,
+                'due_at' => $jobAssignment->due_at?->toDateString(),
+                'scope_notes' => $jobAssignment->scope_notes,
                 'progress_notes' => $jobAssignment->progress_notes,
                 'quoted_amount' => $jobAssignment->quoted_amount,
                 'quote_notes' => $jobAssignment->quote_notes,
@@ -120,9 +129,59 @@ class VendorJobController extends Controller
         ]);
     }
 
+    /**
+     * Step 5: "Vendor accepts the assignment — confirms availability and
+     * accepts the agreed scope and delivery timeline." A new assignment
+     * starts as 'pending'; the vendor accepts or declines it exactly once.
+     * Accepting unlocks progress, files, reports and the invoice; declining
+     * tells whoever assigned it (JobAssignmentObserver) so it can be given to
+     * someone else. A decline needs a reason — admin has to act on it.
+     *
+     * Route: PATCH my-jobs/{jobAssignment}/respond (role:vendor)
+     */
+    public function respond(Request $request, JobAssignment $jobAssignment): RedirectResponse
+    {
+        $this->authorizeOwnership($request, $jobAssignment);
+
+        abort_unless(
+            $jobAssignment->acceptance_status === 'pending',
+            422,
+            'You have already responded to this assignment.'
+        );
+
+        $validated = $request->validate([
+            'response' => ['required', Rule::in(['accepted', 'declined'])],
+            'decline_reason' => ['required_if:response,declined', 'nullable', 'string', 'max:2000'],
+        ]);
+
+        $declined = $validated['response'] === 'declined';
+
+        $jobAssignment->update([
+            'acceptance_status' => $validated['response'],
+            'responded_at' => now(),
+            'decline_reason' => $declined ? $validated['decline_reason'] : null,
+        ]);
+
+        return back()->with('status', $declined ? 'Assignment declined.' : 'Assignment accepted.');
+    }
+
+    /**
+     * Work on a job only starts once the vendor has accepted it. Legacy
+     * assignments (acceptance_status defaults to 'accepted') are unaffected.
+     */
+    private function requireAccepted(JobAssignment $jobAssignment): void
+    {
+        abort_unless(
+            ($jobAssignment->acceptance_status ?: 'accepted') === 'accepted',
+            422,
+            'Accept this assignment before working on it.'
+        );
+    }
+
     public function updateProgress(Request $request, JobAssignment $jobAssignment): RedirectResponse
     {
         $this->authorizeOwnership($request, $jobAssignment);
+        $this->requireAccepted($jobAssignment);
 
         $validated = $request->validate([
             'status' => ['required', Rule::in(JobAssignment::STATUSES)],
@@ -148,10 +207,11 @@ class VendorJobController extends Controller
     public function uploadFile(Request $request, JobAssignment $jobAssignment): RedirectResponse
     {
         $this->authorizeOwnership($request, $jobAssignment);
+        $this->requireAccepted($jobAssignment);
 
         $validated = $request->validate([
             'title' => ['nullable', 'string', 'max:255'],
-            'file' => ['required', 'file', 'max:20480'], // 20 MB
+            'file' => ['required', 'file', 'max:20480', 'mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png,zip'], // 20 MB
         ]);
 
         $path = $request->file('file')->store('vendor-deliverables', 'local');
@@ -175,11 +235,7 @@ class VendorJobController extends Controller
 
         abort_unless($file->job_assignment_id === $jobAssignment->id, 404);
 
-        return Storage::disk('local')->response(
-            $file->file_path,
-            $file->original_filename,
-            ['Content-Type' => $file->mime_type]
-        );
+        return $this->serveStoredFile($file->file_path, $file->original_filename, $file->mime_type);
     }
 
     /**
@@ -190,6 +246,7 @@ class VendorJobController extends Controller
     public function submitReport(Request $request, JobAssignment $jobAssignment): RedirectResponse
     {
         $this->authorizeOwnership($request, $jobAssignment);
+        $this->requireAccepted($jobAssignment);
 
         $validated = $request->validate([
             'content' => ['required', 'string', 'max:10000'],
@@ -226,6 +283,7 @@ class VendorJobController extends Controller
     public function submitQuote(Request $request, JobAssignment $jobAssignment): RedirectResponse
     {
         $this->authorizeOwnership($request, $jobAssignment);
+        $this->requireAccepted($jobAssignment);
 
         abort_if(
             $jobAssignment->quote_status === 'approved',
@@ -283,11 +341,7 @@ class VendorJobController extends Controller
             403
         );
 
-        return Storage::disk('local')->response(
-            $document->file_path,
-            $document->original_filename,
-            ['Content-Type' => $document->mime_type]
-        );
+        return $this->serveStoredFile($document->file_path, $document->original_filename, $document->mime_type);
     }
 
     /**

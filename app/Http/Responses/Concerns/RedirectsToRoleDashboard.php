@@ -58,10 +58,13 @@ trait RedirectsToRoleDashboard
      */
     protected function isSafeLocalPath(?string $path): bool
     {
-        return $path
-            && str_starts_with($path, '/')
-            && ! str_starts_with($path, '//')
-            && ! str_contains($path, '://');
+        // Browsers treat a backslash as a slash and silently drop tabs and
+        // newlines inside a URL, so "/\\evil.com" and "/<tab>/evil.com" both
+        // become "//evil.com". Only a plain absolute path is accepted.
+        return is_string($path)
+            && $path !== ''
+            && ! str_contains($path, '://')
+            && preg_match('#^/(?![/\\\\])[^\x00-\x1f\x7f\\\\]*$#', $path) === 1;
     }
 
     protected function dashboardRouteFor($user): string

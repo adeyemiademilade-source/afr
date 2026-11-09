@@ -28,7 +28,11 @@ class OrderPaymentState
     public const PAYABLE = 'payable';
 
     /**
-     * @return array{state: string, can_pay: bool, amount: mixed, last_failed: bool, bank: ?array}
+     * `charges` is what will actually be asked (price + VAT [+ gateway fee on
+     * card]); null while the order has no price. `amount` stays the order's own
+     * price.
+     *
+     * @return array{state: string, can_pay: bool, amount: mixed, charges: ?array, last_failed: bool, bank: ?array}
      */
     public static function for(Model $payable): array
     {
@@ -54,6 +58,9 @@ class OrderPaymentState
             'state' => $state,
             'can_pay' => in_array($state, [self::PAYABLE, self::PROCESSING], true),
             'amount' => $payable->amount,
+            'charges' => $payable->amount !== null && (float) $payable->amount > 0
+                ? ['card' => PaymentCharges::forCard($payable->amount), 'transfer' => PaymentCharges::forTransfer($payable->amount)]
+                : null,
             'last_failed' => $state === self::PAYABLE && $payments->first()?->status === 'failed',
             'bank' => self::bankDetails(),
         ];

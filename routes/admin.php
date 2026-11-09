@@ -22,22 +22,27 @@ use App\Http\Controllers\Admin\DomainNameSearchController;
 use App\Http\Controllers\Admin\EngagementController;
 use App\Http\Controllers\Admin\HostingServiceController;
 use App\Http\Controllers\Admin\KycVerificationController;
+use App\Http\Controllers\Admin\TicketController;
+use App\Http\Controllers\Admin\TicketDepartmentController;
 use App\Http\Controllers\Admin\LocationController;
 use App\Http\Controllers\Admin\PackageController;
 use App\Http\Controllers\Admin\PackageServiceController;
 use App\Http\Controllers\Admin\OrderCommentController;
 use App\Http\Controllers\Admin\PaymentController;
+use App\Http\Controllers\Admin\QuoteInvoiceController;
 use App\Http\Controllers\Admin\QuoteRequestController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\ServiceTypeController;
 use App\Http\Controllers\Admin\ModulePermissionController;
 use App\Http\Controllers\Admin\VirtualAddressOrderController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\VendorAgreementController;
 use App\Http\Controllers\Admin\VendorController;
 use App\Http\Controllers\Admin\VendorDashboardController;
 use App\Http\Controllers\Admin\VendorEarningsController;
 use App\Http\Controllers\Admin\JobAssignmentController;
 use App\Http\Controllers\Admin\VendorJobController;
+use App\Http\Controllers\Admin\VendorOnboardingController;
 use App\Http\Controllers\Admin\VendorProfileController;
 use App\Http\Controllers\Admin\VendorPaymentController;
 use App\Http\Controllers\Admin\VendorChatController;
@@ -165,9 +170,31 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::get('vendors/{vendor}/document', [VendorController::class, 'document'])
             ->middleware('module:vendors')
             ->name('vendors.document');
-        Route::patch('vendors/{vendor}/verify', [VendorController::class, 'verify'])
+        // Onboarding workflow (Vendor_Onboarding_Workflow.docx): review ->
+        // screening -> (vendor accepts the agreement) -> service mapping ->
+        // activation, plus suspend/reinstate. 'reject' below is "request
+        // changes". Replaces the old one-click vendors.verify.
+        Route::patch('vendors/{vendor}/start-review', [VendorOnboardingController::class, 'startReview'])
             ->middleware('module:vendors')
-            ->name('vendors.verify');
+            ->name('vendors.start-review');
+        Route::patch('vendors/{vendor}/approve-screening', [VendorOnboardingController::class, 'approveScreening'])
+            ->middleware('module:vendors')
+            ->name('vendors.approve-screening');
+        Route::put('vendors/{vendor}/services', [VendorOnboardingController::class, 'mapServices'])
+            ->middleware('module:vendors')
+            ->name('vendors.services.map');
+        Route::patch('vendors/{vendor}/activate', [VendorOnboardingController::class, 'activate'])
+            ->middleware('module:vendors')
+            ->name('vendors.activate');
+        Route::patch('vendors/{vendor}/suspend', [VendorOnboardingController::class, 'suspend'])
+            ->middleware('module:vendors')
+            ->name('vendors.suspend');
+        Route::patch('vendors/{vendor}/reinstate', [VendorOnboardingController::class, 'reinstate'])
+            ->middleware('module:vendors')
+            ->name('vendors.reinstate');
+        Route::get('vendors/{vendor}/documents/{document}', [VendorOnboardingController::class, 'document'])
+            ->middleware('module:vendors')
+            ->name('vendors.documents.show');
         Route::patch('vendors/{vendor}/reject', [VendorController::class, 'reject'])
             ->middleware('module:vendors')
             ->name('vendors.reject');
@@ -308,6 +335,10 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::patch('payments/{payment}/confirm', [PaymentController::class, 'confirm'])
             ->middleware('module:payments')
             ->name('payments.confirm');
+        // VAT % and payment-gateway fee policy (admin role only — checked in the action).
+        Route::patch('payments-settings/charges', [PaymentController::class, 'updateCharges'])
+            ->middleware('module:payments')
+            ->name('payments.update-charges');
         // Refund a successful payment — flips the payment (and the order it
         // paid) to "refunded". Same module gate as confirming one.
         Route::patch('payments/{payment}/refund', [PaymentController::class, 'refund'])
@@ -403,6 +434,30 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
             ->middleware('module:kyc-verifications')
             ->name('kyc-verifications.record-tin');
 
+        // Support tickets — the department side of the client portal's
+        // customer-service tickets. Open to admin, staff and advisors through
+        // the 'tickets' module; what each can see is scoped by department in
+        // the controller (Ticket::scopeVisibleTo). Department set-up (who
+        // works which queue, shared inbox) is admin-only, checked there.
+        Route::get('tickets', [TicketController::class, 'index'])
+            ->middleware('module:tickets')
+            ->name('tickets.index');
+        Route::get('tickets/{ticket}', [TicketController::class, 'show'])
+            ->middleware('module:tickets')
+            ->name('tickets.show');
+        Route::get('tickets/{ticket}/attachments/{attachment}', [TicketController::class, 'attachment'])
+            ->middleware('module:tickets')
+            ->name('tickets.attachments.show');
+        Route::post('tickets/{ticket}/messages', [TicketController::class, 'reply'])
+            ->middleware(['module:tickets', 'throttle:60,1'])
+            ->name('tickets.reply');
+        Route::patch('tickets/{ticket}', [TicketController::class, 'update'])
+            ->middleware('module:tickets')
+            ->name('tickets.update');
+        Route::patch('ticket-departments/{department}', [TicketDepartmentController::class, 'update'])
+            ->middleware('module:tickets')
+            ->name('tickets.departments.update');
+
         // Domain name searches — same idea as CAC name searches above,
         // but over Namecheap/SmartWeb availability checks run from the
         // welcome page and the client order wizard's domain-search step.
@@ -451,6 +506,20 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::patch('quote-requests/{quoteRequest}', [QuoteRequestController::class, 'updateStatus'])
             ->middleware('module:quote-requests')
             ->name('quote-requests.update-status');
+
+        // Raise a priced invoice for a quote request, resend it, or cancel
+        // it — see Admin\QuoteInvoiceController. Same module gate as the
+        // quote requests themselves, so whoever can work a request (admin or
+        // staff) can invoice it.
+        Route::post('quote-requests/{quoteRequest}/invoices', [QuoteInvoiceController::class, 'store'])
+            ->middleware('module:quote-requests')
+            ->name('quote-requests.invoices.store');
+        Route::post('quote-invoices/{quoteInvoice}/resend', [QuoteInvoiceController::class, 'resend'])
+            ->middleware('module:quote-requests')
+            ->name('quote-invoices.resend');
+        Route::patch('quote-invoices/{quoteInvoice}/cancel', [QuoteInvoiceController::class, 'cancel'])
+            ->middleware('module:quote-requests')
+            ->name('quote-invoices.cancel');
 
         // "Book a call" / "Speak to an advisor" requests submitted from
         // the marketing site -- see CallBookingController's doc comment for
@@ -601,6 +670,10 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::post('job-assignments', [JobAssignmentController::class, 'store'])
             ->middleware('role:admin,staff')
             ->name('job-assignments.store');
+        // Edit the scope / due date of an existing assignment.
+        Route::patch('job-assignments/{jobAssignment}', [JobAssignmentController::class, 'update'])
+            ->middleware('role:admin,staff')
+            ->name('job-assignments.update');
         Route::patch('job-assignments/{jobAssignment}/status', [JobAssignmentController::class, 'updateStatus'])
             ->middleware('role:admin,staff')
             ->name('job-assignments.update-status');
@@ -666,6 +739,11 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::get('my-jobs/{jobAssignment}', [VendorJobController::class, 'show'])
             ->middleware('role:vendor')
             ->name('vendor.jobs.show');
+        // Accept or decline a new assignment (scope + timeline) — step 5
+        // of the onboarding workflow. Work can't start until accepted.
+        Route::patch('my-jobs/{jobAssignment}/respond', [VendorJobController::class, 'respond'])
+            ->middleware('role:vendor')
+            ->name('vendor.jobs.respond');
         Route::patch('my-jobs/{jobAssignment}/progress', [VendorJobController::class, 'updateProgress'])
             ->middleware('role:vendor')
             ->name('vendor.jobs.update-progress');
@@ -757,6 +835,14 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::post('my-cases/orders/{serviceOrder}/discussion', [CaseDiscussionController::class, 'storeForOrder'])
             ->middleware('role:agent')
             ->name('advisor.cases.orders.discussion.store');
+        // Advisor replies in the threads the client started on a filing's
+        // answers/documents (and, for the case owner, the case's own).
+        Route::post('my-cases/{engagement}/comments', [AdvisorCaseController::class, 'commentOnCase'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.comments.store');
+        Route::post('my-cases/orders/{serviceOrder}/comments', [AdvisorCaseController::class, 'commentOnOrder'])
+            ->middleware('role:agent')
+            ->name('advisor.cases.orders.comments.store');
 
         // Advisor's own view of the "Book a call" requests admin assigned
         // to them (see AdvisorCallController). Deliberately role:agent
@@ -784,6 +870,16 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::post('my-profile', [VendorProfileController::class, 'update'])
             ->middleware('role:vendor')
             ->name('vendor.profile.update');
+
+        // Step 3 of vendor onboarding: the partnership agreement (service
+        // standards, commercial terms, confidentiality). Opens once
+        // screening has passed — see VendorAgreementController.
+        Route::get('my-agreement', [VendorAgreementController::class, 'show'])
+            ->middleware('role:vendor')
+            ->name('vendor.agreement.show');
+        Route::post('my-agreement', [VendorAgreementController::class, 'accept'])
+            ->middleware('role:vendor')
+            ->name('vendor.agreement.accept');
 
         // Advisor's own profile — title, department, location, bio,
         // photo. Self-service completion after admin invites them (see

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CacNameSearch;
 use App\Models\Document;
 use App\Models\Engagement;
+use App\Models\QuoteInvoice;
 use App\Models\Service;
 use App\Models\ServiceOrder;
 use App\Services\PaystackService;
@@ -160,6 +161,24 @@ class ServiceOrderController extends Controller
 
         return Inertia::render('client/orders/Index', [
             'orders' => $keys,
+            // Invoices staff raised for this client's quote requests that
+            // still await payment — so someone who lost the email can find
+            // the link. Matched by client or by the account's email, the
+            // same rule QuoteInvoice::canBePaidBy() applies when paying.
+            'pending_invoices' => QuoteInvoice::query()
+                ->where('status', QuoteInvoice::STATUS_SENT)
+                ->where(fn ($q) => $q->where('client_id', $client->id)
+                    ->orWhereRaw('lower(email) = ?', [mb_strtolower($request->user()->email)]))
+                ->where(fn ($q) => $q->whereNull('expires_at')->orWhereDate('expires_at', '>=', today()))
+                ->latest('id')
+                ->get()
+                ->map(fn (QuoteInvoice $invoice) => [
+                    'reference' => $invoice->reference,
+                    'total' => (float) $invoice->total,
+                    'expires_at' => $invoice->expires_at?->toDateString(),
+                    'url' => $invoice->url,
+                ])
+                ->values(),
         ]);
     }
 

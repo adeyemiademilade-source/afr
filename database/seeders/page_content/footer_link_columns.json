@@ -110,6 +110,14 @@
         "href": "/blog"
       },
       {
+        "label": "Knowledge Base",
+        "href": "/knowledge-base"
+      },
+      {
+        "label": "Become a Vendor",
+        "href": "/become-a-vendor"
+      },
+      {
         "label": "Contact Us",
         "href": "/contacts"
       }

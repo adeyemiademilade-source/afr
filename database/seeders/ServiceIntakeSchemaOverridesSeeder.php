@@ -69,12 +69,14 @@ class ServiceIntakeSchemaOverridesSeeder extends Seeder
                 'questions' => [
                     // The only question this service asks beyond the
                     // domain-search step itself — an upsell into one of
-                    // the hosting tiers (see ServiceSeeder's hosting-tiers
-                    // block) once a domain's actually been found/chosen.
-                    // Answering with one of the three tiers auto-creates
+                    // the hosting tiers (the four "... Web Hosting (Yearly)"
+                    // services in the catalogue; each option must be exactly
+                    // a service name, since the order is looked up by name)
+                    // once a domain's actually been found/chosen.
+                    // Answering with one of the tiers auto-creates
                     // a companion hosting order for the registered
                     // domain — see Client\ServiceOrderController::store().
-                    ['key' => 'hosting_package', 'label' => 'Add hosting to this domain?', 'type' => 'select', 'options' => ['No, just the domain', 'Basic Hosting', 'Standard Hosting', 'Business Hosting']],
+                    ['key' => 'hosting_package', 'label' => 'Add hosting to this domain?', 'type' => 'select', 'options' => ['No, just the domain', 'Starter Web Hosting (Yearly)', 'Basic Web Hosting (Yearly)', 'Standard Web Hosting (Yearly)', 'Business Web Hosting (Yearly)']],
                 ],
                 'required_documents' => [],
             ],

@@ -94,6 +94,11 @@ class MyOrdersPaginationTest extends AdvisorPortalTestCase
         // Twenty more, all OLDER — page one still shows the same ten rows.
         $this->seedOrders($client, 20, now()->subYear());
 
+        // Seeding creates services, which clears the shared catalogue cache;
+        // the first request afterwards refills it. Warm up again so only the
+        // order list's own cost is compared.
+        $this->queriesFor($client);
+
         $this->assertSame($before, $this->queriesFor($client));
     }
 

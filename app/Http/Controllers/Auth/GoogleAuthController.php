@@ -67,28 +67,46 @@ class GoogleAuthController extends Controller
                 ->with('status', 'Something went wrong signing in with Google. Please try again, or use your email and password.');
         }
 
+        $email = $googleUser->getEmail();
+        $raw = is_array($googleUser->user ?? null) ? $googleUser->user : [];
+        $emailVerifiedByGoogle = filter_var(
+            $raw['email_verified'] ?? $raw['verified_email'] ?? false,
+            FILTER_VALIDATE_BOOLEAN
+        );
+
         $user = User::where('google_id', $googleUser->getId())->first();
 
         if (! $user) {
+            // Linking or creating an account trusts the email Google hands
+            // back, so Google must say it has verified that address.
+            if (! $email || ! $emailVerifiedByGoogle) {
+                return redirect()->route('login')
+                    ->with('status', 'Your Google email address is not verified, so we could not sign you in with it. Please use your email and password instead.');
+            }
+
             // Not linked yet — but if the Google email already matches an
             // existing email/password account, link this Google id to it
-            // instead of creating a duplicate account. Google verifies
-            // the email addresses it hands back, so trusting the match
-            // here (without asking for the existing password) is the same
-            // trust boundary every "sign in with Google" implementation
-            // relies on.
-            $user = User::where('email', $googleUser->getEmail())->first();
+            // instead of creating a duplicate account.
+            $user = User::where('email', $email)->first();
 
             if ($user) {
+                // Pre-hijack guard: an account that never verified its email
+                // may have been registered by someone who does not own the
+                // address, and so knows its password. Google has now proven
+                // the real owner, so cut off whoever set that password.
+                if (! $user->hasVerifiedEmail()) {
+                    $this->revokeUnverifiedCredentials($user);
+                }
+
                 $user->forceFill(['google_id' => $googleUser->getId()])->save();
             }
         }
 
         if (! $user) {
-            $user = DB::transaction(function () use ($googleUser) {
+            $user = DB::transaction(function () use ($googleUser, $email) {
                 $newUser = User::create([
                     'name' => $googleUser->getName() ?: $googleUser->getNickname() ?: 'Google User',
-                    'email' => $googleUser->getEmail(),
+                    'email' => $email,
                     'google_id' => $googleUser->getId(),
                     // No password was ever set — a random hash, same as
                     // any other account, just one nobody knows and this
@@ -129,6 +147,17 @@ class GoogleAuthController extends Controller
                 ->with('status', 'This account has been disabled. Contact an administrator.');
         }
 
+        // Never let Google sign-in step around a second factor: hand the
+        // person to Fortify's own two-factor challenge instead.
+        if ($user->two_factor_confirmed_at !== null) {
+            $request->session()->put([
+                'login.id' => $user->getKey(),
+                'login.remember' => false,
+            ]);
+
+            return redirect()->route('two-factor.login');
+        }
+
         Auth::login($user, remember: true);
         $request->session()->regenerate();
 
@@ -139,5 +168,23 @@ class GoogleAuthController extends Controller
         }
 
         return redirect()->route($this->dashboardRouteFor($user));
+    }
+
+    /**
+     * Invalidates the password and every session of an account whose email
+     * was never verified, before a Google sign-in claims it.
+     */
+    private function revokeUnverifiedCredentials(User $user): void
+    {
+        $user->forceFill([
+            'password' => Hash::make(Str::random(40)),
+            'remember_token' => Str::random(60),
+        ])->save();
+
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))
+                ->where('user_id', $user->getKey())
+                ->delete();
+        }
     }
 }

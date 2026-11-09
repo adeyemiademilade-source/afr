@@ -205,6 +205,18 @@
                             <td class="muted">Subtotal</td>
                             <td class="right">{!! $money($subtotal) !!}</td>
                         </tr>
+                        @if ((float) $payment->vat_amount > 0)
+                            <tr class="t-row">
+                                <td class="muted">VAT ({{ rtrim(rtrim(number_format((float) $payment->vat_rate, 2), '0'), '.') }}%)</td>
+                                <td class="right">{!! $money($payment->vat_amount) !!}</td>
+                            </tr>
+                        @endif
+                        @if ((float) $payment->gateway_fee > 0)
+                            <tr class="t-row">
+                                <td class="muted">Card processing fee</td>
+                                <td class="right">{!! $money($payment->gateway_fee) !!}</td>
+                            </tr>
+                        @endif
                         <tr><td colspan="2" style="height: 6px; border-bottom: 1px solid #e6e6ef;"></td></tr>
                         <tr><td colspan="2" style="height: 8px;"></td></tr>
                         <tr class="t-total">

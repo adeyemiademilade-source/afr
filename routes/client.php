@@ -4,6 +4,7 @@ use App\Http\Controllers\Client\DashboardController;
 use App\Http\Controllers\Client\CartController;
 use App\Http\Controllers\Client\EngagementController as BusinessRegistrationController;
 use App\Http\Controllers\Client\PaymentController;
+use App\Http\Controllers\Client\QuoteInvoiceController;
 use App\Http\Controllers\Client\PaystackPaymentController;
 use App\Http\Controllers\Client\InvoiceController;
 use App\Http\Controllers\Client\ServiceOrderController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Client\DocumentController;
 use App\Http\Controllers\Client\AdvisorController;
 use App\Http\Controllers\Client\MessageController;
 use App\Http\Controllers\Client\OrderCommentController;
+use App\Http\Controllers\Client\TicketController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -31,6 +33,15 @@ Route::middleware(['auth', 'verified', 'role:client'])
         Route::post('cart/checkout', [CartController::class, 'checkout'])
             ->middleware('throttle:portal-order')
             ->name('cart.checkout');
+
+        // Pay a quote invoice staff raised for the client's quote request —
+        // see Client\QuoteInvoiceController. The invoice itself is the public
+        // page /invoices/{token}, which posts here once the sender is logged
+        // in and verified; the payment then returns to My Orders.
+        Route::post('quote-invoices/{token}/pay', [QuoteInvoiceController::class, 'pay'])
+            ->where('token', '[A-Za-z0-9]{48}')
+            ->middleware('throttle:portal-order')
+            ->name('quote-invoices.pay');
 
         // Post-payment intake collection for a cart checkout — see
         // CartController::intake()'s doc comment. PaystackPaymentController
@@ -170,6 +181,31 @@ Route::middleware(['auth', 'verified', 'role:client'])
             ->name('services.comments.store');
         Route::delete('services/comments/{comment}', [OrderCommentController::class, 'destroy'])
             ->name('services.comments.destroy');
+
+        // Customer-service tickets: pick a department, send a report, follow
+        // the thread. Every message either side writes is also emailed to the
+        // other (see App\Support\Tickets). `support/create` is registered
+        // before `support/{ticket}` so it isn't read as a ticket id.
+        Route::get('support', [TicketController::class, 'index'])
+            ->name('support.index');
+        Route::get('support/create', [TicketController::class, 'create'])
+            ->name('support.create');
+        Route::post('support', [TicketController::class, 'store'])
+            ->middleware('throttle:portal-write')
+            ->name('support.store');
+        Route::get('support/{ticket}', [TicketController::class, 'show'])
+            ->name('support.show');
+        Route::get('support/{ticket}/attachments/{attachment}', [TicketController::class, 'attachment'])
+            ->name('support.attachments.show');
+        Route::post('support/{ticket}/messages', [TicketController::class, 'reply'])
+            ->middleware('throttle:portal-write')
+            ->name('support.reply');
+        Route::patch('support/{ticket}/close', [TicketController::class, 'close'])
+            ->middleware('throttle:portal-write')
+            ->name('support.close');
+        Route::patch('support/{ticket}/reopen', [TicketController::class, 'reopen'])
+            ->middleware('throttle:portal-write')
+            ->name('support.reopen');
 
         Route::get('advisor', [AdvisorController::class, 'show'])
             ->name('advisor.show');

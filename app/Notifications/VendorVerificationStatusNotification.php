@@ -34,9 +34,11 @@ class VendorVerificationStatusNotification extends Notification implements Shoul
     private function headline(): string
     {
         return match ($this->vendor->verification_status) {
-            'verified' => 'Your vendor profile has been verified',
+            'active' => 'Your vendor profile is now active',
+            'under_review' => 'Your vendor registration is under review',
+            'suspended' => 'Your vendor profile has been suspended',
             'rejected' => 'Your vendor profile was not approved',
-            default => 'Your vendor profile is awaiting review',
+            default => 'Your vendor registration has been received',
         };
     }
 
@@ -49,13 +51,19 @@ class VendorVerificationStatusNotification extends Notification implements Shoul
             ->greeting('Hi ' . ($notifiable->name ?? 'there') . ',');
 
         match ($status) {
-            'verified' => $message->line('Good news — your profile has been verified. You can now be assigned work.'),
+            'active' => $message->line('Good news — you have been approved and activated. You are now eligible to receive service assignments.'),
+            'under_review' => $message->line('We are now verifying your documents and professional credentials. We will let you know when this is done.'),
+            'suspended' => $message->line('You are temporarily ineligible for new assignments while we resolve a concern. Jobs you already have are not affected.'),
             'rejected' => $message->line('We could not approve your profile as it stands. Please review the notes below, update your profile and resubmit.'),
-            default => $message->line('We have received your profile and it is now awaiting review. We will let you know the outcome.'),
+            default => $message->line('We have received your registration and it is awaiting review. We will let you know the outcome.'),
         };
 
         if ($status === 'rejected' && $this->vendor->verification_notes) {
             $message->line("Reviewer's notes: {$this->vendor->verification_notes}");
+        }
+
+        if ($status === 'suspended' && $this->vendor->suspension_reason) {
+            $message->line("Reason: {$this->vendor->suspension_reason}");
         }
 
         return $message->action('Open your profile', url('/admin/my-profile'));
@@ -72,9 +80,14 @@ class VendorVerificationStatusNotification extends Notification implements Shoul
     public function toArray(mixed $notifiable): array
     {
         return [
-            'type' => 'vendor_verification_' . $this->vendor->verification_status,
+            // One type for every status — resources/js/lib/notifications.ts
+            // looks the text and icon up by this key and branches on `status`.
+            // (It used to emit 'vendor_verification_<status>', which matched
+            // nothing there, so these showed as "New notification".)
+            'type' => 'vendor_verification_status_changed',
             'vendor_id' => $this->vendor->id,
             'status' => $this->vendor->verification_status,
+            'verification_notes' => $this->vendor->verification_notes,
             'headline' => $this->headline(),
         ];
     }

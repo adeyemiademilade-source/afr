@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/currency';
 import { router, useForm, usePage } from "@inertiajs/react";
 import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { route } from "ziggy-js";
@@ -903,7 +904,7 @@ export function OrderWizard({ packages, services, engagements, preselect, resume
           {item.price == null ? (
             <span className="text-[#0A1F1C]/50">Quote after assessment</span>
           ) : (
-            `₦${Number(item.price).toLocaleString()}`
+            `${formatMoney(item.price)}`
           )}
         </div>
       </button>
@@ -1313,7 +1314,7 @@ export function OrderWizard({ packages, services, engagements, preselect, resume
                                 </div>
                                 <div className="text-[14px] font-semibold text-[#0A1F1C]">{plan.value}</div>
                                 <div className="text-[18px] font-bold tracking-tight text-[#373461]">
-                                  {plan.price == null ? "Custom" : `₦${Number(plan.price).toLocaleString()}`}
+                                  {plan.price == null ? "Custom" : `${formatMoney(plan.price)}`}
                                 </div>
                                 <p className="text-[12px] leading-snug text-[#0A1F1C]/50">{plan.description}</p>
                               </button>
@@ -1602,7 +1603,7 @@ export function OrderWizard({ packages, services, engagements, preselect, resume
                     {selected.price == null ? (
                       <span className="text-[13px] text-[#0A1F1C]/50">Quote after assessment</span>
                     ) : (
-                      `₦${Number(selected.price).toLocaleString()}`
+                      `${formatMoney(selected.price)}`
                     )}
                   </div>
                 </div>

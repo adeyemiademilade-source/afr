@@ -5,6 +5,8 @@ namespace App\Notifications;
 use Illuminate\Auth\Notifications\VerifyEmail as BaseVerifyEmail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
 
 /**
  * Laravel's stock VerifyEmail notification is sent synchronously inline
@@ -30,5 +32,23 @@ class QueuedVerifyEmail extends BaseVerifyEmail implements ShouldQueue
     public function backoff(): array
     {
         return [10, 30, 60, 120];
+    }
+
+    /**
+     * Point the emailed link at verification.link (no 'auth' middleware)
+     * instead of Fortify's verification.verify, so clicking it verifies
+     * the account even when the visitor has no session — see
+     * Auth\VerifyEmailLinkController.
+     */
+    protected function verificationUrl($notifiable): string
+    {
+        return URL::temporarySignedRoute(
+            'verification.link',
+            Carbon::now()->addMinutes((int) config('auth.verification.expire', 60)),
+            [
+                'id' => $notifiable->getKey(),
+                'hash' => sha1($notifiable->getEmailForVerification()),
+            ]
+        );
     }
 }

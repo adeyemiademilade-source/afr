@@ -26,14 +26,18 @@ function formatDate(value: string | null | undefined): string {
  * client raised it (Admin\OrderCommentController). Shared by the admin
  * service-order page and the admin engagement (package order) page;
  * `postRoute` is the named reply endpoint for the order being viewed.
+ * Pages that can't rely on the Ziggy route list (the advisor's My Cases)
+ * pass the finished `postUrl` instead.
  */
 export default function ClientCommentsPanel({
   orderId,
   postRoute,
+  postUrl,
   threads,
 }: {
-  orderId: number;
-  postRoute: string;
+  orderId?: number;
+  postRoute?: string;
+  postUrl?: string;
   threads: CommentThreadData[];
 }) {
   if (threads.length === 0) return null;
@@ -47,6 +51,7 @@ export default function ClientCommentsPanel({
             key={`${thread.target_type}:${thread.target_key}`}
             orderId={orderId}
             postRoute={postRoute}
+            postUrl={postUrl}
             thread={thread}
           />
         ))}
@@ -58,17 +63,19 @@ export default function ClientCommentsPanel({
 function ThreadReply({
   orderId,
   postRoute,
+  postUrl,
   thread,
 }: {
-  orderId: number;
-  postRoute: string;
+  orderId?: number;
+  postRoute?: string;
+  postUrl?: string;
   thread: CommentThreadData;
 }) {
   const form = useForm({ target_type: thread.target_type, target_key: thread.target_key, body: "" });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    form.post(route(postRoute, orderId), {
+    form.post(postUrl ?? route(postRoute as string, orderId), {
       preserveScroll: true,
       onSuccess: () => form.reset("body"),
     });

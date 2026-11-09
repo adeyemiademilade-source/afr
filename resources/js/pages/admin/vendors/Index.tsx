@@ -11,7 +11,7 @@ import { route } from "ziggy-js";
 
 type LinkedUser = { id: number; name: string; email: string; phone: string | null };
 
-type VerificationStatus = "pending" | "verified" | "rejected";
+type VerificationStatus = "pending" | "under_review" | "active" | "suspended" | "rejected";
 
 type Vendor = {
   id: number;
@@ -35,6 +35,7 @@ type Vendor = {
   is_active: boolean;
   verification_status: VerificationStatus;
   verification_notes: string | null;
+  suspension_reason: string | null;
   profile_submitted_at: string | null;
   verified_at: string | null;
   verified_by: { id: number; name: string } | null;
@@ -42,14 +43,18 @@ type Vendor = {
 };
 
 const VERIFICATION_LABEL: Record<VerificationStatus, string> = {
-  pending: "Pending review",
-  verified: "Verified",
+  pending: "Pending",
+  under_review: "Under review",
+  active: "Active",
+  suspended: "Suspended",
   rejected: "Changes requested",
 };
 
 const VERIFICATION_COLOR: Record<VerificationStatus, string> = {
   pending: "bg-[#C9A227]/10 text-[#8a6d16]",
-  verified: "bg-[#373461]/10 text-[#373461]",
+  under_review: "bg-[#C9A227]/10 text-[#8a6d16]",
+  active: "bg-[#373461]/10 text-[#373461]",
+  suspended: "bg-[#B3401F]/10 text-[#B3401F]",
   rejected: "bg-[#B3401F]/10 text-[#B3401F]",
 };
 
@@ -501,7 +506,7 @@ export default function VendorsIndex({
     const active = list.filter((v) => v.is_active).length;
     const inactive = total - active;
     const withDocument = list.filter((v) => !!v.document_path).length;
-    const pendingReview = list.filter((v) => v.verification_status === "pending").length;
+    const pendingReview = list.filter((v) => v.verification_status === "pending" || v.verification_status === "under_review").length;
 
     return { total, active, inactive, withDocument, pendingReview };
   }, [filteredVendors]);
@@ -587,19 +592,6 @@ export default function VendorsIndex({
     );
   }
 
-  function verifyVendor(vendor: Vendor) {
-    if (!confirm(`Verify ${vendor.name}? They'll become eligible to be assigned jobs.`)) return;
-    router.patch(route("admin.vendors.verify", vendor.id), {}, { preserveScroll: true });
-  }
-
-  function rejectVendor(vendor: Vendor) {
-    const verification_notes = window.prompt(
-      `What should ${vendor.name} fix before resubmitting? This note is shown on their profile page.`
-    );
-    if (!verification_notes) return;
-    router.patch(route("admin.vendors.reject", vendor.id), { verification_notes }, { preserveScroll: true });
-  }
-
   return (
     <>
       <Head title="Vendors" />
@@ -607,7 +599,7 @@ export default function VendorsIndex({
       <div className="mb-3 md:mb-5">
         <h1 className="font-serif text-base font-semibold text-[#0A1F1C] md:text-xl">Vendors</h1>
         <p className="mt-0.5 text-[12px] leading-snug text-[#0A1F1C]/50 md:text-[13px]">
-          Onboard, verify, and manage the vendors fulfilling client jobs.
+          Onboard, screen, activate and manage the vendors fulfilling client jobs.
         </p>
       </div>
 
@@ -732,27 +724,18 @@ export default function VendorsIndex({
                   <div className="flex flex-wrap items-center justify-end gap-2 md:justify-start">
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium md:px-2.5 md:py-1 md:text-[11px] ${VERIFICATION_COLOR[v.verification_status]}`}
-                      title={v.verification_status === "rejected" ? v.verification_notes ?? undefined : undefined}
+                      title={v.verification_status === "rejected" ? v.verification_notes ?? undefined : v.verification_status === "suspended" ? v.suspension_reason ?? undefined : undefined}
                     >
                       {VERIFICATION_LABEL[v.verification_status]}
                     </span>
-                    {v.verification_status !== "verified" && (
-                      <button
-                        onClick={() => verifyVendor(v)}
-                        title="Verify"
+                    {(v.verification_status === "pending" || v.verification_status === "under_review") && (
+                      <Link
+                        href={route("admin.vendors.show", v.id)}
+                        title="Open the onboarding checklist"
                         className="text-[11.5px] font-semibold text-[#373461] hover:underline"
                       >
-                        Verify
-                      </button>
-                    )}
-                    {v.verification_status === "pending" && (
-                      <button
-                        onClick={() => rejectVendor(v)}
-                        title="Send back for changes"
-                        className="text-[11.5px] font-semibold text-[#B3401F] hover:underline"
-                      >
-                        Reject
-                      </button>
+                        Review
+                      </Link>
                     )}
                   </div>
                 </td>

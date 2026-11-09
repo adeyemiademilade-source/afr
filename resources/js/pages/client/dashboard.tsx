@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/currency';
 import { Head, Link, usePage } from "@inertiajs/react";
 import React from "react";
 import { route } from "ziggy-js";
@@ -386,7 +387,7 @@ export default function Dashboard({
                     <div className="truncate text-[13px] font-medium text-[#0A1F1C]">{order.service?.name ?? order.reference}</div>
                     <div className="truncate text-[11.5px] text-[#0A1F1C]/45">
                       {order.engagement?.reference ?? order.reference} · {formatDate(order.created_at)}
-                      {order.amount != null && ` · ₦${Number(order.amount).toLocaleString()}`}
+                      {order.amount != null && ` · ${formatMoney(order.amount)}`}
                     </div>
                   </div>
                   <div className="flex flex-none items-center gap-4 min-[480px]:justify-end">

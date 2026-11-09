@@ -8,8 +8,8 @@ import {
   ShoppingCart, Twitter, Linkedin, Facebook, Instagram,
 } from "lucide-react";
 import Logo from '../../../assets/img/logo.jpg';
-import LoanImg from '../../../assets/img/loan-bg.jpg';
-import SavingsImg from '../../../assets/img/savings-bg.jpg';
+import LoanImg from '../../../assets/img/loan-bg.webp';
+import SavingsImg from '../../../assets/img/savings-bg.webp';
 import ServicesDropdownPanel from '@/components/ui/service-drop-down';
 import OrderModal, { consumeOrderModalResume } from '@/components/ui/order-modal';
 import BookCallModal from '@/components/ui/book-call-modal';
@@ -266,6 +266,7 @@ const DEFAULT_NAV_ITEMS = [
         heading: "Learn",
         items: [
           { icon: BookOpen, label: "Blog & Business Guides", sub: "CAC tips, CAMA updates & more", href: "/blog" },
+          { icon: BookOpen, label: "Knowledge Base", sub: "Step-by-step help guides", href: "/knowledge-base" },
           { icon: HelpCircle, label: "FAQs", sub: "Common questions answered", href: "/faqs" },
           { icon: FileText, label: "Document Templates", sub: "Resolutions, letters & forms", href: "/document-templates" },
         ],
@@ -691,9 +692,10 @@ export default function FormationHeader({ content: contentProp }) {
   return (
 
     <motion.header
-      initial={{ opacity: 0 }}
+      // initial={false}: the header is mounted again by every page, so a
+      // 0.5s fade-in from opacity 0 made every navigation feel slow.
+      initial={false}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
       className="w-full font-sans bg-white border-b border-[#0A1F1C]/10 text-slate-800"
       ref={navRef}
     >

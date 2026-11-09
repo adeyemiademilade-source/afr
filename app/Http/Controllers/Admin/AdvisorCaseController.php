@@ -8,13 +8,16 @@ use App\Models\CaseNote;
 use App\Models\Document;
 use App\Models\DocumentRequest;
 use App\Models\Engagement;
+use App\Models\OrderComment;
 use App\Models\ServiceOrder;
 use App\Support\AdvisorCases;
 use App\Notifications\DocumentsRequestedNotification;
+use App\Notifications\OrderCommentNotification;
 use App\Support\CaseActivityFeed;
 use App\Support\CaseDiscussion;
 use App\Support\DocumentRequests;
 use App\Support\IntakeAnswers;
+use App\Support\OrderComments;
 use App\Support\CaseActivityLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -146,11 +149,15 @@ class AdvisorCaseController extends Controller
                 'client_id' => $engagement->client_id,
                 'service_name' => $engagement->package?->name,
                 'intake' => $this->pairIntake($engagement->package?->intake_questions ?? [], $engagement->answers ?? []),
+                // Threads the client started on the case-level answers / case documents.
+                // Only the case's owner can reply to them.
+                'comment_threads' => $owner ? OrderComments::threadsForAdmin($engagement, $request->user()->id) : [],
                 'proposed_name' => $engagement->proposed_name,
                 'proposed_domain' => $engagement->proposed_domain,
                 'service_orders' => $orders->map(fn (ServiceOrder $o) => $this->orderPayload(
                     $o,
-                    route('admin.advisor.cases.service-orders.update', [$engagement->id, $o->id])
+                    route('admin.advisor.cases.service-orders.update', [$engagement->id, $o->id]),
+                    $request->user()->id
                 ))->values(),
                 'case_documents' => $caseDocuments,
                 // Open "please send us X" asks on the case itself (owner only).
@@ -166,6 +173,7 @@ class AdvisorCaseController extends Controller
                 // static ziggy.js knowing these routes.
                 'urls' => [
                     'resolve' => route('admin.advisor.cases.resolve', $engagement->id),
+                    'comments' => $owner ? route('admin.advisor.cases.comments.store', $engagement->id) : null,
                     'notes' => $owner ? route('admin.advisor.cases.notes.store', $engagement->id) : null,
                     'approve_pending' => url("/admin/my-cases/{$engagement->id}/documents/approve-pending"),
                     'request_document' => url("/admin/my-cases/{$engagement->id}/document-requests"),
@@ -220,8 +228,9 @@ class AdvisorCaseController extends Controller
                 'proposed_name' => null,
                 'proposed_domain' => null,
                 'service_orders' => [
-                    $this->orderPayload($serviceOrder, route('admin.advisor.cases.orders.update', $serviceOrder->id)),
+                    $this->orderPayload($serviceOrder, route('admin.advisor.cases.orders.update', $serviceOrder->id), $request->user()->id),
                 ],
+                'comment_threads' => [],
                 'case_documents' => [],
                 'case_requests' => [],
                 'activity' => CaseActivityFeed::forOrder($serviceOrder),
@@ -231,6 +240,7 @@ class AdvisorCaseController extends Controller
                 // field covers it.
                 'notes' => [],
                 'urls' => [
+                    'comments' => null,
                     'resolve' => route('admin.advisor.cases.orders.resolve', $serviceOrder->id),
                     'notes' => null,
                     'approve_pending' => url("/admin/my-cases/orders/{$serviceOrder->id}/documents/approve-pending"),
@@ -536,6 +546,66 @@ class AdvisorCaseController extends Controller
         );
     }
 
+    /**
+     * Reply to a thread the client started on a filing's answers or documents.
+     * Same rule as the admin side: replies only, never a new thread — an
+     * advisor who wants something from the client asks for a document or posts
+     * in the case discussion. Allowed on a filing that's theirs, or any filing
+     * of a case they own.
+     */
+    public function commentOnOrder(Request $request, ServiceOrder $serviceOrder): RedirectResponse
+    {
+        $advisor = $this->advisor($request);
+
+        abort_unless($this->advisorHolds($serviceOrder, $advisor), 403);
+
+        $serviceOrder->load(['service.serviceType', 'documents', 'client.user']);
+
+        return $this->replyToClient($request, $serviceOrder);
+    }
+
+    /** Same, for the threads on the case's own answers / case-level documents (owner only). */
+    public function commentOnCase(Request $request, Engagement $engagement): RedirectResponse
+    {
+        $this->authorizeOwnership($request, $engagement);
+
+        $engagement->load(['package', 'documents', 'serviceOrders.service', 'serviceOrders.documents', 'client.user']);
+
+        return $this->replyToClient($request, $engagement);
+    }
+
+    private function replyToClient(Request $request, ServiceOrder|Engagement $order): RedirectResponse
+    {
+        $validated = $request->validate([
+            'target_type' => ['required', Rule::in(OrderComment::TARGET_TYPES)],
+            'target_key' => ['required', 'string', 'max:191'],
+            'body' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $targets = OrderComments::targets($order);
+        $targetKey = $validated['target_type'] . ':' . $validated['target_key'];
+        abort_unless(isset($targets[$targetKey]), 422, 'That item is not part of this order.');
+
+        $hasThread = $order->comments()
+            ->where('target_type', $validated['target_type'])
+            ->where('target_key', $validated['target_key'])
+            ->exists();
+        abort_unless($hasThread, 422, 'Replies can only be added to a thread the client started.');
+
+        $comment = $order->comments()->create([
+            'user_id' => $request->user()->id,
+            'target_type' => $validated['target_type'],
+            'target_key' => $validated['target_key'],
+            'body' => $validated['body'],
+        ]);
+
+        $order->client?->user?->notify(
+            new OrderCommentNotification($comment, 'client', $targets[$targetKey]),
+        );
+
+        return back()->with('status', 'Reply posted.');
+    }
+
     private function advisor(Request $request): Advisor
     {
         $advisor = $request->user()->advisor;
@@ -751,7 +821,7 @@ class AdvisorCaseController extends Controller
         return DocumentRequests::payloads($requests ?? [], fn (DocumentRequest $r) => url("/admin/my-cases/document-requests/{$r->id}"));
     }
 
-    private function orderPayload(ServiceOrder $o, string $updateUrl): array
+    private function orderPayload(ServiceOrder $o, string $updateUrl, int $viewerId): array
     {
         return [
             'id' => $o->id,
@@ -764,9 +834,13 @@ class AdvisorCaseController extends Controller
             'notes' => $o->notes,
             // What the client answered when ordering THIS filing (cart and
             // single-service orders keep their answers on the order itself,
-            // details.answers — not on the engagement). Only answered
-            // questions: the advisor needs what was said, not a wall of blanks.
+            // details.answers — not on the engagement), as the same
+            // question -> response rows the admin order page shows.
             'intake' => $this->orderIntake($o),
+            // The threads the client started on this filing's answers and
+            // documents, and where the advisor posts a reply.
+            'comment_threads' => OrderComments::threadsForAdmin($o, $viewerId),
+            'comment_url' => route('admin.advisor.cases.orders.comments.store', $o->id),
             'documents_required' => $o->details['documents_required'] ?? 0,
             'documents' => $o->documents->map(fn (Document $d) => $this->documentPayload($d))->values(),
             'requests' => $this->requestsPayload($o->relationLoaded('documentRequests') ? $o->documentRequests : []),
@@ -788,36 +862,33 @@ class AdvisorCaseController extends Controller
     }
 
     /**
-     * Case-level "Client Response": every question the client was asked
-     * (unanswered ones show as a dash), labelled with the question text — the
-     * same pairing the admin pages use (IntakeAnswers::resolve). The proposed
-     * name/domain have their own card on the page, so they aren't repeated here.
+     * Case-level "Client Response": every question the client was asked,
+     * unanswered ones included, as {key, label, value} rows — the same shape
+     * and the same pairing the admin pages use (IntakeAnswers::resolve). The
+     * proposed name/domain have their own card on the page, so they aren't
+     * repeated here.
      *
      * @param array<int, array<string, mixed>> $questions
      * @param array<string, mixed> $answers
-     * @return array<int, array{label: string, answer: ?string}>
+     * @return array<int, array{key: string, label: string, value: ?string}>
      */
     private function pairIntake(array $questions, array $answers): array
     {
         return collect(IntakeAnswers::resolve($questions, $answers))
             ->reject(fn (array $row) => in_array($row['key'], ['proposed_name', 'proposed_domain'], true))
-            ->map(fn (array $row) => ['label' => $row['label'], 'answer' => $row['value']])
             ->values()
             ->all();
     }
 
     /**
-     * One filing's answers, answered questions only. Includes the proposed
-     * name / domain the wizard captured, which sit in the same answers blob.
+     * One filing's answers, same rows the admin service-order page shows
+     * (including the proposed name / domain the wizard captured, which sit in
+     * the same answers blob).
      *
-     * @return array<int, array{label: string, answer: ?string}>
+     * @return array<int, array{key: string, label: string, value: ?string}>
      */
     private function orderIntake(ServiceOrder $o): array
     {
-        return collect(IntakeAnswers::resolve($o->service?->intake_questions ?? [], $o->details['answers'] ?? null))
-            ->filter(fn (array $row) => filled($row['value']))
-            ->map(fn (array $row) => ['label' => $row['label'], 'answer' => $row['value']])
-            ->values()
-            ->all();
+        return IntakeAnswers::resolve($o->service?->intake_questions ?? [], $o->details['answers'] ?? null);
     }
 }

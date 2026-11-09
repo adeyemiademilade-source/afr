@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -103,6 +104,12 @@ class User extends Authenticatable implements MustVerifyEmail
     public function vendor(): HasOne
     {
         return $this->hasOne(Vendor::class);
+    }
+
+    /** Departments whose support tickets this staff member / advisor works. */
+    public function departments(): BelongsToMany
+    {
+        return $this->belongsToMany(Department::class)->withTimestamps();
     }
 
     public function advisor(): HasOne 

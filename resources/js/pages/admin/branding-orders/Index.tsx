@@ -4,6 +4,7 @@ import { useState } from "react";
 import Modal from "@/components/admin/modal";
 import Pagination from "@/components/admin/pagination";
 import { route } from "ziggy-js";
+import { vendorsForOrder } from "@/lib/vendors";
 
 const STATUS_OPTIONS = ["pending_payment", "in_progress", "in_review", "revision_requested", "approved", "delivered", "cancelled"];
 
@@ -161,7 +162,7 @@ export default function Index({ orders, filters, clients, engagements, services,
                             className="rounded-lg border border-[#0A1F1C]/15 px-1.5 py-1 text-[12px]"
                         >
                             <option value="">Assign…</option>
-                            {vendors?.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                            {vendorsForOrder(vendors, o).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
                         </select>
                         <button
                             onClick={() => assignVendor(o)}
@@ -191,8 +192,8 @@ export default function Index({ orders, filters, clients, engagements, services,
                             {
                                 label: "Assign vendor",
                                 only: "mobile",
-                                hidden: !!o.vendor_assignment || !vendors?.length,
-                                children: (vendors ?? []).map((v: any) => ({
+                                hidden: !!o.vendor_assignment || !vendorsForOrder(vendors, o).length,
+                                children: vendorsForOrder(vendors, o).map((v: any) => ({
                                     label: v.name,
                                     onClick: () => assignVendorTo(o, v.id),
                                 })),

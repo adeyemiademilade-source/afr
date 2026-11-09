@@ -30,7 +30,7 @@ class DepartmentSeeder extends Seeder
         foreach ($departments as $index => $name) {
             Department::updateOrCreate(
                 ['slug' => Str::slug($name)],
-                ['name' => $name, 'sort_order' => $index, 'is_active' => true]
+                ['name' => $name, 'sort_order' => $index, 'is_active' => true, 'accepts_tickets' => $name !== 'Leadership']
             );
         }
     }

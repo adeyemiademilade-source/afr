@@ -26,7 +26,9 @@ type ModuleLink = { label: string; description: string | null; route: string };
 interface VendorInfo {
   name: string;
   category: string | null;
-  verification_status: "pending" | "verified" | "rejected";
+  verification_status: "pending" | "under_review" | "active" | "suspended" | "rejected";
+  suspension_reason?: string | null;
+  agreement_needed?: boolean;
   verification_notes: string | null;
   profile_complete: boolean;
   has_bank_details: boolean;
@@ -60,6 +62,7 @@ interface Attention {
   payments_to_confirm: number;
   invoices_needed: number;
   not_started: number;
+  to_respond: number;
 }
 
 interface RecentJob {
@@ -73,7 +76,7 @@ interface RecentJob {
   status: "pending" | "in_progress" | "completed" | "on_hold";
   invoice_status: "draft" | "submitted" | "approved" | "returned";
   quoted_amount: number | null;
-  action: "invoice_returned" | "confirm_payment" | "invoice_needed" | "not_started" | null;
+  action: "respond" | "invoice_returned" | "confirm_payment" | "invoice_needed" | "not_started" | null;
   created_at: string | null;
 }
 
@@ -329,6 +332,7 @@ const DEFAULT_ATTENTION: Attention = {
   payments_to_confirm: 0,
   invoices_needed: 0,
   not_started: 0,
+  to_respond: 0,
 };
 
 const PIPELINE_ICON: Record<string, React.ElementType> = {
@@ -364,6 +368,7 @@ export default function VendorDashboard(props: Partial<VendorDashboardProps>) {
   const paymentsHref = "/admin/my-payments";
 
   const attentionItems: Array<{ label: string; count: number; href: string; tone?: "red" | "gold" }> = [
+    { label: "New assignments to accept or decline", count: attention.to_respond, href: `${jobsHref}?sort=action`, tone: "red" },
     { label: "Invoices returned for changes", count: attention.invoices_returned, href: `${jobsHref}?sort=action`, tone: "red" },
     { label: "Payments waiting for your confirmation", count: attention.payments_to_confirm, href: paymentsHref, tone: "gold" },
     { label: "Jobs waiting for your invoice", count: attention.invoices_needed, href: `${jobsHref}?sort=action`, tone: "gold" },
@@ -373,14 +378,20 @@ export default function VendorDashboard(props: Partial<VendorDashboardProps>) {
 
   const pipelineTotal = invoicePipeline.reduce((sum, r) => sum + r.count, 0);
 
-  const profileNeedsWork = vendor && (!vendor.profile_complete || vendor.verification_status !== "verified");
+  const profileNeedsWork = vendor && (!vendor.profile_complete || vendor.verification_status !== "active" || vendor.agreement_needed);
   const profileMessage = !vendor
     ? null
     : vendor.verification_status === "rejected"
-      ? "Your profile was not approved. Update it and resubmit for review."
-      : vendor.verification_status === "pending" && vendor.profile_complete
-        ? "Your profile is awaiting admin verification — you can be assigned work once it's approved."
-        : "Complete your profile — contact details, address and your CV/certification — so admin can verify you.";
+      ? "Your profile needs changes. Update it and resubmit for review."
+      : vendor.verification_status === "suspended"
+        ? `You're suspended from new assignments${vendor.suspension_reason ? `: ${vendor.suspension_reason}` : "."}`
+        : vendor.agreement_needed
+          ? "Your documents are verified — accept the partnership agreement so we can activate you."
+          : vendor.verification_status === "under_review"
+            ? "We're verifying your documents — you can be assigned work once you're activated."
+            : vendor.verification_status === "pending" && vendor.profile_complete
+              ? "Your registration is awaiting review — you can be assigned work once you're activated."
+              : "Complete your profile — contact details, address and your CV/certification — so admin can verify you.";
 
   return (
     <>

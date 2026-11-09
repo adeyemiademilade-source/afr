@@ -33,13 +33,14 @@ class DatabaseSeeder extends Seeder
             VendorTypeSeeder::class,
             VendorCategorySeeder::class,
             // Replaces the whole service catalogue in the database with the
-            // services defined by the seeders: runs ServiceTypeSeeder,
-            // ServiceSeeder, ServicePhaseSeeder, ServiceTypePhaseSeeder,
-            // ServiceCatalogueSyncSeeder, then the three intake seeders
-            // (ServiceTypeIntakeSchemaSeeder, ServiceIntakeSchemaOverridesSeeder,
-            // ServiceIntakeFormSeeder), and finally removes every service
-            // that is not in them. See its own doc comment.
-            ServiceCatalogueReplaceSeeder::class,
+            // services in DASFORMATION_Service_Catalogue-new.docx (source of
+            // truth): creates/updates every service in it, soft-deletes every
+            // other service, then re-runs the intake seeders (type schemas,
+            // per-service overrides, per-service forms). It supersedes
+            // ServiceCatalogueReplaceSeeder, which rebuilt the catalogue from
+            // ServiceSeeder and friends -- do not run both. See its own doc
+            // comment.
+            ServiceCatalogueDocumentSeeder::class,
             AdvisorSeeder::class,
             PackageSeeder::class,
             DomainTldPriceSeeder::class,

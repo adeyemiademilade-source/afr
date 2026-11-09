@@ -48,7 +48,7 @@ class BrandingOrderController extends Controller
     public function index(Request $request): Response
     {
         $orders = $this->baseQuery()
-            ->with(['client:id,name', 'advisor.user:id,name', 'service:id,name,price'])
+            ->with(['client:id,name', 'advisor.user:id,name', 'service:id,name,price,service_type_id'])
             // Rich statuses (in_review, revision_requested, approved,
             // delivered) live at details.sub_status, never the top-level
             // column — filtering by those against 'status' would always
@@ -90,7 +90,7 @@ class BrandingOrderController extends Controller
                 ->where('is_active', true)
                 ->orderBy('name')
                 ->get(['id', 'name', 'price']),
-            'vendors' => Vendor::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'vendors' => Vendor::assignmentOptions(null, true),
         ]);
     }
 

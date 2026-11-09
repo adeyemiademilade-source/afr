@@ -9,6 +9,7 @@ use App\Models\DigitalMarketingOrder;
 use App\Models\Engagement;
 use App\Support\SessionCart;
 use App\Models\Payment;
+use App\Models\QuoteInvoice;
 use App\Models\VirtualAddressOrder;
 use App\Services\PaystackService;
 use Illuminate\Http\Request;
@@ -65,6 +66,12 @@ class PaystackPaymentController extends Controller
                     return redirect($this->returnRoute($payment))
                         ->withErrors(['payment' => "We received your payment, but the amount didn't match this order, so it has been held for review. Please contact support quoting reference {$payment->transaction_ref}."]);
                 }
+            } elseif (in_array($data['status'] ?? null, ['abandoned', 'pending', 'ongoing', 'processing', 'queued'], true)) {
+                // Not a failure: the customer closed the window or the bank
+                // is still processing. Leave the payment as it is so a late
+                // success (webhook or a later visit here) can still settle it.
+                return redirect($this->returnRoute($payment))
+                    ->withErrors(['payment' => 'This payment has not been completed yet. If you were charged, it will update automatically within a few minutes; otherwise you can try again.']);
             } else {
                 $payment->update(['status' => 'failed']);
 
@@ -90,6 +97,9 @@ class PaystackPaymentController extends Controller
      * registration show page, which assumes wizard-collected fields a
      * cart Engagement never has yet.
      *
+     * An Engagement raised from a quote invoice (source === 'quote', see
+     * Client\QuoteInvoiceController::pay()) goes to My Orders instead.
+     *
      * Identified by engagements.source === 'cart' — package_id alone no
      * longer works, since a cart can now hold a package. The
      * package_id === null fallback covers cart Engagements created
@@ -98,15 +108,36 @@ class PaystackPaymentController extends Controller
     protected function returnRoute(Payment $payment): string
     {
         return match ($payment->payable_type) {
-            Engagement::class => $payment->payable
-                && ($payment->payable->source === 'cart' || $payment->payable->package_id === null)
-                ? route('portal.cart.intake', $payment->payable_id)
-                : route('portal.business-registration.show', $payment->payable_id),
+            Engagement::class => match (true) {
+                // Paid from a quote invoice: straight to My Orders.
+                $payment->payable?->source === 'quote' => $this->quoteReturnRoute($payment),
+                $payment->payable
+                    && ($payment->payable->source === 'cart' || $payment->payable->package_id === null) => route('portal.cart.intake', $payment->payable_id),
+                default => route('portal.business-registration.show', $payment->payable_id),
+            },
             BrandingOrder::class => route('portal.branding-orders.show', $payment->payable_id),
             VirtualAddressOrder::class => route('portal.virtual-address.show', $payment->payable_id),
             DigitalMarketingOrder::class => route('portal.digital-marketing.show', $payment->payable_id),
             ServiceOrder::class => route('portal.services.show', $payment->payable_id),
             default => route('portal.dashboard'),
         };
+    }
+
+    /**
+     * Where a quote-invoice payment returns to: My Orders once it is paid;
+     * back to the invoice page when it isn't (abandoned, failed or held for
+     * review), where the error is shown and the sender can try again.
+     */
+    protected function quoteReturnRoute(Payment $payment): string
+    {
+        if ($payment->status !== 'success') {
+            $invoice = QuoteInvoice::where('engagement_id', $payment->payable_id)->first();
+
+            if ($invoice) {
+                return route('quote-invoices.show', ['token' => $invoice->token]);
+            }
+        }
+
+        return route('portal.services.index');
     }
 }

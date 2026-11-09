@@ -18,7 +18,7 @@ const revealUp = {
   initial: { opacity: 0, y: 28 },
   whileInView: { opacity: 1, y: 0 },
   viewport: { once: true, amount: 0.2 },
-  transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
+  transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] },
 };
 
 /**
@@ -128,7 +128,7 @@ function StatCounter({ value, suffix = "", label }) {
   return (
     <div ref={ref} className="text-center">
       <p className="font-serif text-3xl font-semibold tracking-tight text-[#0A1F1C] sm:text-4xl lg:text-5xl">
-        {count.toLocaleString()}<span className="text-[#373461]">{suffix}</span>
+        <span>{count.toLocaleString()}</span><span className="text-[#373461]">{suffix}</span>
       </p>
       <p className="mt-2 text-sm leading-snug text-[#0A1F1C]/55">{label}</p>
     </div>
@@ -245,6 +245,8 @@ export default function WhyFormation({ content = {} }) {
   const [active, setActive]     = useState(0);
   const [paused, setPaused]     = useState(false);
   const [animDir, setAnimDir]   = useState(null); // "left" | "right" | null
+  const [barRun, setBarRun]     = useState(0);    // bumps whenever the progress bar should restart
+  useEffect(() => { setBarRun((n) => n + 1); }, [active, paused]);
   const trackRef                = useRef(null);
   const autoRef                 = useRef(null);
 
@@ -365,10 +367,13 @@ export default function WhyFormation({ content = {} }) {
             {/* ── Progress bar (auto-scroll timer) ── */}
             <div className="h-[3px] mb-4 w-48 overflow-hidden rounded-full bg-[#0A1F1C]/10">
               <div
-                key={`${active}-${paused}`}
                 className="h-full rounded-full bg-[#373461]"
                 style={{
-                  animation: paused ? "none" : `progressBar ${AUTO_MS}ms linear forwards`,
+                  // Restarts by switching between two identical keyframes. It used to
+                  // restart by changing `key`, which removed and re-added this node
+                  // every few seconds and could throw NotFoundError (removeChild)
+                  // when the browser/an extension had touched the DOM.
+                  animation: paused ? "none" : `${barRun % 2 ? "progressBarB" : "progressBarA"} ${AUTO_MS}ms linear forwards`,
                   width: paused ? `${((active + 1) / TOTAL) * 100}%` : undefined,
                 }}
               />
@@ -466,6 +471,14 @@ export default function WhyFormation({ content = {} }) {
         
         <style>{`
           @keyframes progressBar {
+            from { width: 0% }
+            to   { width: 100% }
+          }
+          @keyframes progressBarA {
+            from { width: 0% }
+            to   { width: 100% }
+          }
+          @keyframes progressBarB {
             from { width: 0% }
             to   { width: 100% }
           }

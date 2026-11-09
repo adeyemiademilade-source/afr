@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/currency';
 import { Head } from "@inertiajs/react";
 import { useEffect, useMemo, useState } from "react";
 import * as Icons from "lucide-react";
@@ -127,7 +128,7 @@ function ServiceCard({ s }: { s: any }) {
           ) : shownPrice === null ? (
             <span className="text-[12.5px] font-semibold text-[#0A1F1C]/50">Price depends on your domain</span>
           ) : (
-            <span className="text-[14px] font-semibold">₦{Number(shownPrice).toLocaleString()}</span>
+            <span className="text-[14px] font-semibold">{formatMoney(shownPrice)}</span>
           )}
 
           {quoteOnly ? (

@@ -26,6 +26,9 @@ class VendorJobs
 
     /** What the vendor has to do next, most urgent first. */
     private const ACTION_RANK = [
+        // A new assignment waiting on the vendor's accept/decline comes
+        // before everything else — nothing else can happen until they answer.
+        'respond' => -1,
         'invoice_returned' => 0,
         'confirm_payment' => 1,
         'invoice_needed' => 2,
@@ -69,9 +72,14 @@ class VendorJobs
         $paid = (float) $job->payments->sum('amount');
         $toConfirm = $job->payments->where('confirmation_status', 'pending')->count();
 
-        $invoiceNeeded = $invoiceStatus === 'draft' && in_array($job->status, ['in_progress', 'completed'], true);
+        $acceptance = $job->acceptance_status ?: 'accepted';
+        $invoiceNeeded = $acceptance === 'accepted' && $invoiceStatus === 'draft' && in_array($job->status, ['in_progress', 'completed'], true);
 
         $action = match (true) {
+            // Awaiting the vendor's accept/decline. A declined job is the
+            // admin's problem (reassign), so it asks nothing of the vendor.
+            $acceptance === 'pending' => 'respond',
+            $acceptance === 'declined' => null,
             $invoiceStatus === 'returned' => 'invoice_returned',
             $toConfirm > 0 => 'confirm_payment',
             $invoiceNeeded => 'invoice_needed',
@@ -94,9 +102,12 @@ class VendorJobs
             'outstanding' => $invoiceStatus === 'approved' && $quoted !== null ? max(0, $quoted - $paid) : null,
             'payments_to_confirm' => $toConfirm,
             'invoice_needed' => $invoiceNeeded,
+            'acceptance_status' => $acceptance,
+            'due_at' => $job->due_at?->toDateString(),
             'action' => $action,
             'needs_attention' => $action !== null,
             'attention_reason' => match ($action) {
+                'respond' => 'Accept or decline',
                 'invoice_returned' => 'Invoice returned',
                 'confirm_payment' => 'Confirm payment',
                 'invoice_needed' => 'Invoice needed',

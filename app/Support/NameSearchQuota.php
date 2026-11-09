@@ -8,8 +8,8 @@ use App\Models\Package;
 use App\Models\Payment;
 use App\Models\ServiceOrder;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -44,7 +44,7 @@ class NameSearchQuota
 
     private bool $resetAtLoaded = false;
 
-    private ?Carbon $resetAt = null;
+    private ?CarbonInterface $resetAt = null;
 
     public function __construct(private readonly ?User $user, private readonly string $token)
     {
@@ -83,7 +83,7 @@ class NameSearchQuota
      * linked search must itself be a succeeded + available one. Refunded
      * payments have status 'refunded', so a refund takes its reset back.
      */
-    public function resetAt(): ?Carbon
+    public function resetAt(): ?CarbonInterface
     {
         if ($this->resetAtLoaded) {
             return $this->resetAt;

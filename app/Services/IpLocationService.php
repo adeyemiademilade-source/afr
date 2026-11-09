@@ -50,6 +50,41 @@ class IpLocationService
     }
 
     /**
+     * Two-letter country code for an IP, used to pick the display currency.
+     * Cached for 30 days; a failed lookup is remembered briefly so a slow or
+     * unreachable API can't add its timeout to every page view.
+     */
+    public function countryCode(?string $ip): ?string
+    {
+        if (empty($ip) || ! $this->isPubliclyRoutable($ip)) {
+            return null;
+        }
+
+        $key = "ip-country:{$ip}";
+        $cached = Cache::get($key);
+
+        if ($cached !== null) {
+            return $cached === '' ? null : $cached;
+        }
+
+        try {
+            $response = Http::timeout(2)->get("https://ipwho.is/{$ip}", ['fields' => 'success,country_code']);
+            $code = $response->ok() && $response->json('success') !== false
+                ? strtoupper((string) $response->json('country_code'))
+                : '';
+        } catch (\Throwable $e) {
+            Log::warning('IP country lookup failed', ['ip' => $ip, 'error' => $e->getMessage()]);
+            $code = '';
+        }
+
+        $code = preg_match('/^[A-Z]{2}$/', $code) ? $code : '';
+
+        Cache::put($key, $code, $code === '' ? now()->addMinutes(10) : now()->addDays(30));
+
+        return $code === '' ? null : $code;
+    }
+
+    /**
      * Loopback/private/reserved addresses (localhost, LAN, Docker
      * networks, etc.) have no meaningful geolocation and would just
      * waste an API call and cache slot on every local/dev search.

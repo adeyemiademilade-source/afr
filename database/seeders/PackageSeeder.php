@@ -15,8 +15,8 @@ class PackageSeeder extends Seeder
      * their combined standalone total (the "savings" shown on the
      * packages page via Package::computed_services_total vs. price).
      *
-     * None of the packages below currently bundle a null-priced ("quote
-     * after assessment") ServiceSeeder row — Package::computed_services_
+     * Quote-priced services bundled below carry an explicit price_override
+     * (see PKG-003/004/005/007) — Package::computed_services_
      * total requires every attached service to resolve to a real price
      * (its own `price`, or a pivot `price_override` set here). If a
      * future package needs one of those services, give it an explicit
@@ -82,17 +82,13 @@ class PackageSeeder extends Seeder
                 ],
                 'features' => [
                     'CAC name search & reservation',
-                    'Memorandum & Articles of Association',
                     'Private Ltd incorporation filing',
                     'TIN registration',
-                    'VAT registration',
                 ],
                 'services' => [
                     'cac-name-search-reservation',
-                    'memorandum-articles-of-association',
                     'private-ltd-incorporation-filing',
                     'tin-registration',
-                    'vat-registration',
                 ],
             ],
             [
@@ -108,22 +104,22 @@ class PackageSeeder extends Seeder
                 'is_featured' => false,
                 'features' => [
                     'Private Ltd incorporation filing',
-                    'Memorandum & Articles of Association',
-                    'Share certificate preparation',
-                    'TIN & VAT registration',
+                    'TIN registration',
                     'Logo design & brand identity guide',
                     'Virtual address (Lagos)',
                     '1 month of SEO optimization',
                 ],
                 'services' => [
                     'private-ltd-incorporation-filing',
-                    'memorandum-articles-of-association',
-                    'share-certificate-preparation',
                     'tin-registration',
-                    'vat-registration',
                     'logo-design',
                     'brand-identity-guide',
-                    'virtual-address-lagos',
+                    // "Virtual Address (Lagos)" is no longer in the catalogue
+                    // (DASFORMATION_Service_Catalogue-new.docx); "Virtual
+                    // Office Address" is now quote-priced, so it is pinned
+                    // at the old ₦50,000 for the computed/savings total
+                    // only -- same caveat as the overrides in PKG-007.
+                    ['slug' => 'virtual-office-address', 'price_override' => 50000],
                     'seo-optimization-monthly',
                 ],
             ],
@@ -166,7 +162,9 @@ class PackageSeeder extends Seeder
                 'services' => [
                     'logo-design',
                     'brand-identity-guide',
-                    'business-card-design',
+                    // Quote-priced in the catalogue now; pinned at its old
+                    // ₦10,000 so this package's computed total still works.
+                    ['slug' => 'business-card-design', 'price_override' => 10000],
                 ],
             ],
             [
@@ -226,8 +224,12 @@ class PackageSeeder extends Seeder
                     'Renewal reminders',
                 ],
                 'services' => [
-                    'virtual-address-lagos',
-                    'mail-forwarding',
+                    // Catalogue now has "Virtual Office Address" (quote) in
+                    // place of "Virtual Address (Lagos)", and Mail Forwarding
+                    // is quote-priced; both pinned at their old prices
+                    // (₦50,000 + ₦10,000) for the computed total only.
+                    ['slug' => 'virtual-office-address', 'price_override' => 50000],
+                    ['slug' => 'mail-forwarding', 'price_override' => 10000],
                 ],
             ],
             [

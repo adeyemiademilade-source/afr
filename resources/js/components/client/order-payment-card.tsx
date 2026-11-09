@@ -1,18 +1,24 @@
+import { formatBase } from "@/lib/currency";
 import { router, useForm, usePage } from "@inertiajs/react";
 import { useState } from "react";
 import { route } from "ziggy-js";
 import { IconLabel, TONE_ICON } from "@/components/client/status-icon";
 import { Clock, CreditCard, Download, Landmark, Loader2 } from "lucide-react";
-import { formatDate, formatNaira, humanize } from "@/lib/order-status";
+import { formatDate, humanize } from "@/lib/order-status";
 
 // Mirrors App\Support\OrderPaymentState — the server decides what can be
 // done about payment; this only draws it.
 export type PayableType = "service-order" | "engagement";
 
+// What will actually be asked (App\Support\PaymentCharges): the order's price,
+// plus VAT, plus — on card only, when the business passes it on — the gateway fee.
+export type ChargeBreakdown = { subtotal: number; vat_rate: number; vat: number; fee: number; total: number; fee_passed: boolean };
+
 export type PaymentInfo = {
   state: "paid" | "refunded" | "cancelled" | "awaiting_quote" | "awaiting_confirmation" | "processing" | "payable";
   can_pay: boolean;
   amount: number | string | null;
+  charges?: { card: ChargeBreakdown; transfer: ChargeBreakdown } | null;
   last_failed: boolean;
   bank: { name: string; account_name: string; account_number: string } | null;
 };
@@ -105,7 +111,13 @@ export default function OrderPaymentCard({
   const [fileKey, setFileKey] = useState(0);
 
   const pendingTransfer = payments.find((p) => p.status === "pending" && p.provider !== "paystack");
-  const amountLabel = formatNaira(payment.amount);
+  // What is actually charged — always naira, whatever currency prices are shown in.
+  // With VAT / a passed-on gateway fee the card total and the transfer total
+  // differ (a transfer has no gateway fee), so each is shown where it applies.
+  const amountLabel = formatBase(payment.charges?.card.total ?? payment.amount);
+  const transferLabel = formatBase(payment.charges?.transfer.total ?? payment.amount);
+  const { chargePolicy } = usePage().props as { chargePolicy?: { vat_label?: string } };
+  const vatLabel = chargePolicy?.vat_label || "VAT";
 
   function submitTransfer(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -195,6 +207,22 @@ export default function OrderPaymentCard({
             <p className="text-[13.5px] text-[#B3401F]">Your last payment attempt didn't go through. You can try again.</p>
           )}
 
+          {payment.charges && (payment.charges.card.vat > 0 || payment.charges.card.fee > 0) && (
+            <dl className="space-y-1 rounded-lg bg-[#0A1F1C]/[0.03] px-3 py-2 text-[13px] text-[#0A1F1C]/80">
+              <div className="flex justify-between"><dt>Order</dt><dd>{formatBase(payment.charges.card.subtotal)}</dd></div>
+              {payment.charges.card.vat > 0 && (
+                <div className="flex justify-between"><dt>{vatLabel} ({payment.charges.card.vat_rate}%)</dt><dd>{formatBase(payment.charges.card.vat)}</dd></div>
+              )}
+              {payment.charges.card.fee > 0 && (
+                <div className="flex justify-between"><dt>Card processing fee</dt><dd>{formatBase(payment.charges.card.fee)}</dd></div>
+              )}
+              <div className="flex justify-between border-t border-[#0A1F1C]/10 pt-1 font-semibold"><dt>Total by card</dt><dd>{amountLabel}</dd></div>
+              {payment.charges.card.fee > 0 && payment.charges.transfer.total < payment.charges.card.total && (
+                <div className="pt-1 text-[12px] text-[#0A1F1C]/55">Paying by bank transfer is {transferLabel} — no processing fee.</div>
+              )}
+            </dl>
+          )}
+
           <PayNowButton
             payableType={payableType}
             payableId={payableId}
@@ -212,7 +240,7 @@ export default function OrderPaymentCard({
               <form onSubmit={submitTransfer} className="space-y-2">
                 <div className="rounded-lg bg-[#0A1F1C]/[0.03] px-3 py-2 text-[13.5px] text-[#0A1F1C]/85">
                   <div>
-                    Transfer {amountLabel} to <span className="font-semibold">{payment.bank.name}</span>
+                    Transfer {transferLabel} to <span className="font-semibold">{payment.bank.name}</span>
                   </div>
                   <div>
                     {payment.bank.account_name} · <span className="font-semibold">{payment.bank.account_number}</span>
@@ -267,7 +295,7 @@ export default function OrderPaymentCard({
               return (
                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12.5px] md:text-[13.5px]">
                   <div className="text-[#0A1F1C]/85">
-                    {formatDate(p.paid_at ?? p.created_at)} · {providerLabel(p.provider)} · {formatNaira(p.amount)}
+                    {formatDate(p.paid_at ?? p.created_at)} · {providerLabel(p.provider)} · {formatBase(p.amount)}
                   </div>
                   <div className="flex items-center gap-3">
                     {p.has_proof && (

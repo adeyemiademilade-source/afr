@@ -51,7 +51,7 @@ abstract class VendorPortalTestCase extends TestCase
         ]);
     }
 
-    /** A vendor (role `vendor`) with a linked Vendor record. Verified by default. */
+    /** A vendor (role `vendor`) with a linked Vendor record. Active (assignable) by default. */
     protected function makeVendor(array $vendor = []): Vendor
     {
         $n = $this->next();
@@ -60,7 +60,7 @@ abstract class VendorPortalTestCase extends TestCase
         return Model::unguarded(fn () => Vendor::create(array_merge([
             'user_id' => $account->id,
             'name' => "Vendor Co {$n}",
-            'verification_status' => 'verified',
+            'verification_status' => 'active',
             'is_active' => true,
         ], $vendor)));
     }

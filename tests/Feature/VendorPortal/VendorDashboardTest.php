@@ -24,8 +24,8 @@ class VendorDashboardTest extends VendorPortalTestCase
                 ->where('kpis.total_jobs', 2)
                 ->where('kpis.open_jobs', 1)
                 ->where('kpis.completed_jobs', 1)
-                ->where('kpis.paid_amount', 40000.0)
-                ->where('kpis.outstanding_amount', 60000.0)
+                ->where('kpis.paid_amount', fn ($v) => (float) $v === 40000.0)
+                ->where('kpis.outstanding_amount', fn ($v) => (float) $v === 60000.0)
                 ->has('recentJobs', 2)
                 ->has('recentPayments', 1)
             );
@@ -60,7 +60,7 @@ class VendorDashboardTest extends VendorPortalTestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('kpis.total_jobs', 0)
-                ->where('kpis.paid_amount', 0.0)
+                ->where('kpis.paid_amount', fn ($v) => (float) $v === 0.0)
                 ->has('recentJobs', 0)
             );
     }

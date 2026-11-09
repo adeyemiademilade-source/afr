@@ -42,6 +42,11 @@ type Payment = {
 type Job = {
   id: number;
   status: "pending" | "in_progress" | "completed" | "on_hold";
+  acceptance_status: "pending" | "accepted" | "declined";
+  responded_at: string | null;
+  decline_reason: string | null;
+  due_at: string | null;
+  scope_notes: string | null;
   progress_notes: string | null;
   quoted_amount: string | number | null;
   quote_notes: string | null;
@@ -140,6 +145,14 @@ export default function VendorJobShow({ job }: { job: Job }) {
     quote_notes: job.quote_notes ?? "",
   });
 
+  const respondForm = useForm({ response: "accepted", decline_reason: "" });
+  const [declining, setDeclining] = useState(false);
+
+  function respond(response: "accepted" | "declined") {
+    respondForm.transform((d) => ({ ...d, response }));
+    respondForm.patch(route("admin.vendor.jobs.respond", job.id), { preserveScroll: true });
+  }
+
   const quoteLocked = job.quote_status === "approved";
   const quoteTotal = quoteForm.data.lines.reduce((sum, l) => sum + (parseFloat(l.price) || 0), 0);
 
@@ -221,6 +234,71 @@ export default function VendorJobShow({ job }: { job: Job }) {
       <Link href={route("admin.vendor.jobs.index")} className="mb-3 inline-block text-[12.5px] font-semibold text-[#373461] hover:underline">
         ← Back to My Jobs
       </Link>
+
+      {job.acceptance_status === "pending" && (
+        <div className="mb-5 rounded-2xl border border-[#C9A227]/40 bg-[#FBF3E1] p-4 text-[#8A6D1D]">
+          <div className="text-[14px] font-semibold">New assignment — please respond</div>
+          <p className="mt-1 text-[12.5px]">
+            Confirm you're available and accept the scope{job.due_at ? " and delivery date" : ""} below. You can start work once you accept.
+          </p>
+          <dl className="mt-2 space-y-1 text-[13px]">
+            <div>
+              <dt className="inline font-semibold">Delivery date: </dt>
+              <dd className="inline">{job.due_at ? new Date(job.due_at).toLocaleDateString() : "Not set — agree it with admin"}</dd>
+            </div>
+            {job.scope_notes && (
+              <div>
+                <dt className="inline font-semibold">Scope: </dt>
+                <dd className="inline whitespace-pre-line">{job.scope_notes}</dd>
+              </div>
+            )}
+          </dl>
+          {declining ? (
+            <div className="mt-3">
+              <textarea
+                rows={3}
+                placeholder="Why can't you take this on?"
+                value={respondForm.data.decline_reason}
+                onChange={(e) => respondForm.setData("decline_reason", e.target.value)}
+                className="w-full rounded-lg border border-[#0A1F1C]/15 bg-white px-3 py-2 text-[13px] text-[#0A1F1C]"
+              />
+              {respondForm.errors.decline_reason && (
+                <p className="text-[12px] text-[#B3401F]">{respondForm.errors.decline_reason}</p>
+              )}
+              <div className="mt-2 flex gap-2">
+                <button
+                  disabled={respondForm.processing || !respondForm.data.decline_reason.trim()}
+                  onClick={() => respond("declined")}
+                  className="rounded-lg bg-[#B3401F] px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50"
+                >
+                  Confirm decline
+                </button>
+                <button onClick={() => setDeclining(false)} className="text-[12.5px] font-semibold">
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-3 flex gap-2">
+              <button
+                disabled={respondForm.processing}
+                onClick={() => respond("accepted")}
+                className="rounded-lg bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50"
+              >
+                Accept assignment
+              </button>
+              <button onClick={() => setDeclining(true)} className="rounded-lg border border-[#B3401F] px-3 py-1.5 text-[12.5px] font-semibold text-[#B3401F]">
+                Decline
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {job.acceptance_status === "declined" && (
+        <div className="mb-5 rounded-2xl bg-[#B3401F]/5 p-4 text-[13px] text-[#B3401F]">
+          You declined this assignment{job.decline_reason ? `: ${job.decline_reason}` : "."}
+        </div>
+      )}
 
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[#0A1F1C]/8 bg-white p-3 md:p-4">
         <div>

@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/currency';
 import { useMemo, useState } from "react";
 import { router, usePage } from "@inertiajs/react";
 import { motion } from "motion/react";
@@ -73,22 +74,29 @@ import DomainSearchField from "@/components/client/domain-search-field";
  * order to attach a search to on its own, only the modal it can open.
  */
 
-// Keyed to ServiceSeeder's exact hosting-tier names so this never
-// silently shows the wrong three rows (or none) if catalog order
-// changes — same "match by stable name, not array position" approach
-// PackagesPageController's callers rely on elsewhere.
-const HOSTING_PLAN_NAMES = ["Basic Hosting", "Standard Hosting", "Business Hosting"];
+// The four yearly hosting tiers, cheapest first, matched by slug so a
+// rename in the services catalogue (DASFORMATION_Service_Catalogue-new.docx:
+// "Starter/Basic/Standard/Business Web Hosting (Yearly)") never silently
+// empties this list. The slugs are the long-standing ones the admin hosting
+// module also uses (Admin\HostingServiceController::SERVICE_SLUGS); names and
+// prices shown come from the service rows, so they always match the catalogue.
+const HOSTING_PLAN_SLUGS = [
+  "basic-hosting", // Starter Web Hosting (Yearly)
+  "standard-hosting", // Basic Web Hosting (Yearly)
+  "standard-web-hosting", // Standard Web Hosting (Yearly)
+  "business-hosting", // Business Web Hosting (Yearly)
+];
 
 function formatPrice(price) {
   if (price == null) return "Quote after assessment";
-  return `₦${Number(price).toLocaleString()}`;
+  return `${formatMoney(price)}`;
 }
 
 const revealUp = {
   initial: { opacity: 0, y: 28 },
   whileInView: { opacity: 1, y: 0 },
   viewport: { once: true, amount: 0.2 },
-  transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
+  transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] },
 };
 
 const DEFAULT_CONTENT = {
@@ -130,7 +138,7 @@ export default function DomainSearchBlock({ content = {} }) {
   );
 
   const hostingPlans = useMemo(
-    () => HOSTING_PLAN_NAMES.map((name) => services.find((s) => s.name === name)).filter(Boolean),
+    () => HOSTING_PLAN_SLUGS.map((slug) => services.find((s) => s.slug === slug)).filter(Boolean),
     [services]
   );
 
@@ -220,7 +228,7 @@ export default function DomainSearchBlock({ content = {} }) {
               initial={{ opacity: 0, y: 28 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
               className="order-2 lg:order-1"
             >
               <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/5 shadow-2xl shadow-black/30">
@@ -288,7 +296,7 @@ export default function DomainSearchBlock({ content = {} }) {
               initial={{ opacity: 0, y: 28 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.4, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
               className="order-1 max-w-xl lg:order-2"
             >
               {domainPackage && (

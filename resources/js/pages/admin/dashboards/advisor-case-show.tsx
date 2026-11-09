@@ -25,8 +25,8 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-
-type IntakeItem = { label: string; answer: string | null };
+import OrderIntakeCard, { type IntakeRow } from "@/components/client/order-intake-card";
+import ClientCommentsPanel, { type CommentThreadData } from "@/components/admin/client-comments-panel";
 
 type DocumentItem = {
   id: number;
@@ -47,8 +47,11 @@ type ServiceOrderItem = {
   paid: boolean;
   refunded?: boolean;
   notes: string | null;
-  // What the client answered when ordering this filing (answered questions only).
-  intake: IntakeItem[];
+  // What the client answered when ordering this filing, as the admin order page shows it.
+  intake: IntakeRow[];
+  // Threads the client started on this filing's answers / documents, and where to reply.
+  comment_threads: CommentThreadData[];
+  comment_url: string;
   documents_required: number;
   documents: DocumentItem[];
   // Open "please send us X" asks the client hasn't answered yet.
@@ -71,6 +74,8 @@ type CaseDetail = {
   partial: boolean;
   urls: {
     resolve: string | null;
+    // Reply endpoint for the case-level threads — the case's owner only.
+    comments: string | null;
     notes: string | null;
     approve_pending: string;
     request_document: string;
@@ -86,7 +91,8 @@ type CaseDetail = {
   client: { name: string | null; email: string | null; phone: string | null };
   client_id: number;
   service_name: string | null;
-  intake: IntakeItem[];
+  intake: IntakeRow[];
+  comment_threads: CommentThreadData[];
   proposed_name: string | null;
   proposed_domain: string | null;
   service_orders: ServiceOrderItem[];
@@ -462,8 +468,6 @@ function ServiceOrderCard({
 }) {
   const [docsOpen, setDocsOpen] = useState(true);
   const intake = order.intake ?? [];
-  // A short set of answers opens by default; a long one starts collapsed.
-  const [intakeOpen, setIntakeOpen] = useState(intake.length <= 8);
   const pending = order.documents.filter((d) => d.status === "pending").length;
 
   return (
@@ -483,9 +487,14 @@ function ServiceOrderCard({
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <StatusBadge label={order.paid ? "Paid" : order.refunded ? "Refunded" : "Unpaid"} tone={order.paid ? "green" : order.refunded ? "gray" : "gold"} />
             <StatusBadge label={STATUS_LABEL[order.status] ?? order.status} tone={STATUS_TONE[order.status] ?? "gray"} />
-            {intake.length > 0 && (
+            {intake.some((q) => q.value) && (
               <span className="inline-flex items-center gap-1 text-[11px] text-[#0A1F1C]/45">
-                <ClipboardList size={12} /> {intake.length}
+                <ClipboardList size={12} /> {intake.filter((q) => q.value).length}
+              </span>
+            )}
+            {(order.comment_threads ?? []).length > 0 && (
+              <span className="inline-flex items-center gap-1 text-[11px] text-[#0A1F1C]/45">
+                <MessageSquare size={12} /> {(order.comment_threads ?? []).length}
               </span>
             )}
             {order.documents.length > 0 && (
@@ -501,28 +510,13 @@ function ServiceOrderCard({
 
       {/* Kept mounted (hidden) so unsaved edits in the form survive a collapse */}
       <div className={open ? "" : "hidden"}>
-        {/* The client's answers, first — the advisor needs the brief before anything else */}
-        {intake.length > 0 && (
-          <div className="mt-4 border-t border-[#0A1F1C]/8 pt-3">
-            <button
-              type="button"
-              onClick={() => setIntakeOpen((v) => !v)}
-              aria-expanded={intakeOpen}
-              className="flex w-full items-center justify-between gap-2 text-left"
-            >
-              <span className="text-[11px] font-medium uppercase tracking-wide text-[#0A1F1C]/40">
-                Client's answers ({intake.length})
-              </span>
-              <Chevron open={intakeOpen} />
-            </button>
-            <dl className={`mt-2 space-y-2.5 ${intakeOpen ? "" : "hidden"}`}>
-              {intake.map((q, i) => (
-                <div key={i} className="text-[12.5px]">
-                  <dt className="text-[11px] text-[#0A1F1C]/40">{q.label}</dt>
-                  <dd className="whitespace-pre-line break-words text-[#0A1F1C]">{q.answer ?? "—"}</dd>
-                </div>
-              ))}
-            </dl>
+        {/* The client's responses and their comments — same card the admin order page uses */}
+        {(intake.length > 0 || (order.comment_threads ?? []).length > 0) && (
+          <div className="mt-4">
+            <OrderIntakeCard intake={intake} />
+            <div className="mt-4">
+              <ClientCommentsPanel postUrl={order.comment_url} threads={order.comment_threads ?? []} />
+            </div>
           </div>
         )}
 
@@ -775,23 +769,22 @@ export default function AdvisorCaseShow({ case: c }: { case: CaseDetail }) {
               </dl>
             </SectionCard>
           )}
-
-          {c.intake.length > 0 && (
-            <SectionCard title="Client Response" subtitle="Answers the client gave when ordering" collapsible defaultOpen={c.intake.length <= 4}>
-              <dl className="space-y-2.5">
-                {c.intake.map((q, i) => (
-                  <div key={i} className="text-[12.5px]">
-                    <dt className="text-[11px] text-[#0A1F1C]/40">{q.label}</dt>
-                    <dd className="whitespace-pre-line break-words text-[#0A1F1C]">{q.answer ?? "—"}</dd>
-                  </div>
-                ))}
-              </dl>
-            </SectionCard>
-          )}
         </aside>
 
         {/* Work area */}
         <div className="order-last min-w-0 space-y-3 md:space-y-4 lg:order-1 lg:col-span-2">
+          {/* Answers given for the case as a whole (package orders), like the admin case page */}
+          {(c.intake.length > 0 || c.comment_threads.length > 0) && (
+            <div>
+              <OrderIntakeCard intake={c.intake} />
+              {c.urls.comments && (
+                <div className="mt-4">
+                  <ClientCommentsPanel postUrl={c.urls.comments} threads={c.comment_threads} />
+                </div>
+              )}
+            </div>
+          )}
+
           <div>
             <div className="mb-2 flex items-center justify-between px-0.5">
               <div className="text-[14px] font-semibold text-[#0A1F1C]">{c.kind === "order" ? "Order" : "Filings"}</div>

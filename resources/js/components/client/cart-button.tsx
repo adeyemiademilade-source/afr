@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { ShoppingCart } from 'lucide-react';
 import { getCartCount, onCartChange } from '@/lib/cart';
@@ -19,7 +20,7 @@ export function ClientCartButton() {
     }, []);
 
     return (
-        <a
+        <Link
             href="/cart"
             aria-label={count > 0 ? `Cart, ${count} item${count === 1 ? '' : 's'}` : 'Cart'}
             className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#0A1F1C]/10 bg-white text-[#0A1F1C]/50 transition-colors hover:border-[#373461]/25 hover:text-[#373461]"
@@ -30,6 +31,6 @@ export function ClientCartButton() {
                     {count > 9 ? '9+' : count}
                 </span>
             )}
-        </a>
+        </Link>
     );
 }

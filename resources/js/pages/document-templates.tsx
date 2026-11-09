@@ -1,3 +1,4 @@
+import { localizeNairaText } from '@/lib/currency';
 import { withDefaults } from "@/lib/section-content";
 import { Head, usePage } from "@inertiajs/react";
 import React, { useState, useMemo, useEffect, useRef } from "react";
@@ -392,12 +393,12 @@ function ArticleModal({ item, isGuide, onClose }) {
           <div className="px-4 py-6 sm:px-8 sm:py-8">
             {(item.body || []).map((block, i) => {
               if (block.type === "para") {
-                return <p key={i} className="mb-4 text-[14px] sm:text-[15px] leading-[1.8] text-[#0A1F1C]/80">{block.text}</p>;
+                return <p key={i} className="mb-4 text-[14px] sm:text-[15px] leading-[1.8] text-[#0A1F1C]/80">{localizeNairaText(block.text)}</p>;
               }
               if (block.type === "heading") {
                 return (
                   <h3 key={i} className="mb-3 mt-6 sm:mt-8 font-serif text-lg sm:text-xl font-semibold text-[#0A1F1C]" style={{ color }}>
-                    {block.text}
+                    {localizeNairaText(block.text)}
                   </h3>
                 );
               }
@@ -416,7 +417,7 @@ function ArticleModal({ item, isGuide, onClose }) {
               if (block.type === "cta") {
                 return (
                   <div key={i} className="mt-6 sm:mt-8 rounded-2xl p-5 sm:p-6 text-white" style={{ background: color }}>
-                    <p className="text-[13px] sm:text-[14px] leading-relaxed opacity-95 mb-4">{block.text}</p>
+                    <p className="text-[13px] sm:text-[14px] leading-relaxed opacity-95 mb-4">{localizeNairaText(block.text)}</p>
                     <a
                       href="#"
                       className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold transition-opacity hover:opacity-90"

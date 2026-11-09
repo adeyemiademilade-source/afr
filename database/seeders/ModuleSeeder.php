@@ -75,6 +75,7 @@ class ModuleSeeder extends Seeder
             // clients), which is the ownership scoping the note at the top of
             // this file asks for before granting a module to advisors.
             ['key' => 'kyc-verifications', 'label' => 'KYC Verification', 'description' => 'Check a BVN, NIN or TIN. Advisors see only the checks they ran.', 'route_name' => 'admin.kyc-verifications.index', 'roles' => [$admin, $staff, $agent]],
+            ['key' => 'tickets', 'label' => 'Support Tickets', 'description' => 'Client support tickets sent to a department. Staff see their own departments\' tickets.', 'route_name' => 'admin.tickets.index', 'roles' => [$admin, $staff, $agent]],
             ['key' => 'domain-name-searches', 'label' => 'Domain Name Searches', 'description' => 'Domain availability checks run from the client order wizard.', 'route_name' => 'admin.domain-name-searches.index', 'roles' => [$admin, $staff]],
             ['key' => 'hosting-services', 'label' => 'Hosting Services', 'description' => 'Client hosting orders — plan, server, renewal date, status.', 'route_name' => 'admin.hosting-services.index', 'roles' => [$admin, $staff]],
             ['key' => 'branding-orders', 'label' => 'Branding Orders', 'description' => 'Logo / brand-kit orders.', 'route_name' => 'admin.branding-orders.index', 'roles' => [$admin]],

@@ -26,6 +26,8 @@ use Inertia\Response;
  */
 class DocumentController extends Controller
 {
+    use \App\Http\Controllers\Concerns\ServesStoredFiles;
+
     use GuardsVendorMutations;
 
     public function index(Request $request): Response
@@ -79,7 +81,7 @@ class DocumentController extends Controller
             'documentable_type' => ['required', 'string', 'in:' . implode(',', array_keys(Document::DOCUMENTABLE_TYPES))],
             'documentable_id' => ['required', 'integer'],
             'type' => ['required', 'string', 'max:255'],
-            'file' => ['required', 'file', 'max:10240'], // 10 MB
+            'file' => ['required', 'file', 'max:10240', 'mimes:pdf,doc,docx,jpg,jpeg,png'], // 10 MB
         ]);
 
         $modelClass = Document::DOCUMENTABLE_TYPES[$validated['documentable_type']];
@@ -124,11 +126,7 @@ class DocumentController extends Controller
             $this->assertVendorOwnsRecord($documentable);
         }
 
-        return Storage::disk('local')->response(
-            $document->file_path,
-            $document->original_filename,
-            ['Content-Type' => $document->mime_type]
-        );
+        return $this->serveStoredFile($document->file_path, $document->original_filename, $document->mime_type);
     }
 
     public function approve(Document $document): RedirectResponse

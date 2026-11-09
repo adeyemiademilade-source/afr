@@ -68,7 +68,7 @@ class DashboardController extends Controller
             : ($revenueThisMonth > 0 ? 100.0 : 0.0);
 
         return [
-            'revenue_total' => (float) Payment::where('status', 'success')->sum('amount'),
+            'revenue_total' => Payment::netRevenue(),
             'revenue_this_month' => $revenueThisMonth,
             'revenue_growth_pct' => $revenueGrowthPct,
             'clients_total' => Client::count(),
@@ -149,7 +149,9 @@ class DashboardController extends Controller
         return [
             'compliance_overdue' => ComplianceObligation::where('status', 'overdue')->count(),
             'compliance_due_soon' => ComplianceObligation::where('status', 'due_soon')->count(),
-            'vendors_pending_verification' => Vendor::where('verification_status', 'pending')->count(),
+            // Registrations waiting on admin: new ones to pick up, plus
+            // vendors mid-review (screening or activation still to do).
+            'vendors_pending_verification' => Vendor::whereIn('verification_status', ['pending', 'under_review'])->count(),
             // Only advisors who have actually submitted — a freshly invited
             // one is 'pending' too but there's nothing to review yet.
             // Agent-role accounts nobody has added as an advisor yet — they can
@@ -222,8 +224,12 @@ class DashboardController extends Controller
     {
         return [
             'total' => Vendor::count(),
-            'verified' => Vendor::where('verification_status', 'verified')->count(),
-            'pending' => Vendor::where('verification_status', 'pending')->count(),
+            // 'verified' keeps its key (the admin dashboard reads it) but now
+            // means status 'active'; 'pending' covers everything still in
+            // onboarding.
+            'verified' => Vendor::where('verification_status', 'active')->count(),
+            'pending' => Vendor::whereIn('verification_status', ['pending', 'under_review'])->count(),
+            'suspended' => Vendor::where('verification_status', 'suspended')->count(),
             'active' => Vendor::where('is_active', true)->count(),
         ];
     }

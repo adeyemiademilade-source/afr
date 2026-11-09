@@ -590,5 +590,422 @@
         }
       }
     }
+  },
+  "knowledge-base": {
+    "page": {
+      "title": "Knowledge base",
+      "template": "knowledge-base",
+      "meta_title": "Knowledge base \u2014 DAS Formation",
+      "meta_description": "Step-by-step guides on ordering, paying, documents, tracking your order and staying compliant with DAS Formation."
+    },
+    "sections": {
+      "hero": {
+        "type": "Hero",
+        "order": 0,
+        "mode": "ensure",
+        "content": {
+          "eyebrow": "Knowledge base",
+          "title": "Guides to help you",
+          "title_emphasis": "get it done.",
+          "intro": "Step-by-step answers on ordering, paying, uploading documents, tracking your order and staying compliant after you register.",
+          "search_placeholder": "Search guides, for example \u201cupload documents\u201d"
+        }
+      },
+      "labels": {
+        "type": "Labels & empty state",
+        "order": 10,
+        "mode": "ensure",
+        "content": {
+          "browseLabel": "Browse by topic",
+          "popularLabel": "Popular guides",
+          "relatedLabel": "Related guides",
+          "backLabel": "All guides",
+          "noResultsTitle": "No guides match your search.",
+          "noResultsHint": "Try different words or browse a topic.",
+          "showAllLabel": "Show all guides",
+          "tipsLabel": "Helpful tips",
+          "stepsLabel": "Steps",
+          "readTimeSuffix": "min read"
+        }
+      },
+      "contact_card": {
+        "type": "Contact card",
+        "order": 11,
+        "mode": "ensure",
+        "content": {
+          "title": "Can\u2019t find your answer?",
+          "body": "Open a support ticket from your portal, message your advisor, or reach our team during business hours.",
+          "emailLabel": "info@dasformation.com",
+          "emailHref": "mailto:info@dasformation.com",
+          "ticketLabel": "Open a support ticket",
+          "ticketHref": "/portal/support/create",
+          "faqLabel": "Read the FAQs",
+          "faqHref": "/faqs",
+          "contactLabel": "Contact us",
+          "contactHref": "/contacts"
+        }
+      },
+      "categories": {
+        "type": "Topics",
+        "order": 20,
+        "mode": "ensure",
+        "content": [
+          {
+            "id": "all",
+            "label": "All articles",
+            "icon": "BookOpen",
+            "color": "#34325d"
+          },
+          {
+            "id": "start",
+            "label": "Getting started",
+            "icon": "Rocket",
+            "color": "#34325d"
+          },
+          {
+            "id": "ordering",
+            "label": "Ordering & payment",
+            "icon": "CreditCard",
+            "color": "#34325d"
+          },
+          {
+            "id": "documents",
+            "label": "Documents & verification",
+            "icon": "FileText",
+            "color": "#34325d"
+          },
+          {
+            "id": "tracking",
+            "label": "Tracking your order",
+            "icon": "Activity",
+            "color": "#34325d"
+          },
+          {
+            "id": "names",
+            "label": "Business names & domains",
+            "icon": "Search",
+            "color": "#34325d"
+          },
+          {
+            "id": "after",
+            "label": "After you register",
+            "icon": "ShieldCheck",
+            "color": "#34325d"
+          },
+          {
+            "id": "support",
+            "label": "Getting help",
+            "icon": "LifeBuoy",
+            "color": "#34325d"
+          },
+          {
+            "id": "account",
+            "label": "Your account",
+            "icon": "UserCircle",
+            "color": "#34325d"
+          }
+        ]
+      },
+      "articles": {
+        "type": "Guides",
+        "order": 21,
+        "mode": "ensure",
+        "content": [
+          {
+            "id": "how-it-works",
+            "category": "start",
+            "title": "How DAS Formation works",
+            "summary": "From choosing a service to receiving your documents, here is the whole journey in one place.",
+            "read_minutes": 3,
+            "body": [
+              "You pick the services you need, pay online, tell us the details of your business, and a named advisor takes it from there. You follow progress from your client portal and we email you at each important step."
+            ],
+            "steps": [
+              "Choose a service or package from the Services page.",
+              "If the service needs a business name or domain, check it is available before you add it to your cart.",
+              "Review your cart and pay securely online.",
+              "Complete the intake form with your business details.",
+              "Upload the documents your advisor asks for.",
+              "Your advisor prepares and files everything, and keeps you updated.",
+              "Download your finished documents from your portal."
+            ],
+            "note": "You can contact your advisor at any point from the chat inside your portal."
+          },
+          {
+            "id": "services-or-packages",
+            "category": "start",
+            "title": "Choosing between a single service and a package",
+            "summary": "Not sure whether to buy one service or a bundle? This is how to decide.",
+            "read_minutes": 2,
+            "body": [
+              "A single service covers one task, such as a trademark search or a virtual address. A package bundles several services together at one price and is usually the simpler choice if you are starting a business from scratch.",
+              "Packages use the intake questions of the main registration they include, so you only fill in one form for the whole bundle."
+            ],
+            "tips": [
+              "Compare what each package includes on its page before you decide.",
+              "Starting small is fine. You can add services to your account later."
+            ]
+          },
+          {
+            "id": "create-account",
+            "category": "start",
+            "title": "Creating your account and signing in",
+            "summary": "You need an account to pay and to follow your order. It takes about a minute.",
+            "read_minutes": 1,
+            "body": [
+              "If you forget your password, use Forgot password on the sign-in page and we will email you a reset link."
+            ],
+            "steps": [
+              "Select Register and enter your name, email and a password, or continue with Google.",
+              "Open the verification email we send you and confirm your address.",
+              "Sign in to reach your client portal."
+            ]
+          },
+          {
+            "id": "place-order",
+            "category": "ordering",
+            "title": "How to place an order",
+            "summary": "Add services to your cart, review them and check out in a few steps.",
+            "read_minutes": 2,
+            "body": [
+              "Prices are set by us when you check out, so what you see in your cart is what you pay. Nothing is added to your price afterwards."
+            ],
+            "steps": [
+              "Open the service you want and select the button to add it to your cart.",
+              "If asked, search for your business name or domain first. Only names and domains that are available can be added.",
+              "Open your cart and check the items and total.",
+              "Select Checkout and sign in or register if you have not already.",
+              "Pay for the whole cart in one payment."
+            ],
+            "note": "Name and domain checks stay valid for 24 hours. If you leave your cart for longer, search again before checking out."
+          },
+          {
+            "id": "paying",
+            "category": "ordering",
+            "title": "Paying for your order",
+            "summary": "Which payment options are available and what happens after you pay.",
+            "read_minutes": 2,
+            "body": [
+              "Pay by card or other online methods through our secure payment partner, Paystack. We never see or store your card details.",
+              "Some orders also offer bank transfer. When it is available, the transfer details appear at checkout. Send the exact amount, then upload your proof of payment so we can confirm it.",
+              "As soon as your payment is confirmed you receive an email and your order moves to In progress."
+            ],
+            "tips": [
+              "Keep the confirmation email for your records.",
+              "If you were charged but your order still shows Pending payment after a few minutes, message your advisor or contact support with your payment reference."
+            ]
+          },
+          {
+            "id": "quote-only",
+            "category": "ordering",
+            "title": "Services with no listed price",
+            "summary": "Some services are priced to your situation, so they show a quote option instead of a price.",
+            "read_minutes": 1,
+            "body": [
+              "If a service has no fixed price you will see a request-a-quote option instead of an add-to-cart button. These services are not part of the cart. Tell us what you need and an advisor will reply with a price.",
+              "Once you accept the quote we will set up the order and send you a payment request."
+            ]
+          },
+          {
+            "id": "invoices-refunds",
+            "category": "ordering",
+            "title": "Invoices, receipts and refunds",
+            "summary": "Where to find your invoice and what a refund looks like on your account.",
+            "read_minutes": 2,
+            "body": [
+              "You can open and download a PDF invoice for each paid order from your client portal.",
+              "If you are refunded, the order is marked Refunded in your portal instead of Unpaid. Refunds go back through the original payment method, and the time it takes depends on your bank.",
+              "To ask about a refund, message your advisor. Whether work has already started on your order affects what can be refunded."
+            ]
+          },
+          {
+            "id": "intake-form",
+            "category": "documents",
+            "title": "Completing your intake form",
+            "summary": "After you pay, we ask for the details we need to file your order.",
+            "read_minutes": 2,
+            "body": [
+              "The intake form is specific to what you bought. For a company registration it asks about the company, its directors and shareholders. For other services it asks only what is relevant.",
+              "A business name or domain that you already checked is filled in for you and is not asked again."
+            ],
+            "tips": [
+              "Enter names exactly as they appear on official ID.",
+              "You can ask your advisor if you are unsure how to answer a question.",
+              "Accurate answers now avoid delays at filing."
+            ]
+          },
+          {
+            "id": "upload-documents",
+            "category": "documents",
+            "title": "Uploading documents",
+            "summary": "Your advisor lists what is needed. You upload it from your portal.",
+            "read_minutes": 2,
+            "body": [
+              "If a document is not accepted, your advisor tells you why. Upload a replacement in the same place."
+            ],
+            "steps": [
+              "Open your order in the portal and go to Documents.",
+              "Find each document your advisor has requested.",
+              "Upload a clear scan or photo. Make sure all four corners and all text are visible.",
+              "Wait for review. You are notified when a document is approved or when a replacement is needed."
+            ]
+          },
+          {
+            "id": "identity-checks",
+            "category": "documents",
+            "title": "Identity verification",
+            "summary": "Why we may ask for your BVN or NIN and how we use it.",
+            "read_minutes": 2,
+            "body": [
+              "For some registrations we must confirm that the people named in the filing are who they say they are. Your advisor may ask for your BVN or NIN and verify it with an approved verification provider.",
+              "We use these details only to verify identity for your order. Share them with your advisor through your portal, and never in public places or with anyone claiming to be us outside our official channels."
+            ]
+          },
+          {
+            "id": "order-statuses",
+            "category": "tracking",
+            "title": "What your order status means",
+            "summary": "A quick guide to the labels you see on your orders.",
+            "read_minutes": 2,
+            "body": [
+              "Pending payment: your order is created but we have not received your payment.",
+              "In progress: payment is confirmed and your advisor is working on it. Registration orders also show a finer stage such as documents requested, documents received, submitted to CAC, processing, approved or rejected.",
+              "Completed: the work is done and your documents are ready to download.",
+              "Cancelled: the order was stopped and no further work will happen.",
+              "Refunded: your payment has been returned."
+            ]
+          },
+          {
+            "id": "advisor-chat",
+            "category": "tracking",
+            "title": "Talking to your advisor",
+            "summary": "Every order has a named advisor. Here is how to reach them.",
+            "read_minutes": 1,
+            "body": [
+              "Use the chat in your client portal to message your advisor. Replies appear in the portal and you are notified by email when you have a new message.",
+              "Advisors are available during business hours. Messages sent outside those hours are answered the next working day."
+            ],
+            "tips": [
+              "Mention your order number so your advisor can find it quickly.",
+              "Upload documents in the Documents section rather than in chat so they are attached to your order."
+            ]
+          },
+          {
+            "id": "business-name-check",
+            "category": "names",
+            "title": "Checking a business name",
+            "summary": "Search before you buy so you know your name is free to use.",
+            "read_minutes": 2,
+            "body": [
+              "Use the business name search on the registration pages. You get a small number of free searches, so try the name you care about most first. Signing in and buying a service that includes a name search gives you a fresh set.",
+              "A name that shows as available is available at the time you search. It is not yet reserved for you. Names are secured when your registration is filed, so complete your order promptly after checking."
+            ],
+            "note": "A name check is valid for 24 hours at checkout. After that, search again."
+          },
+          {
+            "id": "domain-search",
+            "category": "names",
+            "title": "Searching for and registering a domain",
+            "summary": "Find out whether your domain is free and what it will cost.",
+            "read_minutes": 2,
+            "body": [
+              "Prices differ by extension. If your first choice is taken, try another extension or a variation of the name."
+            ],
+            "steps": [
+              "Open the domain name registration service.",
+              "Type the domain you want, including the extension, for example yourbusiness.com.ng.",
+              "If it is available you see the price for that extension. Add it to your cart.",
+              "After payment we register it for you."
+            ]
+          },
+          {
+            "id": "compliance-reminders",
+            "category": "after",
+            "title": "Annual returns and compliance reminders",
+            "summary": "Registering is the start. Some obligations come back every year.",
+            "read_minutes": 2,
+            "body": [
+              "After qualifying orders are completed, we add the related deadlines to your account, such as annual returns. When a deadline is coming up or overdue we remind you by email and in your portal.",
+              "When you mark an obligation as done, the next one is scheduled automatically.",
+              "Deadlines depend on your business type and registration date. Your advisor can confirm exactly what applies to you."
+            ]
+          },
+          {
+            "id": "hosting",
+            "category": "after",
+            "title": "Your hosting subscription",
+            "summary": "If you bought web hosting, here is where to see and manage it.",
+            "read_minutes": 1,
+            "body": [
+              "When you buy hosting we set up a subscription for you. It shows your plan, domain, status and renewal date. Renew before the date shown so your site stays online.",
+              "For setup help or to move your site, message your advisor."
+            ]
+          },
+          {
+            "id": "open-ticket",
+            "category": "support",
+            "title": "Opening a support ticket",
+            "summary": "Send a question or problem to the right department and follow the reply in your portal.",
+            "read_minutes": 2,
+            "body": [
+              "The department answers in the same thread, and you are emailed and notified in your portal each time there is a reply."
+            ],
+            "steps": [
+              "Open Support Tickets in your client portal and select New ticket.",
+              "Choose the department your question is for, for example billing or the team handling your registration.",
+              "Write a short subject and describe the issue. Include your order number if it is about an order.",
+              "Pick a priority. Use Urgent only when something is blocking you.",
+              "Attach screenshots or documents if they help. You can add up to 5 files of 5 MB each, in PDF, image, Word, Excel or text format.",
+              "Send the ticket. You get a reference starting with TKT and a confirmation email."
+            ],
+            "tips": [
+              "One issue per ticket keeps replies clear.",
+              "For quick questions about an order in progress, your advisor chat is usually faster."
+            ]
+          },
+          {
+            "id": "track-ticket",
+            "category": "support",
+            "title": "Following up on a ticket",
+            "summary": "See where your ticket stands and what to do when we ask you something.",
+            "read_minutes": 2,
+            "body": [
+              "Open Support Tickets to see your tickets. Open and in-progress tickets are shown first, and you can switch to resolved and closed ones or search by subject or reference.",
+              "Open: we have your ticket and it is waiting for the department.",
+              "In progress: someone is working on it.",
+              "Awaiting your reply: we need something from you. A counter on the Support Tickets menu item shows how many tickets are waiting on you.",
+              "Resolved or Closed: the issue is finished. You can reopen a ticket if the problem comes back, and you can close a ticket yourself once you no longer need it."
+            ]
+          },
+          {
+            "id": "notifications",
+            "category": "account",
+            "title": "Notifications",
+            "summary": "Stay on top of your order without checking the portal all day.",
+            "read_minutes": 1,
+            "body": [
+              "You are notified for payments, document requests, status changes and new messages. Notifications appear under the bell icon and on the Notifications page, and important ones are also emailed to you.",
+              "Check your spam folder if you are not receiving emails and add our sender address to your contacts."
+            ]
+          },
+          {
+            "id": "account-security",
+            "category": "account",
+            "title": "Keeping your account secure",
+            "summary": "Simple steps that protect your account and your business details.",
+            "read_minutes": 2,
+            "body": [
+              "We will never ask for your password or full card details by chat, email or phone."
+            ],
+            "steps": [
+              "Open Settings from your account menu.",
+              "Choose a strong password you do not use elsewhere.",
+              "Turn on two-factor authentication and scan the code with an authenticator app.",
+              "Save your recovery codes somewhere safe."
+            ]
+          }
+        ]
+      }
+    }
   }
 }

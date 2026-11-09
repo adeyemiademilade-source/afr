@@ -60,7 +60,7 @@ class CacNameSearchLimitTest extends AdvisorPortalTestCase
         $request = $as ? $this->actingAs($as) : $this;
 
         return $request
-            ->withCookie(NameSearchQuota::COOKIE, $token)
+            ->withUnencryptedCookie(NameSearchQuota::COOKIE, $token)
             ->postJson(route('cac-name-search.store'), array_merge(['name' => 'Acme Ventures'], $body));
     }
 
@@ -148,6 +148,14 @@ class CacNameSearchLimitTest extends AdvisorPortalTestCase
         $token = $this->token();
 
         $this->search($token)->assertOk()->assertJsonPath('free_searches_remaining', 1);
+
+        // Diagnostic: the stored row must carry the cookie's token.
+        $this->assertSame(
+            [[$token, 'public', true]],
+            \App\Models\CacNameSearch::all()->map(fn ($r) => [$r->visitor_token, $r->source, $r->succeeded])->all(),
+            'The first search was not stored with the visitor cookie token'
+        );
+
         $this->search($token)->assertOk()->assertJsonPath('free_searches_remaining', 0);
 
         $this->search($token)
@@ -165,7 +173,7 @@ class CacNameSearchLimitTest extends AdvisorPortalTestCase
     {
         $this->postJson(route('cac-name-search.store'), ['name' => 'Acme Ventures'])
             ->assertOk()
-            ->assertCookie(NameSearchQuota::COOKIE);
+            ->assertCookie(NameSearchQuota::COOKIE, null, false);
     }
 
     public function test_other_visitors_are_not_affected(): void

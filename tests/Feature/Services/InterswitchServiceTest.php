@@ -2,6 +2,7 @@
 
 use App\Services\InterswitchService;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
@@ -21,6 +22,9 @@ beforeEach(function () {
 
 function fakeToken(array $search): void
 {
+    // Fresh client each time: a second Http::fake() in the same test
+    // would otherwise lose to the first one's stubs.
+    Http::swap(new HttpFactory());
     Http::fake([
         'sandbox.interswitchng.com/passport/oauth/token' => Http::response(['access_token' => 'tok', 'expires_in' => 43199]),
         'sandbox.interswitchng.com/api/v1/cac/search*' => $search['response'],

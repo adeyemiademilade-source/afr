@@ -11,9 +11,11 @@ use App\Http\Controllers\PackagesPageController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\QuoteRequestController;
 use App\Http\Controllers\ServiceDetailController;
+use App\Http\Controllers\VendorRegistrationController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\GuestChatController;
 use App\Http\Controllers\Auth\GoogleAuthController;
+use App\Http\Controllers\Auth\VerifyEmailLinkController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -50,6 +52,8 @@ Route::get('services/{service:slug}', [ServiceDetailController::class, 'show'])-
 // see portal.cart.checkout in routes/client.php.
 Route::get('cart', fn () => Inertia::render('cart'))->name('cart');
 Route::prefix('cart')->name('cart.session.')->group(function () {
+    // Cart summary: VAT / card fee / total for a subtotal (display only).
+    Route::get('charges', \App\Http\Controllers\CartChargesController::class)->middleware('throttle:60,1')->name('charges');
     Route::get('session', [\App\Http\Controllers\CartSessionController::class, 'show'])->name('show');
     Route::post('services', [\App\Http\Controllers\CartSessionController::class, 'addService'])->name('services.add');
     Route::delete('services/{service}', [\App\Http\Controllers\CartSessionController::class, 'removeService'])->whereNumber('service')->name('services.remove');
@@ -64,6 +68,10 @@ Route::get('business-registration', fn () => app(PageController::class)->show('b
 // CAC business-name availability check — used by the name-search widget on
 // the business-registration flow. Open to guests (no account required to
 // check a name); throttled since each hit costs a Prembly API call.
+Route::post('currency', [\App\Http\Controllers\CurrencyController::class, 'update'])
+    ->middleware('throttle:30,1')
+    ->name('currency.update');
+
 Route::post('cac-name-search', [CacNameSearchController::class, 'store'])
     ->middleware('throttle:10,1')
     ->name('cac-name-search.store');
@@ -102,6 +110,16 @@ Route::post('quote-requests', [QuoteRequestController::class, 'store'])
     ->middleware('throttle:10,1')
     ->name('quote-requests.store');
 
+// The invoice staff raise for a quote request — the link in the invoice
+// email. Public on purpose: a sender with no account yet has to be able to
+// read it before logging in / registering from that page. The 48-character
+// token is the only key, so it is throttled like the other public lookups.
+// See QuoteInvoiceController's doc comment.
+Route::get('invoices/{token}', [\App\Http\Controllers\QuoteInvoiceController::class, 'show'])
+    ->where('token', '[A-Za-z0-9]{48}')
+    ->middleware('throttle:60,1')
+    ->name('quote-invoices.show');
+
 // "Book a call" / "Speak to an advisor" — see CallBookingController's
 // doc comment for the full list of CTAs that submit here. Open to
 // guests, same policy as quote-requests above.
@@ -125,11 +143,24 @@ Route::post('business-enquiries', [BusinessEnquiryController::class, 'store'])
     ->middleware('throttle:10,1')
     ->name('business-enquiries.store');
 
+// "Become a vendor" — step 1 of the vendor onboarding workflow (see
+// VendorRegistrationController's doc comment). Guests only: it creates the
+// vendor's login, so a signed-in user has nothing to do here. Throttled
+// since it's a public POST that creates an account and stores uploads.
+Route::middleware('guest')->group(function () {
+    Route::get('become-a-vendor', [VendorRegistrationController::class, 'create'])
+        ->name('vendor-register');
+    Route::post('become-a-vendor', [VendorRegistrationController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('vendor-register.store');
+});
+
 Route::get('team', fn () => app(PageController::class)->show('team'))->name('team');
 Route::get('careers', fn () => app(PageController::class)->show('careers'))->name('careers');
 Route::get('press', fn () => app(PageController::class)->show('press'))->name('press');
 Route::get('blog', fn () => app(PageController::class)->show('blog'))->name('blog');
 Route::get('faqs', fn () => app(PageController::class)->show('faqs'))->name('faqs');
+Route::get('knowledge-base', fn () => app(PageController::class)->show('knowledge-base'))->name('knowledge-base');
 Route::get('privacy-policy', fn () => app(PageController::class)->show('privacy-policy'))->name('privacy-policy');
 Route::get('terms-of-service', fn () => app(PageController::class)->show('terms-of-service'))->name('terms-of-service');
 Route::get('cookie-policy', fn () => app(PageController::class)->show('cookie-policy'))->name('cookie-policy');
@@ -150,6 +181,14 @@ Route::middleware('auth')->get('email/verification-status', function (Request $r
         'verified' => $request->user()->hasVerifiedEmail(),
     ]);
 })->name('verification.status');
+
+// Target of the link in the verification email. Deliberately NOT behind
+// 'auth' (unlike Fortify's verification.verify): the link must verify the
+// account even when opened in a browser with no session. The 'signed'
+// middleware + id/hash check in the controller are what protect it.
+Route::get('email/verify-link/{id}/{hash}', VerifyEmailLinkController::class)
+    ->middleware(['signed', 'throttle:6,1'])
+    ->name('verification.link');
 
 // "Continue with Google" — a second front door onto the same Fortify
 // login system (see GoogleAuthController's doc comment), so this is
@@ -192,10 +231,30 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 Route::prefix('guest-chat')->name('guest-chat.')->group(function () {
     Route::get('availability', [GuestChatController::class, 'availability'])->name('availability');
-    Route::post('/', [GuestChatController::class, 'store'])->name('store');
-    Route::get('{guestConversation}', [GuestChatController::class, 'show'])->name('show');
-    Route::post('{guestConversation}/messages', [GuestChatController::class, 'sendMessage'])->name('messages.store');
+    Route::post('/', [GuestChatController::class, 'store'])->middleware('throttle:5,1')->name('store');
+    Route::get('{guestConversation}', [GuestChatController::class, 'show'])->middleware('throttle:60,1')->name('show');
+    Route::post('{guestConversation}/messages', [GuestChatController::class, 'sendMessage'])->middleware('throttle:30,1')->name('messages.store');
 });
+
+// Logo shown in the header of every transactional email. Served by the app
+// itself (from resources/, which always ships with the code) rather than as
+// a static file under public/, so it loads no matter which folder the web
+// server uses as its document root or whether APP_URL's host serves static
+// files. Mail clients fetch it without cookies; Gmail/Outlook proxy and
+// cache it, hence the long Cache-Control.
+Route::get('brand/mail-logo.jpg', function () {
+    $path = collect([
+        resource_path('assets/img/mail-logo.jpg'),
+        public_path('images/mail-logo.jpg'),
+    ])->first(fn ($p) => is_file($p));
+
+    abort_unless($path, 404);
+
+    return response()->file($path, [
+        'Content-Type' => 'image/jpeg',
+        'Cache-Control' => 'public, max-age=604800',
+    ]);
+})->name('mail.logo');
 
 // Fallback for public-disk files (/storage/...) on hosts where the
 // public/storage symlink can't be created (common on shared/cPanel

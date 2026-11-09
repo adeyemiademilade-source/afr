@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Support\Str;
 
 /**
@@ -150,7 +151,14 @@ class Kyc
         }
 
         foreach (self::DATE_FORMATS as $format) {
-            $date = CarbonImmutable::createFromFormat('!'.$format, $value);
+            // Carbon 3 throws on a format that doesn't fit (older versions
+            // returned false); either way, just try the next format.
+            try {
+                $date = CarbonImmutable::createFromFormat('!'.$format, $value);
+            } catch (InvalidFormatException) {
+                continue;
+            }
+
             $errors = CarbonImmutable::getLastErrors();
 
             if ($date !== false && (! $errors || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {

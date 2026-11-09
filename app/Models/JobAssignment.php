@@ -39,9 +39,19 @@ class JobAssignment extends Model
         'quote_reviewed_by',
         'quote_reviewed_at',
         'quote_review_notes',
+        // Vendor's accept/decline of the assignment, and the scope and
+        // timeline they are accepting — see
+        // 2026_11_05_100200_add_acceptance_to_job_assignments_table.
+        'acceptance_status',
+        'responded_at',
+        'decline_reason',
+        'due_at',
+        'scope_notes',
     ];
 
     protected $casts = [
+        'responded_at' => 'datetime',
+        'due_at' => 'date',
         'completed_at' => 'datetime',
         'quoted_amount' => 'decimal:2',
         'quoted_at' => 'datetime',
@@ -52,6 +62,13 @@ class JobAssignment extends Model
     public const STATUSES = ['pending', 'in_progress', 'completed', 'on_hold'];
 
     public const QUOTE_STATUSES = ['draft', 'submitted', 'approved', 'returned'];
+
+    /**
+     * pending  = assigned, vendor has not responded yet
+     * accepted = vendor confirmed availability, scope and timeline
+     * declined = vendor turned it down; admin needs to reassign
+     */
+    public const ACCEPTANCE_STATUSES = ['pending', 'accepted', 'declined'];
 
     public function vendor(): BelongsTo
     {

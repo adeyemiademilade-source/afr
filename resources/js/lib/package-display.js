@@ -5,6 +5,7 @@ import {
   Plane, Megaphone, Lock, MapPin, Calculator, ReceiptText, Banknote,
   Copyright, Gavel, Landmark, Handshake, FileBadge,
 } from "lucide-react";
+import { formatMoney } from "@/lib/currency";
 
 /**
  * Category icon lookup, keyed by service_types.slug — the single copy
@@ -131,7 +132,9 @@ export function ctaForPackage(pkg) {
 }
 
 export function formatNaira(amount) {
-  return `₦${Number(amount ?? 0).toLocaleString()}`;
+  // Display currency (see lib/currency.ts): naira unless the visitor is
+  // abroad or picked another; charges are always in naira.
+  return formatMoney(amount);
 }
 
 /**

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\QuoteRequest;
+use App\Models\Service;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -18,7 +19,9 @@ use Inertia\Response;
  * for staff to track where each request is in their own follow-up
  * process. Converting a request into real orders still happens the
  * normal way (Client\ServiceOrderController, one at a time per
- * service) — this controller doesn't do that for staff.
+ * service) — this controller doesn't do that for staff. Staff can instead
+ * raise a priced invoice for the request (Admin\QuoteInvoiceController),
+ * which the sender pays online.
  *
  * One flat page, no separate Show — mirrors Admin\DomainNameSearchController
  * (also a single Index.tsx). Each row's full `services` snapshot
@@ -36,7 +39,10 @@ class QuoteRequestController extends Controller
         ]);
 
         $requests = QuoteRequest::query()
-            ->with(['client:id,user_id', 'client.user:id,name', 'handledBy:id,name'])
+            ->with([
+                'client:id,user_id', 'client.user:id,name', 'handledBy:id,name',
+                'invoices' => fn ($q) => $q->latest('id'),
+            ])
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['search'] ?? null, fn ($q, $search) => $q->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
@@ -53,6 +59,14 @@ class QuoteRequestController extends Controller
             'requests' => $requests,
             'filters' => $filters,
             'statuses' => QuoteRequest::STATUSES,
+            // Catalogue for the "Raise invoice" panel's add-a-service picker.
+            // toBase(): plain rows, so Service's appended accessors (which
+            // need relations loaded) are never evaluated.
+            'catalog' => Service::query()
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->toBase()
+                ->get(['id', 'name', 'price']),
             'counts' => [
                 'pending' => QuoteRequest::status(QuoteRequest::STATUS_PENDING)->count(),
                 'total' => QuoteRequest::count(),

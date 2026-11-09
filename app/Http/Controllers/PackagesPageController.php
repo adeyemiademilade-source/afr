@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Package;
 use App\Models\Page;
 use App\Models\Service;
+use App\Support\SharedCatalog;
 use Illuminate\Database\Eloquent\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,8 +26,8 @@ class PackagesPageController extends Controller
         $page = Page::where('slug', 'packages')->where('is_published', true)->first();
 
         return Inertia::render('packages', [
-            'packages' => $this->activePackages(),
-            'services' => $this->activeServices(),
+            'packages' => SharedCatalog::packages(),
+            'services' => SharedCatalog::services(),
             'sections' => $page?->sectionsForRender() ?? [],
         ]);
     }
@@ -89,8 +90,8 @@ class PackagesPageController extends Controller
      * every one of those links silently fall back to a dead "#" href
      * instead of erroring.
      *
-     * `icon`, `page_extras` and `detailed_description` must stay
-     * selected too — /services reads `icon` for each card's icon (the
+     * `icon` and `page_extras` must stay selected too — /services reads
+     * `icon` for each card's icon (the
      * same lucide-react name Admin > Services already lets an admin
      * set) and `page_extras.benefits` for its "what you get" bullets —
      * the exact same benefits the service's own /services/{slug} page
@@ -124,6 +125,6 @@ class PackagesPageController extends Controller
             ])
             ->orderBy('sort_order')
             ->orderBy('name')
-            ->get(['id', 'reference', 'name', 'slug', 'icon', 'description', 'detailed_description', 'price', 'service_type_id', 'service_group_id', 'group_sort_order', 'intake_schema', 'search_override', 'page_extras']);
+            ->get(['id', 'reference', 'name', 'slug', 'icon', 'description', 'price', 'service_type_id', 'service_group_id', 'group_sort_order', 'intake_schema', 'search_override', 'page_extras']);
     }
 }

@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/currency';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePage, useForm, router } from "@inertiajs/react";
@@ -430,7 +431,7 @@ export default function OrderModal({ onClose, initialSnapshot = null }: OrderMod
                 <div className="mt-4 flex items-center justify-between rounded-xl border border-[#0A1F1C]/8 bg-[#FAFAF8] px-3.5 py-2.5 text-[13px]">
                   <span className="font-medium text-[#0A1F1C]/70">{pendingItem.name}</span>
                   <span className="font-semibold text-[#0A1F1C]">
-                    {pendingItem.price == null ? "Quote after assessment" : `₦${Number(pendingItem.price).toLocaleString()}`}
+                    {pendingItem.price == null ? "Quote after assessment" : `${formatMoney(pendingItem.price)}`}
                   </span>
                 </div>
               )}
@@ -492,7 +493,7 @@ export default function OrderModal({ onClose, initialSnapshot = null }: OrderMod
                 <div className="mt-4 flex items-center justify-between rounded-xl border border-[#0A1F1C]/8 bg-[#FAFAF8] px-3.5 py-2.5 text-[13px]">
                   <span className="font-medium text-[#0A1F1C]/70">{pendingItem.name}</span>
                   <span className="font-semibold text-[#0A1F1C]">
-                    {pendingItem.price == null ? "Quote after assessment" : `₦${Number(pendingItem.price).toLocaleString()}`}
+                    {pendingItem.price == null ? "Quote after assessment" : `${formatMoney(pendingItem.price)}`}
                   </span>
                 </div>
               )}

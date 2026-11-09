@@ -1,3 +1,4 @@
+import { localizeNairaText } from '@/lib/currency';
 import React, { useState, useEffect } from "react";
 import { motion } from "motion/react";
 import { router, usePage } from "@inertiajs/react";
@@ -21,7 +22,7 @@ const revealUp = {
   initial: { opacity: 0, y: 28 },
   whileInView: { opacity: 1, y: 0 },
   viewport: { once: true, amount: 0.2 },
-  transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
+  transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] },
 };
 
 /**
@@ -468,7 +469,7 @@ export default function BrandingSection({ content = {} }) {
             initial={{ opacity: 0, y: 32 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
             className="group relative flex flex-col overflow-hidden rounded-3xl border border-white/8 bg-[#373461] lg:col-span-4 lg:row-span-2">
             {/* Hover glow */}
             
@@ -500,7 +501,7 @@ export default function BrandingSection({ content = {} }) {
               <div className="mt-6 flex items-center justify-between border-t border-white/8 pt-5">
                 <div>
                   <p className="text-xs text-white/35 uppercase tracking-wide">{CARDS[0].priceLabel}</p>
-                  <p className="font-serif text-2xl font-semibold text-white">{CARDS[0].price}</p>
+                  <p className="font-serif text-2xl font-semibold text-white">{localizeNairaText(CARDS[0].price)}</p>
                 </div>
                 <button type="button" onClick={() => router.visit("/services")} className="group/btn flex items-center gap-2 group rounded-full border border-white/15 bg-transparent px-5 py-2.5 text-[13px] font-semibold text-white/70 transition-all hover:border-white/30 hover:bg-white/8 hover:text-white">
                   {CARDS[0].ctaLabel}
@@ -515,7 +516,7 @@ export default function BrandingSection({ content = {} }) {
             initial={{ opacity: 0, y: 32 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.4, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
             className="group relative flex flex-col overflow-hidden rounded-3xl border border-white/8 bg-[#373461] lg:col-span-8">
             <div className="pointer-events-none absolute inset-0 rounded-3xl opacity-0 transition-opacity duration-500 group-hover:opacity-100"
               style={{ boxShadow: "inset 0 0 60px 0 rgba(209,169,84,0.08)" }} />
@@ -542,7 +543,7 @@ export default function BrandingSection({ content = {} }) {
                 <div className="mt-6 flex items-center justify-between border-t border-white/8 pt-5">
                   <div>
                     <p className="text-xs text-white/35 uppercase tracking-wide">{CARDS[1].priceLabel}</p>
-                    <p className="font-serif text-2xl font-semibold text-white">{CARDS[1].price}</p>
+                    <p className="font-serif text-2xl font-semibold text-white">{localizeNairaText(CARDS[1].price)}</p>
                   </div>
                   <a href={route("services")} className="group/btn flex items-center gap-2 group rounded-full border border-white/15 bg-transparent px-5 py-2.5 text-[13px] font-semibold text-white/70 transition-all hover:border-white/30 hover:bg-white/8 hover:text-white">
                     {CARDS[1].ctaLabel}
@@ -565,7 +566,7 @@ export default function BrandingSection({ content = {} }) {
             initial={{ opacity: 0, y: 32 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.6, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.4, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
             className="group relative flex flex-col overflow-hidden rounded-3xl border border-white/8 bg-[#373461] lg:col-span-8">
             <div className="pointer-events-none absolute inset-0 rounded-3xl opacity-0 transition-opacity duration-500 group-hover:opacity-100"
               style={{ boxShadow: "inset 0 0 60px 0 rgba(26,58,92,0.2)" }} />
@@ -599,7 +600,7 @@ export default function BrandingSection({ content = {} }) {
                 <div className="mt-6 flex items-center justify-between border-t border-white/8 pt-5">
                   <div>
                     <p className="text-xs text-white/35 uppercase tracking-wide">{CARDS[2].priceLabel}</p>
-                    <p className="font-serif text-2xl font-semibold text-white">{CARDS[2].price}</p>
+                    <p className="font-serif text-2xl font-semibold text-white">{localizeNairaText(CARDS[2].price)}</p>
                   </div>
                   <a href={route("services")} className="group/btn flex items-center gap-2 rounded-full border border-white/15 bg-transparent px-5 py-2.5 text-[13px] font-semibold text-white/70 transition-all hover:border-white/30 hover:bg-white/8 hover:text-white">
                     {CARDS[2].ctaLabel}
@@ -641,8 +642,8 @@ export default function BrandingSection({ content = {} }) {
             </div>
             <div className="flex shrink-0 flex-col items-start gap-3 md:items-end">
               <div className="text-right">
-                <p className="text-xs text-white/35 line-through">{BUNDLE.wasPrice}</p>
-                <p className="font-serif text-3xl font-semibold text-white">{BUNDLE.price}</p>
+                <p className="text-xs text-white/35 line-through">{localizeNairaText(BUNDLE.wasPrice)}</p>
+                <p className="font-serif text-3xl font-semibold text-white">{localizeNairaText(BUNDLE.price)}</p>
               </div>
               <button type="button" onClick={openBundleOrder} className="flex items-center gap-2 rounded-full bg-blue-500 px-5 py-3 text-sm font-semibold text-white shadow-lg sm:px-6 sm:py-3.5 sm:text-[15px] shadow-blue-500/30 transition-all hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/20">
                 {BUNDLE.ctaLabel}

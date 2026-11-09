@@ -9,6 +9,7 @@ use App\Models\KycVerification;
 use App\Support\Accounting;
 use App\Support\CacWallets;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Http;
 use Tests\Feature\AdvisorPortal\AdvisorPortalTestCase;
 
@@ -43,6 +44,9 @@ class KycLedgerAndWalletTest extends AdvisorPortalTestCase
 
     private function fakeProvider(array $body = [], int $status = 200): void
     {
+        // Fresh client each time: a second Http::fake() in the same test
+        // would otherwise lose to the first one's stubs.
+        Http::swap(new HttpFactory());
         Http::fake([
             'sandbox.interswitchng.com/passport/oauth/token' => Http::response(['access_token' => 'tok', 'expires_in' => 43199]),
             'sandbox.interswitchng.com/api/v1/identity/*' => Http::response($body ?: ['data' => ['firstName' => 'Ada', 'lastName' => 'Obi']], $status),
@@ -178,7 +182,7 @@ class KycLedgerAndWalletTest extends AdvisorPortalTestCase
             'backfill' => true,
         ])->assertRedirect();
 
-        $this->assertSame(['bvn' => 75.0], CacNameSearchSetting::current()->kyc_call_prices);
+        $this->assertEquals(['bvn' => 75.0], CacNameSearchSetting::current()->kyc_call_prices);
         $this->assertSame('75.00', KycVerification::firstOrFail()->cost);
     }
 

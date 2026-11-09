@@ -1,7 +1,7 @@
 @props(['url'])
 @php
     $company = config('company.invoice');
-    $logo = config('company.mail.logo_url') ?: asset('images/mail-logo.jpg');
+    $logo = config('company.mail.logo_url') ?: route('mail.logo');
 @endphp
 <tr>
 <td class="header-logo" align="left" valign="middle">

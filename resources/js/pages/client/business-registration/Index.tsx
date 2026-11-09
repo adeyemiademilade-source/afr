@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/currency';
 import { Head, Link, useForm } from "@inertiajs/react";
 import { Loader2, Plus, Send } from "lucide-react";
 import { ViewLink } from "@/components/client/status-icon";
@@ -77,7 +78,7 @@ export default function Index({ engagements, packages }: { engagements: any; pac
                   {e.paid ? (
                     <span className="text-[12px] font-semibold text-[#373461]">Paid</span>
                   ) : (
-                    <span className="text-[12px] font-semibold text-[#B3401F]">₦{Number(e.amount).toLocaleString()} due</span>
+                    <span className="text-[12px] font-semibold text-[#B3401F]">{formatMoney(e.amount)} due</span>
                   )}
                 </td>
                 <td data-cell="status" className="px-4 py-3 capitalize">{e.status.replace(/_/g, " ")}</td>
@@ -104,7 +105,7 @@ export default function Index({ engagements, packages }: { engagements: any; pac
             <select value={createForm.data.package_id} onChange={(e) => createForm.setData("package_id", e.target.value)} className="input">
               <option value="">Select a package…</option>
               {packages.map((p) => (
-                <option key={p.id} value={p.id}>{p.name} — ₦{Number(p.price).toLocaleString()}</option>
+                <option key={p.id} value={p.id}>{p.name} — {formatMoney(p.price)}</option>
               ))}
             </select>
             <textarea placeholder="Anything we should know before we start?" value={createForm.data.notes} onChange={(e) => createForm.setData("notes", e.target.value)} className="input" rows={3} />

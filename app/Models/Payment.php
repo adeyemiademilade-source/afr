@@ -21,13 +21,18 @@ class Payment extends Model
 
     protected $fillable = [
         'reference', 'transaction_ref', 'client_id', 'payable_type', 'payable_id',
-        'amount', 'type', 'provider', 'status', 'meta',
+        'amount', 'subtotal', 'vat_rate', 'vat_amount', 'gateway_fee',
+        'type', 'provider', 'status', 'meta',
         'confirmed_by', 'confirmed_by_user_id', 'confirmed_at', 'paid_at',
         'refunded_at', 'refunded_by_user_id', 'refund_reason',
     ];
 
     protected $casts = [
         'amount' => 'decimal:2',
+        'subtotal' => 'decimal:2',
+        'vat_rate' => 'decimal:2',
+        'vat_amount' => 'decimal:2',
+        'gateway_fee' => 'decimal:2',
         'meta' => 'array',
         'confirmed_at' => 'datetime',
         'paid_at' => 'datetime',
@@ -37,6 +42,38 @@ class Payment extends Model
     protected static function referencePrefix(): string
     {
         return 'PAY';
+    }
+
+    /**
+     * Columns recording how a charged total splits into the order's price, VAT
+     * and the passed-on gateway fee — see App\Support\PaymentCharges. `amount`
+     * is the total.
+     *
+     * @param  array{subtotal: float, vat_rate: float, vat: float, fee: float, total: float}  $charges
+     * @return array<string, float>
+     */
+    public static function chargeColumns(array $charges): array
+    {
+        return [
+            'amount' => $charges['total'],
+            'subtotal' => $charges['subtotal'],
+            'vat_rate' => $charges['vat_rate'],
+            'vat_amount' => $charges['vat'],
+            'gateway_fee' => $charges['fee'],
+        ];
+    }
+
+    /**
+     * Revenue from successful payments, WITHOUT the VAT and gateway fee that
+     * were collected on top of the price. Older payments and ones recorded by
+     * hand have no breakdown, so their whole amount counts.
+     */
+    public static function netRevenue(): float
+    {
+        return (float) static::query()
+            ->where('status', 'success')
+            ->selectRaw('COALESCE(SUM(COALESCE(subtotal, amount)), 0) as total')
+            ->value('total');
     }
 
     /**
@@ -353,6 +390,11 @@ class Payment extends Model
                     }
                     $order->update($attributes);
                 });
+
+            // An engagement raised from a quote invoice (Client\QuoteInvoice
+            // Controller::pay()): settle the invoice and its quote request.
+            // Idempotent, so the callback and webhook can both land here.
+            QuoteInvoice::where('engagement_id', $payable->id)->get()->each->markPaid();
 
             return;
         }

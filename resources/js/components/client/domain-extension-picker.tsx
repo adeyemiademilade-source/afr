@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/currency';
 import { useCheckoutCopy } from '@/lib/use-checkout-copy';
 import { useEffect, useState } from 'react';
 import axios from 'axios';
@@ -201,7 +202,7 @@ function ExtensionPickerInner({
                                 </span>
                                 <span className={`text-[13px] font-semibold ${strongText}`}>
                                     {r.price != null
-                                        ? `₦${Number(r.price).toLocaleString()}${r.premium ? ` ${copy.premiumNote}` : ''}`
+                                        ? `${formatMoney(r.price)}${r.premium ? ` ${copy.premiumNote}` : ''}`
                                         : r.succeeded
                                         ? '—'
                                         : ''}

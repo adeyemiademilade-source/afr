@@ -24,13 +24,19 @@ class AdvisorObserver
 {
     public function updated(Advisor $advisor): void
     {
-        if (! $advisor->wasChanged('verification_status')) {
-            return;
+        $statusChanged = $advisor->wasChanged('verification_status');
+
+        if ($statusChanged) {
+            $advisor->user?->notify(new AdvisorVerificationStatusNotification($advisor));
         }
 
-        $advisor->user?->notify(new AdvisorVerificationStatusNotification($advisor));
+        // Reviewers have something new to look at when the status moved to
+        // 'pending' OR a still-pending advisor (re)submitted their profile —
+        // a first submission is pending -> pending, so the status alone
+        // doesn't change.
+        $submitted = $advisor->wasChanged('profile_submitted_at') && ! empty($advisor->profile_submitted_at);
 
-        if ($advisor->verification_status === 'pending') {
+        if ($advisor->verification_status === 'pending' && ($statusChanged || $submitted)) {
             $reviewers = User::whereIn('role', [UserRole::Admin->value, UserRole::Staff->value])->get();
 
             Notification::send($reviewers, new AdvisorProfileSubmittedNotification($advisor));

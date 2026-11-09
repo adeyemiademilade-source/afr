@@ -20,6 +20,7 @@ test('profile information can be updated', function () {
         ->patch(route('profile.update'), [
             'name' => 'Test User',
             'email' => 'test@example.com',
+            'current_password' => 'password',
         ]);
 
     $response
@@ -82,4 +83,36 @@ test('correct password must be provided to delete account', function () {
         ->assertRedirect(route('profile.edit'));
 
     expect($user->fresh())->not->toBeNull();
+});
+
+test('changing the email requires the current password', function () {
+    $user = User::factory()->create();
+    $original = $user->email;
+
+    $this->actingAs($user)
+        ->patch(route('profile.update'), ['name' => $user->name, 'email' => 'new@example.com'])
+        ->assertSessionHasErrors('current_password');
+
+    $this->actingAs($user)
+        ->patch(route('profile.update'), [
+            'name' => $user->name,
+            'email' => 'new@example.com',
+            'current_password' => 'wrong-password',
+        ])
+        ->assertSessionHasErrors('current_password');
+
+    expect($user->fresh()->email)->toBe($original);
+});
+
+test('a new email address is sent a verification notification', function () {
+    \Illuminate\Support\Facades\Notification::fake();
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->patch(route('profile.update'), [
+        'name' => $user->name,
+        'email' => 'fresh@example.com',
+        'current_password' => 'password',
+    ])->assertSessionHasNoErrors();
+
+    \Illuminate\Support\Facades\Notification::assertSentTo($user->fresh(), \App\Notifications\QueuedVerifyEmail::class);
 });

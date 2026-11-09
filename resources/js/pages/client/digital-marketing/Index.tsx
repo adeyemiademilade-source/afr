@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/currency';
 import { Head, Link, useForm } from "@inertiajs/react";
 import { useState } from "react";
 import Modal from "@/components/admin/modal";
@@ -109,7 +110,7 @@ export default function Index({ orders, packages, engagements }: { orders: any; 
                       className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#B3401F] hover:underline"
                     >
                       <CreditCard className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      ₦{Number(o.amount).toLocaleString()} due
+                      {formatMoney(o.amount)} due
                     </button>
                   )}
                 </td>
@@ -138,7 +139,7 @@ export default function Index({ orders, packages, engagements }: { orders: any; 
             <select value={createForm.data.package_id} onChange={(e) => createForm.setData("package_id", e.target.value)} className="input">
               <option value="">Select package…</option>
               {packages.map((p) => (
-                <option key={p.id} value={p.id}>{p.name} — ₦{Number(p.price).toLocaleString()} / {p.billing_cycle}</option>
+                <option key={p.id} value={p.id}>{p.name} — {formatMoney(p.price)} / {p.billing_cycle}</option>
               ))}
             </select>
             <select value={createForm.data.engagement_id} onChange={(e) => createForm.setData("engagement_id", e.target.value)} className="input">

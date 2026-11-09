@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/currency';
 import React, { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { usePage, useForm } from "@inertiajs/react";
@@ -61,11 +62,7 @@ export function consumeVirtualAddressResume() {
 function formatNaira(amount) {
   const n = Number(amount);
   if (Number.isNaN(n)) return String(amount);
-  return new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency: "NGN",
-    maximumFractionDigits: 0,
-  }).format(n);
+  return formatMoney(n);
 }
 
 function resolveRoute(name, fallback) {

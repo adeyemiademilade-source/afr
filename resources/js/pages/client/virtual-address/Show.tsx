@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/currency';
 import { Head, Link, router, useForm } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import StatusBadge from "@/components/admin/status-badge";
@@ -87,7 +88,7 @@ export default function Show({ order }: { order: any }) {
             ) : (
               <div className="space-y-3">
                 <p className="text-[13.5px] font-semibold text-[#B3401F]">
-                  ₦{Number(order.amount).toLocaleString()} due
+                  {formatMoney(order.amount)} due
                 </p>
 
                 <form method="POST" action={route("portal.payments.paystack.initialize", ["virtual-address-order", order.id])}>
@@ -132,7 +133,7 @@ export default function Show({ order }: { order: any }) {
           <Field label="Plan">
             <span className="capitalize">{order.plan}</span>
           </Field>
-          <Field label="Amount">₦{Number(order.amount).toLocaleString()}</Field>
+          <Field label="Amount">{formatMoney(order.amount)}</Field>
         </div>
 
         <div className="mb-6 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[#0A1F1C]/8 pt-4 md:gap-6 md:pt-6 sm:grid-cols-3">

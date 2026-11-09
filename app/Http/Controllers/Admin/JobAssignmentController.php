@@ -9,7 +9,9 @@ use App\Models\Engagement;
 use App\Models\JobAssignment;
 use App\Models\Vendor;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use App\Models\ServiceOrder;
 
 /**
@@ -52,6 +54,10 @@ class JobAssignmentController extends Controller
             'vendor_id' => ['required', 'exists:vendors,id'],
             'assignable_type' => ['required', Rule::in(array_keys(self::ASSIGNABLE_TYPES))],
             'assignable_id' => ['required', 'integer'],
+            // The scope and delivery timeline the vendor is being asked to
+            // accept (optional — shown on their job page when set).
+            'due_at' => ['nullable', 'date', 'after_or_equal:today'],
+            'scope_notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $modelClass = self::ASSIGNABLE_TYPES[$validated['assignable_type']];
@@ -59,16 +65,30 @@ class JobAssignmentController extends Controller
 
         $vendor = Vendor::findOrFail($validated['vendor_id']);
 
-        // Vendor completes their own profile (address/phone/CV — see
-        // VendorProfileController) and admin reviews it at /admin/vendors
-        // before any work goes to them. Never bypassable by picking a
-        // vendor_id directly — this is the one shared entry point for
-        // creating a JobAssignment.
-        abort_if(
-            $vendor->verification_status !== 'verified',
-            422,
-            'This vendor cannot be assigned a job at this moment, pending a review of their application.'
-        );
+        // Only an ACTIVE vendor — one who completed registration, passed
+        // screening, accepted the partnership agreement and was mapped and
+        // activated (see Admin\VendorOnboardingController) — can be given
+        // work. Never bypassable by picking a vendor_id directly: this is
+        // the one shared entry point for creating a JobAssignment.
+        abort_unless($vendor->isAssignable(), 422, match (true) {
+            $vendor->verification_status === Vendor::STATUS_SUSPENDED => 'This vendor is suspended and cannot be assigned new jobs until reinstated.',
+            $vendor->verification_status === Vendor::STATUS_ACTIVE => 'This vendor has been deactivated and cannot be assigned new jobs.',
+            default => 'This vendor cannot be assigned a job at this moment, pending a review of their application.',
+        });
+
+        // Suitability: a vendor mapped to specific service categories only
+        // gets work in those. Vendors with no mappings at all (set up before
+        // mapping existed) stay unrestricted — see Vendor::coversServiceType().
+        if ($assignable instanceof ServiceOrder) {
+            $assignable->loadMissing('service.serviceType:id,name');
+            $typeId = $assignable->service?->service_type_id;
+
+            abort_unless(
+                $vendor->coversServiceType($typeId),
+                422,
+                'This vendor is not mapped to the "' . ($assignable->service?->serviceType?->name ?? 'service') . '" category. Map them to it on the vendor page first.'
+            );
+        }
 
         $assignment = JobAssignment::create([
             'vendor_id' => $validated['vendor_id'],
@@ -76,9 +96,62 @@ class JobAssignmentController extends Controller
             'assignable_id' => $assignable->id,
             'assigned_by' => auth()->id(),
             'status' => 'pending',
+            // The vendor has to accept the scope and timeline before
+            // starting — see VendorJobController::respond().
+            'acceptance_status' => 'pending',
+            'due_at' => $validated['due_at'] ?? null,
+            'scope_notes' => $validated['scope_notes'] ?? null,
         ]);
 
         return back()->with('jobAssignment', $assignment);
+    }
+
+    /**
+     * Change the scope and/or delivery date of an existing assignment. The
+     * vendor is notified (see JobAssignmentObserver). Acceptance is NOT
+     * reset: a job the vendor already accepted stays accepted, and the
+     * notification is how they find out the terms moved.
+     */
+    public function update(Request $request, JobAssignment $jobAssignment)
+    {
+        abort_if(
+            $jobAssignment->status === 'completed',
+            422,
+            'The scope and due date of a completed job can no longer be changed.'
+        );
+
+        abort_if(
+            $jobAssignment->acceptance_status === 'declined',
+            422,
+            'The vendor declined this assignment — reassign the job instead of editing it.'
+        );
+
+        $validated = $request->validate([
+            'due_at' => ['nullable', 'date'],
+            'scope_notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        // A date already on file may be in the past (job running late);
+        // only a date the admin is newly setting has to be today or later.
+        $dueAt = $validated['due_at'] ?? null;
+        if ($dueAt
+            && $dueAt !== $jobAssignment->due_at?->toDateString()
+            && Carbon::parse($dueAt)->lt(Carbon::today())) {
+            throw ValidationException::withMessages([
+                'due_at' => 'The due date cannot be in the past.',
+            ]);
+        }
+
+        $changes = [];
+        foreach (['due_at', 'scope_notes'] as $field) {
+            if (array_key_exists($field, $validated)) {
+                $changes[$field] = filled($validated[$field]) ? $validated[$field] : null;
+            }
+        }
+
+        $jobAssignment->update($changes);
+
+        return back()->with('status', 'Scope and due date updated.');
     }
 
     public function updateStatus(Request $request, JobAssignment $jobAssignment)

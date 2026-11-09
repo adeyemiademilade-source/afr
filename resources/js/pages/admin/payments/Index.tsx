@@ -6,6 +6,7 @@ import Modal from "@/components/admin/modal";
 import Pagination from "@/components/admin/pagination";
 import { route } from "ziggy-js";
 import StatusBadge from "@/components/admin/status-badge";
+import PaymentChargesSettings from "@/components/admin/payment-charges-settings";
 
 const STATUS_TONE: Record<string, string> = { pending: "gray", success: "green", failed: "red", refunded: "gold" };
 const STATUS_OPTIONS = Object.keys(STATUS_TONE);
@@ -23,8 +24,9 @@ const PAYABLE_TYPE_OPTIONS = [
 
 const fieldClass = "w-full rounded-lg border border-[#0A1F1C]/12 px-3 py-2 text-[13.5px] outline-none focus:border-blue-500";
 
-export default function Index({ payments, filters, stats, clients, engagements, serviceOrders }: { payments: any; filters: any; stats: any; clients: any[]; engagements: any[]; serviceOrders: any[] }) {
+export default function Index({ payments, filters, stats, clients, engagements, serviceOrders, chargeSettings }: { payments: any; filters: any; stats: any; clients: any[]; engagements: any[]; serviceOrders: any[]; chargeSettings?: any }) {
   const [showCreate, setShowCreate] = useState(false);
+  const [showCharges, setShowCharges] = useState(false);
   const [editing, setEditing] = useState(null);
 
   const refundForm = useForm({ reason: "" });
@@ -100,6 +102,8 @@ export default function Index({ payments, filters, stats, clients, engagements, 
         <StatCard label="Successful" value={stats.successful} />
         <StatCard label="Pending" value={stats.pending} />
         <StatCard label="Refunded" value={stats.refunded} />
+        <StatCard label="VAT collected" value={`₦${Number(stats.vat_collected ?? 0).toLocaleString()}`} />
+        <StatCard label="Gateway fees collected" value={`₦${Number(stats.fees_collected ?? 0).toLocaleString()}`} />
       </div>
 
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -107,6 +111,11 @@ export default function Index({ payments, filters, stats, clients, engagements, 
           <option value="">All statuses</option>
           {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
+        {chargeSettings && (
+          <button onClick={() => setShowCharges(true)} className="rounded-xl border border-[#0A1F1C]/15 bg-white px-3 py-1.5 text-[12.5px] font-semibold text-[#0A1F1C] md:px-4 md:py-2 md:text-[13.5px]">
+            VAT &amp; fees
+          </button>
+        )}
         <button onClick={() => setShowCreate(true)} className="rounded-xl bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px]">
           Record payment
         </button>
@@ -131,7 +140,14 @@ export default function Index({ payments, filters, stats, clients, engagements, 
                 <td data-cell="title" className="px-4 py-3 font-medium">{p.reference}</td>
                 <td data-cell="meta" data-label="Client" className="px-4 py-3">{p.client?.name}</td>
                 <td data-cell="meta" data-label="For" className="px-4 py-3 text-[#0A1F1C]/60">{p.payable?.reference || "—"}</td>
-                <td data-cell="meta" data-label="Amount" className="px-4 py-3">₦{Number(p.amount).toLocaleString()}</td>
+                <td data-cell="meta" data-label="Amount" className="px-4 py-3">
+                  ₦{Number(p.amount).toLocaleString()}
+                  {(Number(p.vat_amount) > 0 || Number(p.gateway_fee) > 0) && (
+                    <div className="text-[11px] text-[#0A1F1C]/45">
+                      incl. VAT ₦{Number(p.vat_amount).toLocaleString()} · fee ₦{Number(p.gateway_fee).toLocaleString()}
+                    </div>
+                  )}
+                </td>
                 <td data-cell="meta" data-label="Provider" className="px-4 py-3 capitalize">{p.provider.replace("_", " ")}</td>
                 <td data-cell="status" className="px-4 py-3">
                   <StatusBadge label={p.status} tone={STATUS_TONE[p.status]} />
@@ -181,6 +197,10 @@ export default function Index({ payments, filters, stats, clients, engagements, 
       </div>
 
       <Pagination paginator={payments} />
+
+      {showCharges && chargeSettings && (
+        <PaymentChargesSettings settings={chargeSettings} onClose={() => setShowCharges(false)} />
+      )}
 
       {showCreate && (
         <Modal title="Record a payment" onClose={() => setShowCreate(false)}>

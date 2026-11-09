@@ -9,6 +9,8 @@ import ExportControls, { ExportColumn } from "@/components/admin/export-controls
 import { FloatingInput, FloatingSelect, FloatingTextarea } from "@/components/admin/floating-field";
 import StatusBadge from "@/components/admin/status-badge";
 import { route } from "ziggy-js";
+import { AssignmentTermsFields, today } from "@/components/admin/assignment-terms";
+import { vendorsForOrder, VendorOption } from "@/lib/vendors";
 
 const STATUSES = ["pending_payment", "in_progress", "completed", "cancelled"];
 
@@ -36,10 +38,7 @@ interface ServiceOption {
   price: number | null;
 }
 
-interface Vendor {
-  id: number;
-  name: string;
-}
+interface Vendor extends VendorOption {}
 
 interface Advisor {
   id: number;
@@ -63,7 +62,7 @@ interface ServiceOrder {
   created_at: string;
   client?: Client;
   advisor?: { id: number; user?: { id: number; name: string } } | null;
-  service?: { id: number; name: string; price: number | null };
+  service?: { id: number; name: string; price: number | null; service_type_id?: number | null };
   vendor_assignment?: VendorAssignment | null;
 }
 
@@ -122,6 +121,8 @@ export default function Index({ orders, filters, clients, engagements, services,
     assignable_type: "service-order",
     assignable_id: "",
     vendor_id: "",
+    due_at: "",
+    scope_notes: "",
   });
 
   function submitCreate(e: FormEvent<HTMLFormElement>) {
@@ -165,6 +166,8 @@ export default function Index({ orders, filters, clients, engagements, services,
       assignable_type: "service-order",
       assignable_id: String(order.id),
       vendor_id: order.vendor_assignment?.vendor?.id ? String(order.vendor_assignment.vendor.id) : "",
+      due_at: "",
+      scope_notes: "",
     });
   }
 
@@ -443,12 +446,21 @@ export default function Index({ orders, filters, clients, engagements, services,
               error={assignForm.errors.vendor_id}
             >
               <option value="">Select vendor…</option>
-              {vendors.map((v) => (
+              {vendorsForOrder(vendors, assigning).map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name}
                 </option>
               ))}
             </FloatingSelect>
+            <AssignmentTermsFields
+              idPrefix="assign-order"
+              dueAt={assignForm.data.due_at}
+              scopeNotes={assignForm.data.scope_notes}
+              onDueAt={(v) => assignForm.setData("due_at", v)}
+              onScopeNotes={(v) => assignForm.setData("scope_notes", v)}
+              errors={assignForm.errors}
+              minDate={today()}
+            />
             <button disabled={assignForm.processing} className="w-full rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px] text-white disabled:opacity-50">
               {assignForm.processing ? "Saving…" : "Assign vendor"}
             </button>

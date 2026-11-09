@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/currency';
 import { Link } from '@inertiajs/react';
 import { ArrowRight, Lock } from 'lucide-react';
 
@@ -59,7 +60,7 @@ export default function NameSearchPaywall({
                                 {pkg.tagline && <p className="mt-0.5 truncate text-xs text-[#0A1F1C]/50">{pkg.tagline}</p>}
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
-                                <span className="text-sm font-semibold text-[#0A1F1C]">₦{Number(pkg.price).toLocaleString()}</span>
+                                <span className="text-sm font-semibold text-[#0A1F1C]">{formatMoney(pkg.price)}</span>
                                 <ArrowRight size={14} className="text-[#373461]" />
                             </div>
                         </Link>

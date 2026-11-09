@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import BookCallModal from "@/components/ui/book-call-modal";
 import NewsletterSubscribeForm from "@/components/ui/newsletter-subscribe-form";
+import CurrencySwitcher from "@/components/currency-switcher";
 
 /**
  * Formation — CTA + Footer
@@ -152,6 +153,8 @@ const DEFAULT_FOOTER_LINKS = [
       { label: "Careers", href: "/careers" },
       { label: "Press & Media", href: "/press" },
       { label: "Blog & Resources", href: "/blog" },
+      { label: "Knowledge Base", href: "/knowledge-base" },
+      { label: "Become a Vendor", href: "/become-a-vendor" },
       { label: "Contact Us", href: "/contacts" },
     ],
   },
@@ -188,7 +191,7 @@ const fadeInUp = {
   visible: { 
     opacity: 1, 
     y: 0, 
-    transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] } 
+    transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] } 
   }
 };
 
@@ -438,7 +441,8 @@ export default function CTAFooter({ content: contentProp }) {
               © {new Date().getFullYear()} {brand.copyright}
             </p>
 
-            <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 sm:justify-start">
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:justify-start">
+              <CurrencySwitcher tone="dark" />
               {LEGAL_LINKS.map((label) => (
                 <a
                   key={label}

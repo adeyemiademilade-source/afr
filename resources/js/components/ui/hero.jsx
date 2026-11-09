@@ -1,12 +1,21 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "motion/react";
 import { Search, ChevronDown, Menu, X, ShieldCheck, BadgeCheck, Star } from "lucide-react";
-import ImgSided from "../../../assets/img/right-img.png";
+import ImgSided from "../../../assets/img/right-img.webp";
 // NOTE: adjust this path to wherever business-registration.tsx actually lives
 // in your Pages directory relative to this file.
-import { RegisterModal, ENTITY_TYPES, consumeResumeParams } from "@/pages/business-registration";
 
-const DEFAULT_ENTITY = ENTITY_TYPES.find((e) => e.id === "business-name") || ENTITY_TYPES[0];
+// The register modal lives in pages/business-registration.tsx (a 1,700-line
+// page with the order modal, paywall, etc.). It is only needed once a visitor
+// presses "Check name", so it is loaded on demand with import() instead of a
+// static import — which put the whole page into the landing bundle. It is
+// prefetched when the browser is idle so the click is still instant.
+let registrationModule = null;
+function loadRegistration() {
+  registrationModule ??= import("@/pages/business-registration");
+  return registrationModule;
+}
+const DEFAULT_ENTITY_ID = "business-name";
 
 /**
  * Formation — Hero Section
@@ -35,17 +44,45 @@ export default function FormationHero({ content = {} }) {
   const [businessName, setBusinessName] = useState("");
   const [registerOpen, setRegisterOpen] = useState(false);
   const [modalStep, setModalStep] = useState("search");
+  const [registration, setRegistration] = useState(null); // the lazily loaded module
 
   // If a mid-registration login/signup redirected back here (see
   // RegisterModal's redirect_to), reopen the modal at the payment step
   // instead of losing progress.
   useEffect(() => {
-    const resume = consumeResumeParams(DEFAULT_ENTITY.id);
-    if (resume) {
-      setBusinessName(resume.name);
-      setModalStep("payment");
-      setRegisterOpen(true);
+    let cancelled = false;
+    const params = new URLSearchParams(window.location.search);
+    const resuming = params.get("continue") === "1" && params.get("entity") === DEFAULT_ENTITY_ID;
+
+    function load() {
+      loadRegistration().then((mod) => {
+        if (cancelled) return;
+        setRegistration(mod);
+        if (resuming) {
+          const entity = mod.ENTITY_TYPES.find((e) => e.id === DEFAULT_ENTITY_ID) || mod.ENTITY_TYPES[0];
+          const resume = mod.consumeResumeParams(entity.id);
+          if (resume) {
+            setBusinessName(resume.name);
+            setModalStep("payment");
+            setRegisterOpen(true);
+          }
+        }
+      });
     }
+
+    if (resuming) {
+      load();
+      return () => { cancelled = true; };
+    }
+    // Otherwise prefetch once the page has settled.
+    const idle = window.requestIdleCallback
+      ? window.requestIdleCallback(load, { timeout: 4000 })
+      : window.setTimeout(load, 2500);
+    return () => {
+      cancelled = true;
+      if (window.requestIdleCallback) window.cancelIdleCallback(idle);
+      else window.clearTimeout(idle);
+    };
   }, []);
 
   // Typing never calls the CAC API — every lookup costs a Prembly call and
@@ -59,6 +96,7 @@ export default function FormationHero({ content = {} }) {
     }
     setModalStep("search");
     setRegisterOpen(true);
+    if (!registration) loadRegistration().then(setRegistration); // click before the prefetch finished
   }
 
   function handleNameKeyDown(e) {
@@ -103,7 +141,7 @@ export default function FormationHero({ content = {} }) {
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             className="relative z-10 max-w-xl"
           >
 
@@ -178,7 +216,7 @@ export default function FormationHero({ content = {} }) {
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.35, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
             className="relative z-10 lg:pl-4"
           >
             <div className="relative mx-auto max-w-md lg:max-w-none">
@@ -186,6 +224,10 @@ export default function FormationHero({ content = {} }) {
                 <img
                   src={heroImage}
                   alt="Nigerian entrepreneur working at his business"
+                  width={900}
+                  height={600}
+                  fetchPriority="high"
+                  decoding="async"
                   className="w-full object-cover "
                 />
               </div>
@@ -228,9 +270,9 @@ export default function FormationHero({ content = {} }) {
       </section>
     </div>
 
-    {registerOpen && (
-      <RegisterModal
-        entity={DEFAULT_ENTITY}
+    {registerOpen && registration && (
+      <registration.RegisterModal
+        entity={registration.ENTITY_TYPES.find((e) => e.id === DEFAULT_ENTITY_ID) || registration.ENTITY_TYPES[0]}
         initialQuery={businessName}
         initialStep={modalStep}
         onClose={() => setRegisterOpen(false)}

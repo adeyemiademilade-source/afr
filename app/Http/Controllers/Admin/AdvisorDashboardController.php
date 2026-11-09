@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CallBooking;
 use App\Models\Module;
 use App\Support\AdvisorCases;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -22,9 +23,22 @@ use Inertia\Response;
  */
 class AdvisorDashboardController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
         $advisor = $request->user()->advisor;
+
+        // A newly added advisor who hasn't submitted their profile yet is
+        // taken to the profile form once per session. Not a lock: the flag is
+        // set before redirecting, so going back to the dashboard works.
+        if ($advisor
+            && $advisor->verification_status === 'pending'
+            && empty($advisor->profile_submitted_at)
+            && ! $request->session()->has('advisor_profile_prompted')
+        ) {
+            $request->session()->put('advisor_profile_prompted', true);
+
+            return redirect()->route('admin.advisor.profile.edit');
+        }
 
         $rows = $advisor ? AdvisorCases::rows($advisor) : collect();
 

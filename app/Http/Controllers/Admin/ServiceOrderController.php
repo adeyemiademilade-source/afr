@@ -33,7 +33,7 @@ class ServiceOrderController extends Controller
         $this->denyVendor();
 
         $orders = ServiceOrder::query()
-            ->with(['client:id,name', 'advisor.user:id,name', 'service:id,name,price'])
+            ->with(['client:id,name', 'advisor.user:id,name', 'service:id,name,price,service_type_id'])
             ->when($request->string('status')->toString(), fn ($q, $status) =>
                 $q->where('status', $status)
             )
@@ -62,7 +62,7 @@ class ServiceOrderController extends Controller
             'clients' => Client::orderBy('name')->get(['id', 'name']),
             'engagements' => Engagement::orderBy('reference')->get(['id', 'reference', 'client_id']),
             'services' => Service::where('is_active', true)->orderBy('name')->get(['id', 'name', 'price']),
-            'vendors' => Vendor::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'vendors' => Vendor::assignmentOptions(null, true),
             'advisors' => $this->advisorOptions(),
         ]);
     }
@@ -133,7 +133,7 @@ class ServiceOrderController extends Controller
                     fn ($r) => url("/admin/service-orders/{$serviceOrder->id}/document-requests/{$r->id}")
                 )
                 : [],
-            'vendors' => Vendor::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'vendors' => Vendor::assignmentOptions($serviceOrder->service?->service_type_id),
             'advisors' => $this->advisorOptions(),
         ]);
     }

@@ -27,6 +27,7 @@ import {
   Wallet,
   Calculator,
   Fingerprint,
+  LifeBuoy,
 } from "lucide-react";
 
 // Shared "Users" section sub-nav. `module` matches the `module:<key>`
@@ -238,6 +239,12 @@ export const Data = {
             module: 'compliance-obligations',
         },
         {
+            title: 'Support Tickets',
+            href: "/admin/tickets",
+            icon: LifeBuoy,
+            module: 'tickets',
+        },
+        {
             title: 'Documents',
             href: "/admin/documents",
             icon: FileText,
@@ -347,6 +354,11 @@ export const Data = {
             title: 'Support Team',
             href: '/portal/advisor',
             icon: UserCog,
+        },
+        {
+            title: 'Support Tickets',
+            href: '/portal/support',
+            icon: LifeBuoy,
         },
     ],
     PORTAL_FOOTER_ITEMS: [

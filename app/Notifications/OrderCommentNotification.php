@@ -2,7 +2,9 @@
 
 namespace App\Notifications;
 
+use App\Enums\UserRole;
 use App\Models\OrderComment;
+use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -37,17 +39,35 @@ class OrderCommentNotification extends Notification implements ShouldQueue
         return ['database', 'mail'];
     }
 
-    protected function url(): string
+    /**
+     * Where "View order" goes. The staff-side link depends on who is reading:
+     * an advisor works from My Cases (the admin order pages are not theirs),
+     * everyone else from the admin order / engagement pages.
+     */
+    protected function url(mixed $notifiable = null): string
     {
+        $advisor = $this->audience === 'staff'
+            && $notifiable instanceof User
+            && $notifiable->hasRole(UserRole::Agent->value);
+
         if ($this->comment->engagement_id) {
             $id = $this->comment->engagement_id;
 
-            return $this->audience === 'staff'
-                ? url("/admin/engagements/{$id}")
-                : url("/portal/business-registration/{$id}");
+            return match (true) {
+                $advisor => url("/admin/my-cases/{$id}"),
+                $this->audience === 'staff' => url("/admin/engagements/{$id}"),
+                default => url("/portal/business-registration/{$id}"),
+            };
         }
 
         $id = $this->comment->service_order_id;
+
+        if ($advisor) {
+            // A filing inside a case is worked from the case page.
+            $engagementId = $this->comment->subject()?->engagement_id;
+
+            return $engagementId ? url("/admin/my-cases/{$engagementId}") : url("/admin/my-cases/orders/{$id}");
+        }
 
         return $this->audience === 'staff'
             ? url("/admin/service-orders/{$id}")
@@ -63,7 +83,7 @@ class OrderCommentNotification extends Notification implements ShouldQueue
             ->greeting('Hi '.($notifiable->name ?? 'there').',')
             ->line(($this->comment->author?->name ?? 'Someone')." commented on \"{$this->targetLabel}\" ({$reference}):")
             ->line(Str::limit($this->comment->body, 300))
-            ->action('View order', $this->url());
+            ->action('View order', $this->url($notifiable));
     }
 
     /**

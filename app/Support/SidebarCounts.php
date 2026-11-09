@@ -15,6 +15,7 @@ use App\Models\Module;
 use App\Models\Payment;
 use App\Models\QuoteRequest;
 use App\Models\ServiceOrder;
+use App\Models\Ticket;
 use App\Models\Vendor;
 
 /**
@@ -67,14 +68,14 @@ class SidebarCounts
                 '/admin/users', '/admin/clients', '/admin/vendors', '/admin/advisors', '/admin/roles',
                 '/admin/advisor-chat', '/admin/guest-chat', '/admin/pages', '/admin/virtual-address',
                 '/admin/locations', '/admin/services', '/admin/service-types', '/admin/quote-requests',
-                '/admin/call-bookings', '/admin/business-enquiries', '/admin/hosting-services',
+                '/admin/call-bookings', '/admin/business-enquiries', '/admin/hosting-services', '/admin/tickets',
             ],
             'agent' => [
                 '/admin/my-cases', '/admin/my-calls', '/admin/my-advisor-profile', '/admin/advisor-chat',
-                '/admin/guest-chat', '/admin/kyc-verifications',
+                '/admin/guest-chat', '/admin/kyc-verifications', '/admin/tickets',
             ],
             'vendor' => ['/admin/my-jobs', '/admin/my-payments', '/admin/my-profile'],
-            'client' => ['/portal/services/orders', '/portal/services', '/portal/advisor'],
+            'client' => ['/portal/services/orders', '/portal/services', '/portal/advisor', '/portal/support'],
             default => [],
         };
     }
@@ -156,6 +157,11 @@ class SidebarCounts
         $count('/admin/call-bookings', 'call-bookings', CallBooking::class);
         $count('/admin/business-enquiries', 'business-enquiries', BusinessEnquiry::class);
 
+        // Tickets waiting on the department, within what this person may see.
+        if ($can('tickets')) {
+            $out['/admin/tickets'] = Ticket::visibleTo($user)->awaitingStaff()->count();
+        }
+
         if ($isAdmin) {
             // Messages (admin has the inbox + website visitor chats).
             $out['/admin/advisor-chat'] = self::unreadThreads($user, null);
@@ -178,6 +184,7 @@ class SidebarCounts
                 ->where('status', CallBooking::STATUS_ASSIGNED)->count(),
             '/admin/advisor-chat' => self::unreadThreads($user, $advisor),
             '/admin/guest-chat' => GuestConversation::where('status', 'open')->count(),
+            '/admin/tickets' => Ticket::visibleTo($user)->awaitingStaff()->count(),
         ];
 
         // Not submitted yet, or sent back: the advisor has to act on their own profile.
@@ -201,7 +208,11 @@ class SidebarCounts
             '/admin/my-payments' => (int) $rows->sum('payments_to_confirm'),
         ];
 
-        if (empty($vendor->profile_submitted_at) || $vendor->verification_status === 'rejected') {
+        // Registration to finish, changes asked for, or the partnership
+        // agreement waiting to be accepted — all handled from the profile page.
+        if (empty($vendor->profile_submitted_at)
+            || $vendor->verification_status === 'rejected'
+            || $vendor->agreementIsRequested()) {
             $out['/admin/my-profile'] = 1;
         }
 
@@ -221,6 +232,8 @@ class SidebarCounts
                 ->whereNull('read_at')
                 ->where('sender_id', '!=', $user->id)
                 ->count(),
+            '/portal/support' => Ticket::where('client_id', $client->id)
+                ->where('status', Ticket::STATUS_AWAITING_CLIENT)->count(),
         ];
     }
 
