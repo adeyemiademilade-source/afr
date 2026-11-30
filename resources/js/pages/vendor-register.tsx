@@ -2,6 +2,7 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import Header3 from '@/components/ui/header-3';
 import CTAFooter from '@/components/ui/cta-footer';
+import MultiSelect from '@/components/ui/multi-select';
 
 /**
  * Formation — Become a vendor (step 1 of the vendor onboarding workflow).
@@ -14,10 +15,10 @@ import CTAFooter from '@/components/ui/cta-footer';
 type ServiceTypeOption = { id: number; name: string };
 
 const STEPS = [
-  ['Register', 'Tell us about your business and expertise.'],
-  ['Verification', 'We check your documents, licences and experience.'],
-  ['Partnership agreement', 'Accept our service standards and terms.'],
-  ['Activation', 'We map you to service categories and activate your profile.'],
+  ['Your details', 'Tell us about your business and the services you provide.'],
+  ['We verify you', 'We check your documents, licences and experience.'],
+  ['Accept the agreement', 'Read and accept our service standards and terms.'],
+  ['Get paid & activated', 'Add your payment details and we activate your profile.'],
 ];
 
 const inputClass =
@@ -71,11 +72,6 @@ export default function VendorRegister({
   // Laravel reports file/array errors per index ("documents.0"); surface the first.
   const documentsError =
     errors.documents ?? Object.entries(errors).find(([k]) => k.startsWith('documents.'))?.[1];
-
-  function toggleType(id: number) {
-    const current = form.data.service_type_ids;
-    form.setData('service_type_ids', current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
-  }
 
   function onFiles(list: FileList | null) {
     const picked = Array.from(list ?? []).slice(0, maxDocuments);
@@ -135,27 +131,17 @@ export default function VendorRegister({
 
             <div>
               <span className="mb-1 block text-[12.5px] font-medium text-[#0A1F1C]/70">Area(s) of expertise</span>
-              <div className="flex flex-wrap gap-2">
-                {serviceTypes.map((t) => {
-                  const on = form.data.service_type_ids.includes(t.id);
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => toggleType(t.id)}
-                      className={`rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition ${
-                        on
-                          ? 'border-[#373461] bg-[#373461] text-white'
-                          : 'border-[#0A1F1C]/15 bg-white text-[#0A1F1C]/70 hover:border-[#373461]/50'
-                      }`}
-                    >
-                      {t.name}
-                    </button>
-                  );
-                })}
-              </div>
-              {(errors.service_type_ids) && <span className="mt-1 block text-[12px] text-[#B3401F]">{errors.service_type_ids}</span>}
+              {/* Options are the active service types from the database. */}
+              <MultiSelect
+                options={serviceTypes.map((t) => ({ id: t.id, label: t.name }))}
+                value={form.data.service_type_ids}
+                onChange={(ids) => form.setData('service_type_ids', ids)}
+                placeholder="Select the services you provide…"
+                searchPlaceholder="Search services…"
+                invalid={!!errors.service_type_ids}
+              />
+              <span className="mt-1 block text-[11.5px] text-[#0A1F1C]/45">Pick every service you can deliver — you can choose more than one.</span>
+              {errors.service_type_ids && <span className="mt-1 block text-[12px] text-[#B3401F]">{errors.service_type_ids}</span>}
             </div>
 
             <Field label="Relevant qualifications or licences" error={form.errors.qualifications} hint="Professional bodies, licence numbers, years of experience.">

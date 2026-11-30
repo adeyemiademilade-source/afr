@@ -18,11 +18,14 @@ class Client extends Model
     protected $fillable = [
         'reference', 'user_id', 'advisor_id', 'name', 'email', 'phone',
         'location', 'kyc_status', 'lifetime_value', 'chat_closed_at',
+        'onboarded_by_user_id', 'onboarded_at', 'welcome_sent_at',
     ];
 
     protected $casts = [
         'lifetime_value' => 'decimal:2',
         'chat_closed_at' => 'datetime',
+        'onboarded_at' => 'datetime',
+        'welcome_sent_at' => 'datetime',
     ];
 
     protected static function referencePrefix(): string
@@ -83,6 +86,30 @@ class Client extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** The admin/staff member who onboarded this client by hand, if any. */
+    public function onboardedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'onboarded_by_user_id');
+    }
+
+    /**
+     * Recompute the denormalised lifetime_value from the payments table —
+     * the client's net spend, i.e. successful payments without the VAT and
+     * gateway fee collected on top (same basis as Payment::netRevenue()).
+     * Called from PaymentObserver whenever a payment is received or
+     * refunded, so the figure on the admin client page can't drift.
+     */
+    public function refreshLifetimeValue(): void
+    {
+        $total = (float) Payment::query()
+            ->where('client_id', $this->id)
+            ->where('status', 'success')
+            ->selectRaw('COALESCE(SUM(COALESCE(subtotal, amount)), 0) as total')
+            ->value('total');
+
+        $this->forceFill(['lifetime_value' => round($total, 2)])->saveQuietly();
     }
 
     public function engagements(): HasMany

@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Http\Middleware\EnsureApiEmailIsVerified;
+use App\Http\Middleware\EnsureApiUserIsActive;
 use App\Http\Middleware\EnsureModuleAccess;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\RoleMiddleware;
@@ -10,6 +12,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Exceptions\InvalidSignatureException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -37,9 +40,33 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
+        // Signed URLs (the email-verification link) are checked against the
+        // scheme and host the app *sees*. Behind a proxy / CDN that
+        // terminates HTTPS (Cloudflare, cPanel's reverse proxy) the app saw
+        // http:// while the link was signed as https:// — every link then
+        // failed with "Invalid signature". Trusting the proxy's
+        // X-Forwarded-* headers restores the real scheme and host.
+        $middleware->trustProxies(
+            at: '*',
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_HOST
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO
+        );
+
+        // Route middleware aliases. Keep ALL aliases in this single call:
+        // Middleware::alias() replaces the previous list rather than
+        // merging, so a second alias() call silently drops the first.
+        //
+        // The api.* guards are the mobile API guards (see
+        // routes/api_v1.php): refuse disabled accounts and roles the app
+        // does not serve, and gate features behind a verified email with
+        // a JSON error the app can act on.
         $middleware->alias([
             'role' => RoleMiddleware::class,
             'module' => EnsureModuleAccess::class,
+            'api.active' => EnsureApiUserIsActive::class,
+            'api.verified' => EnsureApiEmailIsVerified::class,
         ]);
 
         $middleware->validateCsrfTokens(except: [
@@ -77,6 +104,27 @@ return Application::configure(basePath: dirname(__DIR__))
         
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // The mobile API always answers in JSON — errors included — even if
+        // an app forgets the Accept header.
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request, \Throwable $e) => $request->is('api/*') || $request->expectsJson()
+        );
+
+        // An expired or altered email-verification link used to end on a
+        // bare 403 "Invalid signature" page. Send the person to the login
+        // page with a plain explanation instead — signing in takes an
+        // unverified account to the page that sends a fresh link.
+        $exceptions->render(function (InvalidSignatureException $e, Request $request) {
+            if ($request->routeIs('verification.link')) {
+                return redirect()->route('login')->with(
+                    'status',
+                    'That verification link has expired or is no longer valid. Log in and we will send you a new one.'
+                );
+            }
+
+            return null;
+        });
+
         // Any controller-level `abort()` / `abort_if()` (403/404/409/422/
         // etc — deliberate "you can't do that right now" guards, as
         // opposed to unexpected 500s) throws a plain HttpException. Left

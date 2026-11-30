@@ -19,6 +19,7 @@ class PaymentObserver
         // already marked 'success' (e.g. cash recorded in person) —
         // that never fires `updated`, so it needs its own check.
         if (in_array($payment->status, self::CONFIRMED_STATUSES, true)) {
+            $payment->client?->refreshLifetimeValue();
             $payment->client?->user?->notify(new PaymentConfirmedNotification($payment));
         }
     }
@@ -28,6 +29,10 @@ class PaymentObserver
         if (! $payment->wasChanged('status')) {
             return;
         }
+
+        // Money in (success) or back out (refunded) moves the client's
+        // lifetime value either way.
+        $payment->client?->refreshLifetimeValue();
 
         if (! in_array($payment->status, self::CONFIRMED_STATUSES, true)) {
             return;

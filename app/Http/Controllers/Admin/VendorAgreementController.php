@@ -36,7 +36,7 @@ class VendorAgreementController extends Controller
 
         return Inertia::render('admin/dashboards/vendor-agreement', [
             'agreement' => [
-                'version' => VendorAgreement::VERSION,
+                'version' => VendorAgreement::version(),
                 'clauses' => VendorAgreement::clauses(),
             ],
             'vendor' => [
@@ -64,7 +64,7 @@ class VendorAgreementController extends Controller
         $request->validate(['accept' => ['accepted']]);
 
         $vendor->update([
-            'agreement_version' => VendorAgreement::VERSION,
+            'agreement_version' => VendorAgreement::version(),
             'agreement_accepted_at' => now(),
             'agreement_accepted_ip' => $request->ip(),
         ]);

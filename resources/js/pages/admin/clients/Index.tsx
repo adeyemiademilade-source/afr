@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Clock,
   TrendingUp,
+  UserPlus,
 } from "lucide-react";
 
 const KYC_TONE = { pending: "gray", submitted: "gold", verified: "green", rejected: "red" };
@@ -246,6 +247,12 @@ export default function Index({ clients, filters, advisors }: { clients: any; fi
         </div>
 
         <div className="order-first ml-auto flex items-center gap-2 md:order-none md:ml-0 md:gap-3">
+          <Link
+            href={route("admin.clients.create")}
+            className="flex items-center gap-1.5 rounded-xl bg-[#0B6E4F] px-2.5 py-1.5 text-[12px] font-semibold text-white hover:bg-[#0B6E4F]/90 md:px-3 md:py-2 md:text-[13px]"
+          >
+            <UserPlus size={14} /> Add new client
+          </Link>
           <button
             onClick={exportCsv}
             className="flex items-center gap-1.5 rounded-xl border border-[#0A1F1C]/12 bg-white px-2.5 py-1.5 text-[12px] font-semibold md:px-3 md:py-2 md:text-[13px] text-[#0A1F1C]/70 hover:bg-[#0A1F1C]/[0.03]"

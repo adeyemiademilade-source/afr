@@ -1,7 +1,7 @@
 import { Head, router, useForm } from "@inertiajs/react";
 import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 import { FormEvent, useMemo, useState } from "react";
-import { Pencil, Archive, Layers } from "lucide-react";
+import { Pencil, Archive, Layers, ListTree } from "lucide-react";
 import Modal from "@/components/admin/modal";
 import Pagination from "@/components/admin/pagination";
 import ExportControls, { ExportColumn } from "@/components/admin/export-controls";
@@ -48,6 +48,7 @@ interface Paginated<T> {
 interface IndexProps {
   serviceTypes: Paginated<ServiceType>;
   servicePhases: ServicePhase[];
+  serviceGroups: ServiceGroup[];
   filters: { search?: string };
 }
 
@@ -180,6 +181,181 @@ function PhaseField({
         The service type, with its services, appears under this column of the Services dropdown in the site header.
       </p>
     </div>
+  );
+}
+
+interface ServiceGroup {
+  id: number;
+  name: string;
+  slug: string;
+  description: string | null;
+  is_active: boolean;
+  sort_order: number;
+  service_phase_id: number;
+  services_count: number;
+  active_services_count: number;
+}
+
+const BLANK_GROUP = { name: "", service_phase_id: "", is_active: true, sort_order: "" };
+
+/**
+ * The headings inside each column of the header Services menu. These are
+ * service groups (not service types), so they never appeared in the table on
+ * this page — listed here so everything the menu shows can be found and
+ * managed from the admin.
+ */
+function GroupsModal({ groups, phases, onClose }: { groups: ServiceGroup[]; phases: ServicePhase[]; onClose: () => void }) {
+  const [editingId, setEditingId] = useState<number | "new" | null>(null);
+  const form = useForm<Record<string, string | boolean>>({ ...BLANK_GROUP });
+  const errors = form.errors as Record<string, string>;
+
+  function startNew(phaseId?: number) {
+    form.clearErrors();
+    form.setData({ ...BLANK_GROUP, service_phase_id: phaseId ? String(phaseId) : "" });
+    setEditingId("new");
+  }
+
+  function startEdit(g: ServiceGroup) {
+    form.clearErrors();
+    form.setData({
+      name: g.name,
+      service_phase_id: String(g.service_phase_id),
+      is_active: g.is_active,
+      sort_order: String(g.sort_order ?? ""),
+    });
+    setEditingId(g.id);
+  }
+
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const options = { preserveScroll: true, onSuccess: () => setEditingId(null) };
+
+    if (editingId === "new") {
+      form.post(route("admin.service-groups.store"), options);
+    } else if (editingId !== null) {
+      form.patch(route("admin.service-groups.update", editingId), options);
+    }
+  }
+
+  function remove(g: ServiceGroup) {
+    if (confirm(`Delete the "${g.name}" group?`)) {
+      router.delete(route("admin.service-groups.destroy", g.id), { preserveScroll: true });
+    }
+  }
+
+  const sections = phases
+    .map((p) => ({ phase: p, groups: groups.filter((g) => g.service_phase_id === p.id) }))
+    .filter((s) => s.groups.length > 0 || s.phase.is_active);
+
+  return (
+    <Modal title="Dropdown groups" onClose={onClose}>
+      <p className="mb-3 text-[12.5px] text-[#0A1F1C]/50">
+        These are the headings inside each column of the header Services dropdown (e.g. Company Formation under START). Put a
+        service into one from Admin &gt; Services. A group only shows on the site while it is active, its category is active and
+        it has at least one active service.
+      </p>
+
+      {errors.group && <p className="mb-3 rounded-lg bg-[#B3401F]/8 px-3 py-2 text-[12.5px] text-[#B3401F]">{errors.group}</p>}
+
+      {editingId === null ? (
+        <div className="space-y-4">
+          {sections.map(({ phase, groups: list }) => (
+            <div key={phase.id}>
+              <div className="mb-1.5 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide text-[#0A1F1C]/55">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: phase.accent ?? "#373461" }} />
+                {phase.name}
+                {!phase.is_active && <span className="text-[11px] normal-case text-[#B3401F]">inactive — its groups are hidden</span>}
+              </div>
+              <ul className="divide-y divide-[#0A1F1C]/6 rounded-xl border border-[#0A1F1C]/8">
+                {list.map((g) => {
+                  const hidden = !g.is_active || !phase.is_active || g.active_services_count === 0;
+                  return (
+                    <li key={g.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                      <span className="min-w-0">
+                        <span className="block truncate text-[13.5px] font-medium">
+                          {g.name}
+                          {!g.is_active && <span className="ml-2 text-[11px] text-[#0A1F1C]/40">inactive</span>}
+                        </span>
+                        <span className="block text-[11.5px] text-[#0A1F1C]/45">
+                          {g.services_count} service{g.services_count === 1 ? "" : "s"} · {g.active_services_count} active
+                          {hidden && <span className="ml-2 text-[#8A6D1D]">not shown on the site</span>}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 gap-3 text-[12.5px] font-semibold">
+                        <button type="button" onClick={() => startEdit(g)} className="text-[#373461]">
+                          Edit
+                        </button>
+                        <button type="button" onClick={() => remove(g)} className="text-[#B3401F]">
+                          Delete
+                        </button>
+                      </span>
+                    </li>
+                  );
+                })}
+                {list.length === 0 && <li className="px-3 py-3 text-center text-[12.5px] text-[#0A1F1C]/40">No groups under this category yet.</li>}
+              </ul>
+              <button type="button" onClick={() => startNew(phase.id)} className="mt-1.5 text-[12.5px] font-semibold text-[#373461]">
+                + Add a group to {phase.name}
+              </button>
+            </div>
+          ))}
+          {sections.length === 0 && <p className="py-4 text-center text-[13px] text-[#0A1F1C]/40">No groups yet.</p>}
+        </div>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <FloatingInput
+            id="group-name"
+            label="Group name (e.g. Company Formation)"
+            value={form.data.name as string}
+            onChange={(e) => form.setData("name", e.target.value)}
+            error={errors.name}
+          />
+          <FloatingSelect
+            id="group-phase"
+            label="Primary category (column of the menu)"
+            value={form.data.service_phase_id as string}
+            onChange={(e) => form.setData("service_phase_id", e.target.value)}
+            error={errors.service_phase_id}
+          >
+            <option value="">Select a category…</option>
+            {phases.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+                {p.is_active ? "" : " (inactive)"}
+              </option>
+            ))}
+          </FloatingSelect>
+          <FloatingInput
+            id="group-sort"
+            label="Order (lower shows first)"
+            type="number"
+            min={0}
+            value={form.data.sort_order as string}
+            onChange={(e) => form.setData("sort_order", e.target.value)}
+            error={errors.sort_order}
+          />
+          <label className="flex items-center gap-2 text-[13px]">
+            <input type="checkbox" checked={form.data.is_active as boolean} onChange={(e) => form.setData("is_active", e.target.checked)} />
+            Active (shown in the header menu)
+          </label>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setEditingId(null)}
+              className="flex-1 rounded-lg border border-[#0A1F1C]/12 py-1.5 text-[12.5px] font-semibold md:py-2 md:text-[13.5px]"
+            >
+              Back
+            </button>
+            <button
+              disabled={form.processing}
+              className="flex-1 rounded-lg bg-[#373461] py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50 md:py-2 md:text-[13.5px]"
+            >
+              {form.processing ? "Saving…" : "Save group"}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
   );
 }
 
@@ -350,10 +526,11 @@ function CategoriesModal({ phases, onClose }: { phases: ServicePhase[]; onClose:
   );
 }
 
-export default function Index({ serviceTypes, servicePhases, filters }: IndexProps) {
+export default function Index({ serviceTypes, servicePhases, serviceGroups = [], filters }: IndexProps) {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<ServiceType | null>(null);
   const [managingCategories, setManagingCategories] = useState(false);
+  const [managingGroups, setManagingGroups] = useState(false);
   const [search, setSearch] = useState(filters.search ?? "");
 
   const createForm = useForm({
@@ -474,6 +651,13 @@ export default function Index({ serviceTypes, servicePhases, filters }: IndexPro
             Manage categories
           </button>
           <button
+            onClick={() => setManagingGroups(true)}
+            className="flex items-center gap-1.5 rounded-xl border border-[#373461]/25 px-3 py-1.5 text-[12.5px] font-semibold text-[#373461] md:px-4 md:py-2 md:text-[13.5px]"
+          >
+            <ListTree size={15} />
+            Dropdown groups
+          </button>
+          <button
             onClick={() => setCreating(true)}
             className="rounded-xl bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px]"
           >
@@ -591,6 +775,7 @@ export default function Index({ serviceTypes, servicePhases, filters }: IndexPro
       )}
 
       {managingCategories && <CategoriesModal phases={servicePhases} onClose={() => setManagingCategories(false)} />}
+      {managingGroups && <GroupsModal groups={serviceGroups} phases={servicePhases} onClose={() => setManagingGroups(false)} />}
 
       {editing && (
         <Modal title={`Edit ${editing.name}`} onClose={() => setEditing(null)}>

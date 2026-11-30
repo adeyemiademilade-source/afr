@@ -41,6 +41,8 @@ class SharedCatalog
 
     private const KEY_SERVICES = 'shared-catalog:services:v2';
 
+    private const KEY_NAV_TYPES = 'shared-catalog:nav-types:v1';
+
     private const PAGE_SLUGS = ['site-header', 'site-footer', 'site-checkout'];
 
     public static function packages(): array
@@ -51,6 +53,39 @@ class SharedCatalog
     public static function services(): array
     {
         return self::remember(self::KEY_SERVICES, fn () => PackagesPageController::activeServices()->toArray());
+    }
+
+    /**
+     * Active service types placed under an active primary category that have
+     * no active services yet. The header Services dropdown is built from the
+     * services list (buildPhases), so without these a type created in
+     * Admin > Service Types would stay invisible until its first service was
+     * added. Types that already have services are listed through them.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function navTypes(): array
+    {
+        return self::remember(self::KEY_NAV_TYPES, function () {
+            return ServiceType::query()
+                ->where('is_active', true)
+                ->whereNotNull('service_phase_id')
+                ->whereHas('servicePhase', fn ($q) => $q->where('is_active', true))
+                ->whereDoesntHave('services', fn ($q) => $q->where('is_active', true))
+                ->with('servicePhase:id,name,slug,tagline,description,accent,sort_order,is_active')
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'name', 'slug', 'sort_order', 'service_phase_id'])
+                ->map(fn (ServiceType $type) => [
+                    'id' => $type->id,
+                    'name' => $type->name,
+                    'slug' => $type->slug,
+                    'sort_order' => $type->sort_order,
+                    'service_phase' => $type->servicePhase?->only(['id', 'name', 'slug', 'tagline', 'description', 'accent', 'sort_order', 'is_active']),
+                ])
+                ->values()
+                ->all();
+        });
     }
 
     /** Sections of a published page, keyed like Page::sectionsForRender(); [] when the page is missing or unpublished. */
@@ -66,6 +101,7 @@ class SharedCatalog
     {
         Cache::forget(self::KEY_PACKAGES);
         Cache::forget(self::KEY_SERVICES);
+        Cache::forget(self::KEY_NAV_TYPES);
 
         foreach (self::PAGE_SLUGS as $slug) {
             Cache::forget(self::pageKey($slug));

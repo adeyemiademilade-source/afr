@@ -103,7 +103,7 @@ function CacNameSearchFieldInner({
                     className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#373461] px-4 py-2.5 text-[13px] font-semibold text-white transition hover:bg-[#2b285099] disabled:opacity-50"
                 >
                     {checking ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
-                    {copy.checkLabel}
+                    <span>{copy.checkLabel}</span>
                 </button>
             </form>
 

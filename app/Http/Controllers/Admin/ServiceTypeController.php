@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ServiceGroup;
 use App\Models\ServicePhase;
 use App\Models\ServiceType;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +38,18 @@ class ServiceTypeController extends Controller
                 ->orderBy('sort_order')
                 ->orderBy('name')
                 ->get(['id', 'name', 'slug', 'tagline', 'description', 'accent', 'is_active', 'sort_order']),
+            // The headings inside each dropdown column. They are groups, not
+            // types, so the types table above never showed them.
+            'serviceGroups' => ServiceGroup::query()
+                ->with('servicePhase:id,name,accent')
+                ->withCount([
+                    'services',
+                    'services as active_services_count' => fn ($q) => $q->where('is_active', true),
+                ])
+                ->orderBy('service_phase_id')
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'service_phase_id', 'name', 'slug', 'description', 'is_active', 'sort_order']),
             'filters' => $request->only(['search']),
         ]);
     }

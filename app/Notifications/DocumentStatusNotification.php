@@ -3,6 +3,8 @@
 namespace App\Notifications;
 
 use App\Models\Document;
+use App\Models\Engagement;
+use App\Models\ServiceOrder;
 use App\Notifications\Channels\SmsChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -36,7 +38,7 @@ class DocumentStatusNotification extends Notification implements ShouldQueue
             $mail->line('Reason: ' . $this->document->rejection_reason);
         }
 
-        return $mail->action('View document', url("/documents/{$this->document->id}"));
+        return $mail->action('View your order', $this->url());
     }
 
     public function toSms(mixed $notifiable): string
@@ -55,7 +57,32 @@ class DocumentStatusNotification extends Notification implements ShouldQueue
             'reference' => $this->document->reference,
             'status' => $this->document->status,
             'rejection_reason' => $this->document->rejection_reason,
+            'url' => $this->url(),
         ];
+    }
+
+    /**
+     * The client's page for the order this document belongs to (see
+     * routes/client.php). There is no standalone document page in the client
+     * portal -- the old /documents/{id} link led nowhere -- so the document is
+     * reached through its order, where the client sees its status and can
+     * re-upload a rejected one. Same targets as DocumentsRequestedNotification.
+     */
+    private function url(): string
+    {
+        $order = $this->document->documentable;
+
+        if ($order instanceof Engagement) {
+            return url("/portal/business-registration/{$order->id}");
+        }
+
+        if ($order instanceof ServiceOrder) {
+            return $order->engagement_id
+                ? url("/portal/business-registration/{$order->engagement_id}")
+                : url("/portal/services/orders/{$order->id}");
+        }
+
+        return url('/portal');
     }
 
     protected function statusVerb(): string

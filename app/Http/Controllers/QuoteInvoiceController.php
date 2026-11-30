@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\QuoteInvoice;
 use App\Models\User;
+use App\Support\OrderPaymentState;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -61,6 +62,8 @@ class QuoteInvoiceController extends Controller
                 // if it already has an account the page opens on "log in".
                 'has_account' => User::whereRaw('lower(email) = ?', [mb_strtolower($invoice->email)])->exists(),
             ],
+            // Company account for the "pay by bank transfer" option; null hides it.
+            'bank' => OrderPaymentState::bankDetails(),
             'ordersUrl' => route('portal.services.index'),
         ]);
     }

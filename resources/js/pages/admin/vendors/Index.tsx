@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from "@inertiajs/react";
+import { Head, Link, router, useForm, usePage } from "@inertiajs/react";
 import { attentionRow, attentionTitle } from "@/components/attention";
 import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -461,6 +461,21 @@ const emptyForm = {
   document: null as File | null,
 };
 
+/** Admin-only shortcut to the partnership agreement editor (the route is admin-only too). */
+function AgreementLink() {
+  const role = (usePage().props as { auth?: { user?: { role?: string } | null } }).auth?.user?.role;
+  if (role !== "admin") return null;
+
+  return (
+    <Link
+      href={route("admin.vendor-agreement.edit")}
+      className="rounded-xl border border-[#0A1F1C]/12 bg-white px-3 py-1.5 text-[12.5px] font-semibold text-[#0A1F1C]/75 hover:bg-[#0A1F1C]/[0.03] md:px-4 md:py-2 md:text-[13.5px]"
+    >
+      Partnership agreement
+    </Link>
+  );
+}
+
 export default function VendorsIndex({
   vendors,
   linkableUsers,
@@ -653,6 +668,7 @@ export default function VendorsIndex({
             onCsv={() => exportVendorsCsv(filteredVendors)}
             onPdf={() => exportVendorsPdf(filteredVendors, analytics)}
           />
+          <AgreementLink />
           <button onClick={openCreate} className="rounded-xl bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px]">
             Add vendor
           </button>

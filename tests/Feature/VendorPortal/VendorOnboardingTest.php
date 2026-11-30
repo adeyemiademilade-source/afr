@@ -110,7 +110,7 @@ class VendorOnboardingTest extends VendorPortalTestCase
         $this->actingAs($admin)->patch("/admin/vendors/{$vendor->id}/activate")->assertStatus(422); // agreement missing
 
         $this->actingAs($vendor->user)->post('/admin/my-agreement', ['accept' => true])->assertRedirect();
-        $this->assertSame(VendorAgreement::VERSION, $vendor->fresh()->agreement_version);
+        $this->assertSame(VendorAgreement::version(), $vendor->fresh()->agreement_version);
 
         $this->actingAs($admin)->patch("/admin/vendors/{$vendor->id}/activate")->assertRedirect();
         $this->assertSame('active', $vendor->fresh()->verification_status);

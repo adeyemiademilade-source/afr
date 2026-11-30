@@ -880,7 +880,7 @@ export function OrderWizard({ packages, services, engagements, preselect, resume
           </div>
           <div>
             <div className="text-[14.5px] font-semibold">
-              {item.name}
+              <span>{item.name}</span>
               {recommended?.id === item.id && (
                 <span className="ml-2 rounded-full bg-[#373461]/10 px-2 py-0.5 text-[11px] font-semibold text-[#373461]">
                   Recommended
@@ -1342,7 +1342,7 @@ export function OrderWizard({ packages, services, engagements, preselect, resume
                           />
                         ) : (
                           <div className="mb-2 text-[13px] font-medium text-[#0A1F1C]">
-                            {doc.label}
+                            <span>{doc.label}</span>
                             {!doc.required && <span className="ml-1 text-[#0A1F1C]/40">(optional)</span>}
                           </div>
                         )}
@@ -1622,7 +1622,7 @@ export function OrderWizard({ packages, services, engagements, preselect, resume
                   <div className="mt-3 space-y-1 border-t border-[#0A1F1C]/8 pt-3">
                     <div className="text-[12.5px] text-[#0A1F1C]/60">
                       <span className="text-[#0A1F1C]/40">{searchKind === "domain" ? "Domain: " : "Business name: "}</span>
-                      {searchKind === "domain" ? proposedDomain : proposedName}
+                      <span>{searchKind === "domain" ? proposedDomain : proposedName}</span>
                       {nameSearchChoice === "own" && (
                         <span className="text-[#0A1F1C]/40"> — not yet verified, we'll confirm on our end</span>
                       )}

@@ -236,7 +236,7 @@ function GroupField({
                         {fields.map((f) => (
                             <div key={f.key} className={f.type === "textarea" || f.type === "radio" ? "sm:col-span-2" : ""}>
                                 <label className={LABEL[variant]}>
-                                    {f.label}
+                                    <span>{f.label}</span>
                                     {f.required && <span className="text-[#B3401F]"> *</span>}
                                 </label>
                                 <SimpleInput
@@ -307,7 +307,7 @@ export function IntakeField({
                     className="mt-1 h-4 w-4 shrink-0 accent-[#373461]"
                 />
                 <span className="text-[13px] leading-snug text-[#0A1F1C]/75">
-                    {question.label}
+                    <span>{question.label}</span>
                     {question.required && <span className="text-[#B3401F]"> *</span>}
                 </span>
             </label>
@@ -436,7 +436,7 @@ export function IntakeQuestionList({
                             )}
                             {type !== "checkbox" && (
                                 <label className={LABEL[variant]}>
-                                    {q.label}
+                                    <span>{q.label}</span>
                                     {q.required && <span className="text-[#B3401F]"> *</span>}
                                 </label>
                             )}

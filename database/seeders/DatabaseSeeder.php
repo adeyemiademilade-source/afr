@@ -41,6 +41,11 @@ class DatabaseSeeder extends Seeder
             // ServiceSeeder and friends -- do not run both. See its own doc
             // comment.
             ServiceCatalogueDocumentSeeder::class,
+            // Makes the website dropdown and the admin Services / Service Types
+            // screens agree (restores/activates types still in use, types
+            // type-less services, fills missing categories, clears the cache).
+            // Keep it right after the catalogue seeders above.
+            ServiceCatalogueReconcileSeeder::class,
             AdvisorSeeder::class,
             PackageSeeder::class,
             DomainTldPriceSeeder::class,

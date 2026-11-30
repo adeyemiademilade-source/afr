@@ -63,8 +63,8 @@ export function IntakeProgress({
 
             {(group || title) && (
                 <p className="mt-3 text-[13px] text-[#0A1F1C]/60">
-                    {group}
-                    {group && title ? " · " : ""}
+                    <span>{group}
+                    {group && title ? " · " : ""}</span>
                     {title && <span className="font-semibold text-[#0A1F1C]">{title}</span>}
                 </p>
             )}

@@ -146,12 +146,20 @@ class AuthPageContent
                 'meta_description' => null,
                 'sections' => [
                     'header' => ['type' => 'Form heading', 'content' => [
-                        'title' => 'Verify email',
-                        'description' => 'Please verify your email address by clicking on the link we just emailed to you.',
+                        'title' => 'Check your email',
+                        'description' => 'Open the link we sent you to activate your account. This page updates by itself as soon as you do.',
                     ]],
                     'form' => ['type' => 'Form labels', 'content' => [
-                        'link_sent_message' => 'A new verification link has been sent to the email address you provided during registration.',
+                        'sent_to_label' => 'We sent a verification link to',
+                        'waiting_label' => 'Waiting for you to click the link…',
+                        'continue_label' => "I've verified — continue",
+                        'not_verified_message' => 'Still not verified — check your inbox, or resend the link below.',
+                        'link_sent_message' => 'A new verification link has been sent to your email address.',
                         'resend_label' => 'Resend verification email',
+                        'resend_wait_label' => 'Resend available in',
+                        'resend_error' => "Couldn't resend the email — please try again in a moment.",
+                        'check_error' => "Couldn't check your status — please try again in a moment.",
+                        'spam_tip' => "Can't find it? Look in your spam or promotions folder.",
                         'logout_label' => 'Log out',
                     ]],
                 ],

@@ -66,7 +66,7 @@ export default function ForgotPassword({ status, page, sections }: Props) {
                                     {processing && (
                                         <LoaderCircle className="h-4 w-4 animate-spin" />
                                     )}
-                                    {form.submit_label}
+                                    <span>{form.submit_label}</span>
                                 </Button>
                             </div>
                         </>

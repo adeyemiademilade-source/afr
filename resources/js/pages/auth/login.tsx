@@ -287,7 +287,7 @@ export default function Login({ status, canResetPassword, canRegister, page, sec
                                             className="w-full flex justify-center rounded-md items-center gap-2.5 bg-[#34325d] px-4 py-3 text-xs sm:text-sm font-semibold text-[#FAF7F0] transition-colors hover:bg-[#34325d]/90 focus:outline-none focus:ring-2 focus:ring-[#66639e] focus:ring-offset-2 focus:ring-offset-[#FAF7F0] disabled:opacity-60"
                                         >
                                             {processing && <Spinner />}
-                                            {form.submit_label}
+                                            <span>{form.submit_label}</span>
                                         </button>
                                     </FadeInSection>
 

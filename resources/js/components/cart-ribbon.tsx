@@ -279,7 +279,7 @@ export default function CartRibbon() {
                                     Subtotal
                                 </span>
                             )}
-                            {subtotalLabel}
+                            <span>{subtotalLabel}</span>
                         </p>
                         {priced.length > 0 && quoteCount > 0 && (
                             <p className="text-[11.5px] text-[#0A1F1C]/50">+ {quoteCount} to be quoted</p>

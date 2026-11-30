@@ -1,7 +1,19 @@
 import { Head, Link, router } from "@inertiajs/react";
+import { useState } from "react";
 import { route } from "ziggy-js";
+import { FilePlus2, Mail, Pencil, Receipt, Wallet } from "lucide-react";
 import StatusBadge from "@/components/admin/status-badge";
 import ResponsiveTable from "@/components/responsive-table";
+import {
+  AddServiceModal,
+  EditBundleModal,
+  RecordPaymentModal,
+  SendInvoiceModal,
+  type BillingOrder,
+  type BundleService,
+  type ServiceOption,
+  type VatInfo,
+} from "@/components/admin/client-billing-modals";
 
 type KycStatus = "pending" | "submitted" | "verified" | "rejected";
 
@@ -19,10 +31,16 @@ type Client = {
   created_at: string | null;
 };
 
-type EngagementRow = {
+type EngagementRow = Omit<BillingOrder, "kind" | "paid" | "refunded" | "status" | "amount" | "id" | "reference"> & {
   id: number;
   reference: string;
   package_name: string | null;
+  services: BundleService[];
+  edit_block_reason: string | null;
+  status: string;
+  amount: number | string | null;
+  id: number;
+  reference: string;
   status: string;
   amount: number | string | null;
   paid: boolean;
@@ -32,14 +50,7 @@ type EngagementRow = {
   created_at: string | null;
 };
 
-type OrderRow = {
-  id: number;
-  reference: string;
-  service_name: string | null;
-  status: string;
-  amount: number | string | null;
-  paid: boolean;
-  refunded: boolean;
+type OrderRow = BillingOrder & {
   advisor_name: string | null;
   created_at: string | null;
 };
@@ -202,6 +213,11 @@ export default function ClientShow({
   counts,
   limit,
   advisors,
+  services,
+  vat,
+  invoiceable_count,
+  onboarded,
+  temporary_password,
 }: {
   client: Client;
   engagements: EngagementRow[];
@@ -214,7 +230,21 @@ export default function ClientShow({
   counts: { payments: number; documents: number; obligations: number };
   limit: number;
   advisors: AdvisorOption[];
+  services: ServiceOption[];
+  vat: VatInfo;
+  invoiceable_count: number;
+  onboarded: { at: string | null; by: string | null; welcome_sent_at: string | null; has_login: boolean };
+  temporary_password: string | null;
 }) {
+  const [modal, setModal] = useState<null | "service" | "invoice" | { payFor: BillingOrder } | { editBundle: EngagementRow }>(null);
+  const [copied, setCopied] = useState(false);
+  const billingClient = { id: client.id, name: client.name, email: client.email };
+
+  function resendWelcome() {
+    if (!confirm(`Send ${client.name} a new welcome email? This sets a new temporary password and replaces the one they sign in with now.`)) return;
+    router.post(route("admin.clients.resend-welcome", client.id), {}, { preserveScroll: true });
+  }
+
   function updateKyc(status: string) {
     router.patch(route("admin.clients.update", client.id), { kyc_status: status }, { preserveScroll: true });
   }
@@ -242,7 +272,29 @@ export default function ClientShow({
         </Link>
       </div>
 
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex flex-wrap justify-end gap-2">
+        <button
+          onClick={() => setModal("service")}
+          className="flex items-center gap-1.5 rounded-lg bg-[#0B6E4F] px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-[#0B6E4F]/90"
+        >
+          <FilePlus2 size={14} /> Add service
+        </button>
+        <button
+          onClick={() => setModal("invoice")}
+          disabled={invoiceable_count === 0}
+          title={invoiceable_count === 0 ? "Nothing unpaid to invoice" : undefined}
+          className="flex items-center gap-1.5 rounded-lg border border-[#0A1F1C]/12 bg-white px-3 py-1.5 text-[12.5px] font-semibold text-[#0A1F1C]/80 hover:bg-[#0A1F1C]/[0.03] disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <Receipt size={14} /> Send invoice{invoiceable_count > 0 ? ` (${invoiceable_count})` : ""}
+        </button>
+        {onboarded.has_login && (
+          <button
+            onClick={resendWelcome}
+            className="flex items-center gap-1.5 rounded-lg border border-[#0A1F1C]/12 bg-white px-3 py-1.5 text-[12.5px] font-semibold text-[#0A1F1C]/80 hover:bg-[#0A1F1C]/[0.03]"
+          >
+            <Mail size={14} /> Resend welcome email
+          </button>
+        )}
         <Link
           href={route("admin.advisor-chat.show", client.id)}
           className="rounded-lg bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white"
@@ -250,6 +302,26 @@ export default function ClientShow({
           Message client
         </Link>
       </div>
+
+      {temporary_password && (
+        <div className="mb-4 rounded-xl border border-[#C9A227]/40 bg-[#FBF3E1] px-4 py-3 text-[13px] text-[#8A6D1D]">
+          <div className="font-semibold">Temporary sign-in details — shown once</div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>Email: <span className="font-mono">{client.email}</span></span>
+            <span>Password: <span className="font-mono select-all">{temporary_password}</span></span>
+            <button
+              onClick={() => {
+                navigator.clipboard?.writeText(temporary_password);
+                setCopied(true);
+              }}
+              className="rounded-md border border-[#C9A227]/50 px-2 py-0.5 text-[12px] font-semibold hover:bg-[#C9A227]/10"
+            >
+              {copied ? "Copied" : "Copy password"}
+            </button>
+          </div>
+          <div className="mt-1 text-[12px]">Pass it to the client securely. They can change it from Settings → Security.</div>
+        </div>
+      )}
 
       {/* Stats */}
       <div className="mb-4 grid grid-cols-3 gap-2 md:mb-5 md:gap-3 lg:grid-cols-6">
@@ -283,6 +355,12 @@ export default function ClientShow({
             <div className="text-[18px] font-semibold text-[#0A1F1C]">{client.name}</div>
             <div className="text-[13px] text-[#0A1F1C]/50">
               {client.reference} · Joined {formatDate(client.created_at)}
+              {onboarded.at && (
+                <>
+                  {" "}· Onboarded by {onboarded.by ?? "staff"} on {formatDate(onboarded.at)}
+                  {onboarded.welcome_sent_at ? ` · welcome email sent ${formatDate(onboarded.welcome_sent_at)}` : " · no welcome email sent"}
+                </>
+              )}
             </div>
           </div>
           <StatusBadge label={client.kyc_status} tone={KYC_TONE[client.kyc_status] ?? "gray"} />
@@ -326,7 +404,7 @@ export default function ClientShow({
       </div>
 
       {/* Cases */}
-      <SectionCard title="Cases (business registration)">
+      <SectionCard title="Cases & bundles" note="Several services paid with one payment">
         {engagements.length === 0 ? (
           <Empty>No cases yet.</Empty>
         ) : (
@@ -339,6 +417,7 @@ export default function ClientShow({
                 <th className="px-3 py-2 text-right">Amount</th>
                 <th className="px-3 py-2">Advisor</th>
                 <th className="px-3 py-2">Created</th>
+                <th className="px-3 py-2"></th>
               </tr>
             </thead>
             <tbody>
@@ -361,9 +440,33 @@ export default function ClientShow({
                     <td data-cell="meta" data-label="Amount" className="px-3 py-2 text-right text-[#0A1F1C]/80">
                       {money(e.amount)}
                       {e.awaiting_quote && <div className="text-[11px] text-[#8A6D1D]">+ awaiting quote</div>}
+                      {e.amount_paid > 0 && (e.remaining ?? 0) > 0 && (
+                        <div className="text-[11px] text-[#8A6D1D]">Balance {money(e.remaining)} due</div>
+                      )}
                     </td>
                     <td data-cell="meta" data-label="Advisor" className="px-3 py-2 text-[#0A1F1C]/70">{e.advisor_name ?? "—"}</td>
                     <td data-cell="meta" data-label="Created" className="px-3 py-2 text-[#0A1F1C]/60">{formatDate(e.created_at)}</td>
+                    <td data-cell="actions" className="px-3 py-2 text-right">
+                      <button
+                        onClick={() => setModal({ editBundle: e })}
+                        disabled={e.edit_block_reason !== null}
+                        title={e.edit_block_reason ?? "Change prices or add services to this bundle"}
+                        className="mr-1.5 inline-flex items-center gap-1 rounded-lg border border-[#0A1F1C]/12 bg-white px-2.5 py-1 text-[12px] font-semibold text-[#0A1F1C]/75 hover:bg-[#0A1F1C]/[0.03] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Pencil size={13} /> Edit bundle
+                      </button>
+                      <button
+                        onClick={() => setModal({ payFor: { ...e, kind: "bundle" } })}
+                        disabled={e.payment_block_reason !== null}
+                        title={e.payment_block_reason ?? "Record one payment for every service in this case"}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#0A1F1C]/12 bg-white px-2.5 py-1 text-[12px] font-semibold text-[#0A1F1C]/75 hover:bg-[#0A1F1C]/[0.03] disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        <Wallet size={13} /> Record payment
+                      </button>
+                      {e.invoice_sent_at && (
+                        <div className="mt-0.5 text-[10.5px] text-[#0A1F1C]/40">Invoiced {formatDate(e.invoice_sent_at)}</div>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
@@ -386,6 +489,7 @@ export default function ClientShow({
                 <th className="px-3 py-2 text-right">Amount</th>
                 <th className="px-3 py-2">Advisor</th>
                 <th className="px-3 py-2">Created</th>
+                <th className="px-3 py-2"></th>
               </tr>
             </thead>
             <tbody>
@@ -410,6 +514,21 @@ export default function ClientShow({
                     </td>
                     <td data-cell="meta" data-label="Advisor" className="px-3 py-2 text-[#0A1F1C]/70">{o.advisor_name ?? "—"}</td>
                     <td data-cell="meta" data-label="Created" className="px-3 py-2 text-[#0A1F1C]/60">{formatDate(o.created_at)}</td>
+                    <td data-cell="actions" className="px-3 py-2 text-right">
+                      <button
+                        onClick={() => setModal({ payFor: o })}
+                        disabled={o.payment_block_reason !== null}
+                        title={o.payment_block_reason ?? "Record a payment received for this order"}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#0A1F1C]/12 bg-white px-2.5 py-1 text-[12px] font-semibold text-[#0A1F1C]/75 hover:bg-[#0A1F1C]/[0.03] disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        <Wallet size={13} /> Record payment
+                      </button>
+                      {o.invoice_sent_at && (
+                        <div className="mt-0.5 text-[10.5px] text-[#0A1F1C]/40">
+                          Invoiced {formatDate(o.invoice_sent_at)}
+                        </div>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
@@ -431,6 +550,7 @@ export default function ClientShow({
                 <th className="px-3 py-2">Status</th>
                 <th className="px-3 py-2 text-right">Amount</th>
                 <th className="px-3 py-2">Date</th>
+                <th className="px-3 py-2"></th>
               </tr>
             </thead>
             <tbody>
@@ -459,6 +579,18 @@ export default function ClientShow({
                   </td>
                   <td data-cell="meta" data-label="Amount" className="px-3 py-2 text-right text-[#0A1F1C]/80">{money(p.amount)}</td>
                   <td data-cell="meta" data-label="Date" className="px-3 py-2 text-[#0A1F1C]/60">{formatDate(p.paid_at ?? p.created_at)}</td>
+                  <td data-cell="actions" className="px-3 py-2 text-right">
+                    {p.status === "success" && (
+                      <a
+                        href={route("admin.payments.invoice.preview", p.id)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[12px] font-semibold text-[#373461] hover:underline"
+                      >
+                        Invoice
+                      </a>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -571,6 +703,29 @@ export default function ClientShow({
             </tbody>
           </TableWrap>
         </SectionCard>
+      )}
+
+      {modal === "service" && (
+        <AddServiceModal client={billingClient} services={services} advisors={advisors} vat={vat} onClose={() => setModal(null)} />
+      )}
+      {modal === "invoice" && (
+        <SendInvoiceModal
+          client={billingClient}
+          orders={[...orders, ...engagements.map((e): BillingOrder => ({ ...e, kind: "bundle" }))]}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal !== null && typeof modal === "object" && "payFor" in modal && (
+        <RecordPaymentModal client={billingClient} order={modal.payFor} onClose={() => setModal(null)} />
+      )}
+      {modal !== null && typeof modal === "object" && "editBundle" in modal && (
+        <EditBundleModal
+          client={billingClient}
+          bundle={modal.editBundle}
+          services={services}
+          vat={vat}
+          onClose={() => setModal(null)}
+        />
       )}
     </>
   );

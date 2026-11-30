@@ -312,7 +312,7 @@ export function TicketReplyBox({
           className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#373461] px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
         >
           {form.processing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
-          Send reply
+          <span>Send reply</span>
         </button>
       </div>
     </div>

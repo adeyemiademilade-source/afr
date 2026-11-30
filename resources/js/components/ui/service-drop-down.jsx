@@ -87,6 +87,9 @@ function TypeAccordion({ phase, type, isOpen, onToggle }) {
         }}
       >
         <div style={{ overflow: "hidden" }}>
+          {type.services.length === 0 && (
+            <p className="px-3 pb-3 text-[12.5px] text-[#0A1F1C]/45">Services coming soon.</p>
+          )}
           <ul className="space-y-0.5 px-2 pb-3">
             {type.services.map((item) => (
               <li key={item.id}>
@@ -171,6 +174,7 @@ function PhaseRow({ phase, openIds, onToggle, forceOpen }) {
 export default function ServicesDropdownPanel({ onClose, standalone = false, services: servicesProp }) {
   const pageProps = usePage().props;
   const services = servicesProp ?? pageProps.services ?? [];
+  const navTypes = pageProps.navTypes ?? [];
   // Backend value: Admin > Website Pages > Site Header > "Header CTA
   // button" > mobilePhone, shared on every marketing page as `header`.
   const phone = pageProps.header?.cta?.mobilePhone;
@@ -179,7 +183,7 @@ export default function ServicesDropdownPanel({ onClose, standalone = false, ser
   const [openIds, setOpenIds] = useState({});
   const panelRef = useRef(null);
 
-  const phases = useMemo(() => buildPhases(services), [services]);
+  const phases = useMemo(() => buildPhases(services, navTypes), [services, navTypes]);
   const totalServices = useMemo(
     () => phases.reduce((n, p) => n + p.types.reduce((m, t) => m + t.services.length, 0), 0),
     [phases]
@@ -201,7 +205,7 @@ export default function ServicesDropdownPanel({ onClose, standalone = false, ser
               ? type.services
               : type.services.filter((s) => s.name.toLowerCase().includes(q)),
           }))
-          .filter((type) => type.services.length > 0),
+          .filter((type) => type.services.length > 0 || type.title.toLowerCase().includes(q)),
       }))
       .filter((phase) => phase.types.length > 0);
   }, [phases, q]);

@@ -14,7 +14,7 @@ import {
 
 type JobStatus = "pending" | "in_progress" | "completed" | "on_hold";
 type InvoiceStatus = "draft" | "submitted" | "approved" | "returned";
-type Action = "invoice_returned" | "confirm_payment" | "invoice_needed" | "not_started" | null;
+type Action = "respond" | "invoice_returned" | "confirm_payment" | "invoice_needed" | "not_started" | null;
 
 type JobRow = {
   needs_attention?: boolean;
@@ -58,12 +58,14 @@ const INVOICE_LABEL: Record<InvoiceStatus, string> = {
 const INVOICE_TONE: Record<InvoiceStatus, Tone> = { draft: "gray", submitted: "gold", approved: "green", returned: "red" };
 
 const ACTION_LABEL: Record<string, string> = {
+  respond: "Accept or decline",
   invoice_returned: "Invoice returned",
   confirm_payment: "Confirm payment",
   invoice_needed: "Invoice needed",
   not_started: "New job",
 };
 const ACTION_TONE: Record<string, Tone> = {
+  respond: "red",
   invoice_returned: "red",
   confirm_payment: "gold",
   invoice_needed: "gold",
@@ -99,7 +101,7 @@ function formatDate(value: string | null): string {
 // the toolbar needs. Search, filter, sort and paging all happen on the server.
 type Pagination = { current_page: number; last_page: number; per_page: number; total: number; from: number; to: number };
 type Filters = { q: string; status: Filter; sort: Sort };
-type Stats = { total: number; in_progress: number; needs_attention: number; completed: number };
+type Stats = { total: number; in_progress: number; needs_attention: number; completed: number; to_respond?: number };
 
 const LIST_URL = "/admin/my-jobs";
 const SEARCH_DELAY_MS = 300;
@@ -184,7 +186,7 @@ function JobRowItem({ j }: { j: JobRow }) {
     <Link
       href={j.url}
       title={j.attention_reason ?? undefined}
-      className={`group block rounded-2xl border border-[#0A1F1C]/8 bg-white p-3.5 transition hover:border-[#0A1F1C]/20 hover:shadow-sm md:p-4 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_auto] lg:items-center lg:gap-5 lg:rounded-xl lg:px-5 lg:py-3.5 ${j.needs_attention ? "border-[#B3401F]/30! hover:border-[#B3401F]/30! shadow-[inset_4px_0_0_#B3401F]" : ""}`}
+      className={`group block rounded-2xl border ${j.action === "respond" ? "border-[#C9A227] ring-1 ring-[#C9A227]/40" : "border-[#0A1F1C]/8"} bg-white p-3.5 transition hover:border-[#0A1F1C]/20 hover:shadow-sm md:p-4 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_auto] lg:items-center lg:gap-5 lg:rounded-xl lg:px-5 lg:py-3.5 ${j.needs_attention ? "border-[#B3401F]/30! hover:border-[#B3401F]/30! shadow-[inset_4px_0_0_#B3401F]" : ""}`}
     >
       {/* Reference + date */}
       <div className="flex items-start justify-between gap-3 lg:block">
@@ -231,7 +233,7 @@ export default function VendorJobs({
   pagination = { current_page: 1, last_page: 1, per_page: 15, total: 0, from: 0, to: 0 },
   filters = { q: "", status: "all", sort: "newest" },
   counts = { all: 0 },
-  stats = { total: 0, in_progress: 0, needs_attention: 0, completed: 0 },
+  stats = { total: 0, in_progress: 0, needs_attention: 0, completed: 0, to_respond: 0 },
 }: {
   jobs?: JobRow[];
   pagination?: Pagination;
@@ -281,6 +283,26 @@ export default function VendorJobs({
           Work assigned to you. Open a job to update its status, upload files, write a report and submit your invoice.
         </p>
       </div>
+
+      {/* Jobs waiting for the vendor's accept / decline */}
+      {(stats.to_respond ?? 0) > 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#C9A227] bg-[#FBF3E1] p-3.5 text-[#8A6D1D] md:mb-5 md:p-4">
+          <div>
+            <div className="text-[14px] font-semibold">
+              {stats.to_respond === 1 ? "1 job is waiting for your response" : `${stats.to_respond} jobs are waiting for your response`}
+            </div>
+            <p className="mt-0.5 text-[12.5px]">Open each one marked “Accept or decline” and choose Accept or Decline. You can't start work until you accept.</p>
+          </div>
+          {filter !== "all" || filters.sort !== "action" ? (
+            <button
+              onClick={() => visit({ status: "all", sort: "action" })}
+              className="rounded-lg bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white"
+            >
+              Show them first
+            </button>
+          ) : null}
+        </div>
+      )}
 
       {/* Summary */}
       <div className="mb-4 grid grid-cols-2 gap-2.5 md:mb-5 md:gap-4 lg:grid-cols-4">

@@ -49,16 +49,36 @@ export const GROUP_ICONS = {
 
 const DEFAULT_PHASE_ACCENT = "#373461";
 
+// Shown after START / OPERATE / GROW (and any admin-made category) for
+// service types that have no primary category — see buildPhases().
+const FALLBACK_PHASE = {
+  id: "additional-services",
+  slug: "additional-services",
+  name: "Additional services",
+  tagline: "More ways we can help your business",
+  description: "Other services offered by DASformation.",
+  accent: DEFAULT_PHASE_ACCENT,
+  sort_order: 9999,
+  is_active: true,
+};
+
 /**
  * Turns the flat shared `services` list into
  *   [{ id, label, tagline, description, accent, icon,
  *      types: [{ id, title, icon, services: [{ id, name, slug, price }] }] }]
  * ordered by each table's sort_order (services by group_sort_order).
  * Services with no group, or whose phase/group is inactive, are skipped —
- * they stay orderable from /services, just not in the nav dropdown.
+ * they stay orderable from /services, just not in the nav dropdown. The one
+ * exception: a service whose TYPE has no category at all is listed under
+ * "Additional services" instead of vanishing.
  * `price` is the live Service.price (null = quote-only).
+ *
+ * `emptyTypes` (shared `navTypes`) are active service types that sit under an
+ * active primary category but have no services yet. They get an entry too, so
+ * a type shows in the menu the moment it is created, and its services appear
+ * under it as they are added.
  */
-export function buildPhases(services = []) {
+export function buildPhases(services = [], emptyTypes = []) {
   const phases = new Map(); // phase id -> phase
   const groups = new Map(); // "g<group id>" | "t<type id>" -> accordion entry
 
@@ -100,6 +120,15 @@ export function buildPhases(services = []) {
       key = "t" + type.id;
       phase = typePhase;
       entry = { id: "type-" + type.slug, title: type.name, icon: GROUP_ICONS[type.slug] ?? FileText, sortOrder: 1000 + (type.sort_order ?? 0) };
+    } else if (!group && type && !type.service_phase_id && !typePhase) {
+      // The admin created this service type without picking a primary
+      // category (the field is optional), so it has nowhere to be listed.
+      // Rather than silently dropping its services from the menu, gather
+      // them under a catch-all "Additional services" column. Choosing a
+      // category on the type (Admin > Service Types) moves it out again.
+      key = "t" + type.id;
+      phase = FALLBACK_PHASE;
+      entry = { id: "type-" + type.slug, title: type.name, icon: GROUP_ICONS[type.slug] ?? FileText, sortOrder: 1000 + (type.sort_order ?? 0) };
     } else {
       return;
     }
@@ -119,6 +148,24 @@ export function buildPhases(services = []) {
       price: service.price,
       order: service.group_sort_order ?? 0,
     });
+  });
+
+  emptyTypes.forEach((type) => {
+    const phase = type.service_phase;
+    if (!phase || !phase.is_active) return;
+
+    const key = "t" + type.id;
+    if (groups.has(key)) return;
+
+    const created = {
+      id: "type-" + type.slug,
+      title: type.name,
+      icon: GROUP_ICONS[type.slug] ?? FileText,
+      sortOrder: 1000 + (type.sort_order ?? 0),
+      services: [],
+    };
+    groups.set(key, created);
+    ensurePhase(phase).types.push(created);
   });
 
   return [...phases.values()]

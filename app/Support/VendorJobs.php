@@ -154,6 +154,7 @@ class VendorJobs
             'total' => $rows->count(),
             'in_progress' => $rows->where('status', 'in_progress')->count(),
             'needs_attention' => $rows->filter(fn (array $r) => $r['action'] !== null)->count(),
+            'to_respond' => $rows->where('action', 'respond')->count(),
             'completed' => $rows->where('status', 'completed')->count(),
         ];
 

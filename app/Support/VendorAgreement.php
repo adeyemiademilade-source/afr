@@ -2,23 +2,70 @@
 
 namespace App\Support;
 
+use App\Models\VendorAgreementVersion;
+use Illuminate\Support\Facades\Cache;
+use Throwable;
+
 /**
  * The partnership agreement a vendor accepts at step 3 of onboarding
  * (service standards, commercial terms, confidentiality, partnership).
  *
- * DRAFT WORDING — have it reviewed by counsel before go-live. Bump VERSION
- * whenever the text changes in a way vendors should re-accept: vendors store
- * the version they accepted (vendors.agreement_version), and
- * Vendor::agreementIsOutdated() flags anyone on an older one.
+ * The wording is edited by an admin under Admin > Vendors > Partnership
+ * agreement and stored in vendor_agreement_versions: the newest row is the
+ * agreement in force. Vendors store the version string they accepted
+ * (vendors.agreement_version); Vendor::agreementIsOutdated() flags anyone
+ * whose version differs from the current one, which is how "publish as a new
+ * version" makes every vendor accept the changes again.
+ *
+ * DEFAULT_* is only a fallback for an install that has not run the migration
+ * that seeds the table.
+ *
+ * DRAFT WORDING — have it reviewed by counsel before go-live.
  */
 class VendorAgreement
 {
-    public const VERSION = '2026-11-v1';
+    public const DEFAULT_VERSION = '2026-11-v1';
+
+    private const CACHE_KEY = 'vendor-agreement:current:v1';
+
+    /** The agreement in force: ['version' => string, 'clauses' => array<int, array{title: string, body: string}>]. */
+    public static function current(): array
+    {
+        try {
+            return Cache::remember(self::CACHE_KEY, 3600, function () {
+                $row = VendorAgreementVersion::query()->latest('id')->first();
+
+                return $row
+                    ? ['version' => $row->version, 'clauses' => $row->clauses]
+                    : ['version' => self::DEFAULT_VERSION, 'clauses' => self::defaultClauses()];
+            });
+        } catch (Throwable) {
+            return ['version' => self::DEFAULT_VERSION, 'clauses' => self::defaultClauses()];
+        }
+    }
+
+    public static function version(): string
+    {
+        return self::current()['version'];
+    }
 
     /**
      * @return array<int, array{title: string, body: string}>
      */
     public static function clauses(): array
+    {
+        return self::current()['clauses'];
+    }
+
+    public static function flush(): void
+    {
+        Cache::forget(self::CACHE_KEY);
+    }
+
+    /**
+     * @return array<int, array{title: string, body: string}>
+     */
+    public static function defaultClauses(): array
     {
         return [
             [

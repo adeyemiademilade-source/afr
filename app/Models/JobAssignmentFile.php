@@ -15,11 +15,18 @@ class JobAssignmentFile extends Model
         'mime_type',
         'size_bytes',
         'title',
+        'document_id',
     ];
 
     public function jobAssignment(): BelongsTo
     {
         return $this->belongsTo(JobAssignment::class);
+    }
+
+    /** The order document this upload was published as (see VendorDeliverables). */
+    public function document(): BelongsTo
+    {
+        return $this->belongsTo(Document::class);
     }
 
     public function uploadedBy(): BelongsTo

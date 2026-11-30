@@ -94,7 +94,7 @@ export default function ResetPassword({ token, email, page, sections }: Props) {
                             data-test="reset-password-button"
                         >
                             {processing && <Spinner />}
-                            {form.submit_label}
+                            <span>{form.submit_label}</span>
                         </Button>
                     </div>
                 )}

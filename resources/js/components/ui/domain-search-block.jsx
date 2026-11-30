@@ -248,8 +248,8 @@ export default function DomainSearchBlock({ content = {} }) {
                     <div className="mt-4 flex items-start gap-2 rounded-xl border border-[#D4A954]/25 bg-[#D4A954]/10 p-3.5">
                       <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-[#D4A954]" />
                       <div className="min-w-0 text-[12.5px] text-white/70">
-                        <span className="font-medium text-white">{domainResult.domain}</span>{" "}
-                        {c.availableSuffix}
+                        <span className="font-medium text-white">{domainResult.domain}</span><span>{" "}
+                        {c.availableSuffix}</span>
                         <button
                           type="button"
                           onClick={registerDomain}

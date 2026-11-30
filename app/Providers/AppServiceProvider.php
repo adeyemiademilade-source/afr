@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use App\Support\PasswordPolicy;
@@ -120,6 +121,19 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('portal-upload', $perUser(20)); // document uploads / replacements
         RateLimiter::for('portal-write', $perUser(30));  // comments, answer edits
         RateLimiter::for('portal-order', $perUser(10));  // checkout, intake, orders, payment attempts
+
+        // Mobile API (routes/api_v1.php). General traffic is per token/user;
+        // the unauthenticated entry points are tighter and keyed so one
+        // device can't guess passwords for many accounts or spam emails.
+        RateLimiter::for('api-v1', $perUser(120));
+        RateLimiter::for('api-v1-login', fn (Request $request) => Limit::perMinute(5)
+            ->by(Str::lower((string) $request->input('email')).'|'.$request->ip()));
+        RateLimiter::for('api-v1-register', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
+        RateLimiter::for('api-v1-password', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
+        RateLimiter::for('api-v1-resend', $perUser(3));
+        // Per sign-in challenge; the controller also locks a challenge after 5 wrong codes.
+        RateLimiter::for('api-v1-2fa', fn (Request $request) => Limit::perMinute(10)
+            ->by($request->input('two_factor_token') ? hash('sha256', (string) $request->input('two_factor_token')) : $request->ip()));
     }
 
     /**

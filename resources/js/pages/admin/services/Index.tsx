@@ -1,7 +1,7 @@
 import { Head, router, useForm } from "@inertiajs/react";
 import ResponsiveTable, { RowActions } from "@/components/responsive-table";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Pencil, Archive, Package as PackageIcon, LucideIcon } from "lucide-react";
+import { Pencil, Archive, RotateCcw, Trash2, Package as PackageIcon, LucideIcon } from "lucide-react";
 import * as Icons from "lucide-react";
 import Modal from "@/components/admin/modal";
 import Pagination from "@/components/admin/pagination";
@@ -61,6 +61,7 @@ interface Service {
   service_group_id: number | null;
   service_group?: { id: number; name: string; is_active: boolean; service_phase?: { name: string; is_active: boolean } | null } | null;
   packages_count: number;
+  deleted_at?: string | null;
 }
 
 interface Paginated<T> {
@@ -85,7 +86,7 @@ interface IndexProps {
   services: Paginated<Service>;
   serviceTypes: ServiceType[];
   serviceGroups: ServiceGroup[];
-  filters: { search?: string; service_type_id?: string; service_group_id?: string };
+  filters: { search?: string; service_type_id?: string; service_group_id?: string; with_trashed?: string | boolean };
   analytics: Analytics;
 }
 
@@ -118,22 +119,37 @@ function dropdownPath(s: Service): string | null {
   return null;
 }
 
-/** Select options for "Services dropdown group", grouped by phase like the dropdown's columns. */
-function GroupOptions({ groups }: { groups: ServiceGroup[] }) {
-  const byPhase = new Map<string, ServiceGroup[]>();
-  groups.forEach((g) => {
-    const key = g.phase ?? "No phase";
-    byPhase.set(key, [...(byPhase.get(key) ?? []), g]);
-  });
+/**
+ * Select options for "Services dropdown group", grouped by primary category
+ * like the dropdown's columns. Each category lists its nav groups AND the
+ * service types created under it ("Name — service type"), so a service type
+ * added in Admin > Service Types can be picked here straight away: choosing
+ * one files the service under that type's entry in the menu (see
+ * applyPlacement). Types with no category fall under "Additional services".
+ */
+function GroupOptions({ groups, types }: { groups: ServiceGroup[]; types: ServiceType[] }) {
+  const byPhase = new Map<string, { groups: ServiceGroup[]; types: ServiceType[] }>();
+  const bucket = (key: string) => {
+    if (!byPhase.has(key)) byPhase.set(key, { groups: [], types: [] });
+    return byPhase.get(key)!;
+  };
+  groups.forEach((g) => bucket(g.phase ?? "No phase").groups.push(g));
+  types.forEach((t) => bucket(t.service_phase?.name ?? "Additional services").types.push(t));
+
   return (
     <>
-      <option value="">Not in the dropdown</option>
+      <option value="">No placement (no service type)</option>
       {[...byPhase.entries()].map(([phase, list]) => (
         <optgroup key={phase} label={phase}>
-          {list.map((g) => (
-            <option key={g.id} value={g.id}>
+          {list.groups.map((g) => (
+            <option key={"g" + g.id} value={"g:" + g.id}>
               {g.name}
               {!g.is_active ? " (inactive)" : ""}
+            </option>
+          ))}
+          {list.types.map((t) => (
+            <option key={"t" + t.id} value={"t:" + t.id}>
+              {t.name} — service type
             </option>
           ))}
         </optgroup>
@@ -142,8 +158,27 @@ function GroupOptions({ groups }: { groups: ServiceGroup[] }) {
   );
 }
 
+/** What the placement select shows: the chosen group, else the service type the service is listed by. */
+function placementValue(data: { service_group_id: number | string; service_type_id: number | string }): string {
+  if (data.service_group_id !== "" && data.service_group_id != null) return "g:" + data.service_group_id;
+  if (data.service_type_id !== "" && data.service_type_id != null) return "t:" + data.service_type_id;
+  return "";
+}
+
+/** A group sets service_group_id; a service type sets service_type_id and clears the group (it is then listed by its type). */
+function applyPlacement(form: { setData: (key: any, value: any) => void }, value: string) {
+  if (value.startsWith("g:")) {
+    form.setData("service_group_id", value.slice(2));
+  } else if (value.startsWith("t:")) {
+    form.setData("service_type_id", value.slice(2));
+    form.setData("service_group_id", "");
+  } else {
+    form.setData("service_group_id", "");
+  }
+}
+
 const GROUP_HELP =
-  "The group the header Services dropdown lists this service under (only active services are shown there). Choose \"Not in the dropdown\" to keep it out of that tree.";
+  "Where the header Services dropdown lists this service (only active services are shown there). Pick a group, or a service type to list it under that type — new service types appear here as soon as they are created.";
 
 /** Text input for a lucide-react icon name, with a live resolved preview. */
 function IconField({
@@ -411,6 +446,7 @@ export default function Index({ services, serviceTypes, serviceGroups, filters, 
   const [search, setSearch] = useState(filters.search ?? "");
   const [searching, setSearching] = useState(false);
   const mounted = useRef(false);
+  const showArchived = !!filters.with_trashed && filters.with_trashed !== "0";
   // Latest filters, so a debounced search never fires with stale type/group values.
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
@@ -478,19 +514,34 @@ export default function Index({ services, serviceTypes, serviceGroups, filters, 
     });
   }
 
+  function restore(service: Service) {
+    router.patch(route("admin.services.restore", service.id), {}, { preserveScroll: true });
+  }
+
+  function destroyForever(service: Service) {
+    if (
+      confirm(
+        `Permanently delete ${service.name}? This cannot be undone. It is also removed from any package that includes it.`
+      )
+    ) {
+      router.delete(route("admin.services.force-delete", service.id), { preserveScroll: true });
+    }
+  }
+
   function destroy(service: Service) {
     if (confirm(`Archive ${service.name}? Packages that include it keep the reference.`)) {
       router.delete(route("admin.services.destroy", service.id), { preserveScroll: true });
     }
   }
 
-  function applyFilters(next: Partial<{ search: string; service_type_id: string; service_group_id: string }>) {
+  function applyFilters(next: Partial<{ search: string; service_type_id: string; service_group_id: string; with_trashed: string }>) {
     router.get(
       route("admin.services.index"),
       {
         search: filtersRef.current.search ?? "",
         service_type_id: filtersRef.current.service_type_id ?? "",
         service_group_id: filtersRef.current.service_group_id ?? "",
+        with_trashed: showArchived ? "1" : "",
         ...next,
       },
       {
@@ -584,6 +635,14 @@ export default function Index({ services, serviceTypes, serviceGroups, filters, 
               </option>
             ))}
           </select>
+          <label className="flex items-center gap-1.5 text-[12.5px] text-[#0A1F1C]/70 md:text-[13px]">
+            <input
+              type="checkbox"
+              checked={showArchived}
+              onChange={(e) => applyFilters({ with_trashed: e.target.checked ? "1" : "" })}
+            />
+            Show archived
+          </label>
         </div>
 
         <div className="flex items-center gap-2">
@@ -645,16 +704,23 @@ export default function Index({ services, serviceTypes, serviceGroups, filters, 
                         s.is_active ? "bg-[#EAE9F4] text-[#373461]" : "bg-[#F1F1EF] text-[#0A1F1C]/40"
                       }`}
                     >
-                      {s.is_active ? "Active" : "Inactive"}
+                      {s.deleted_at ? "Archived" : s.is_active ? "Active" : "Inactive"}
                     </span>
                   </td>
                   <td data-cell="actions" className="px-4 py-3 text-right">
                     <RowActions
                       label={`Actions for ${s.name}`}
-                      actions={[
-                        { label: "Edit service", icon: <Pencil size={16} />, onClick: () => openEdit(s) },
-                        { label: "Archive service", icon: <Archive size={16} />, tone: "danger", onClick: () => destroy(s) },
-                      ]}
+                      actions={
+                        s.deleted_at
+                          ? [
+                              { label: "Restore service", icon: <RotateCcw size={16} />, onClick: () => restore(s) },
+                              { label: "Delete permanently", icon: <Trash2 size={16} />, tone: "danger", onClick: () => destroyForever(s) },
+                            ]
+                          : [
+                              { label: "Edit service", icon: <Pencil size={16} />, onClick: () => openEdit(s) },
+                              { label: "Archive service", icon: <Archive size={16} />, tone: "danger", onClick: () => destroy(s) },
+                            ]
+                      }
                     />
                   </td>
                 </tr>
@@ -686,11 +752,11 @@ export default function Index({ services, serviceTypes, serviceGroups, filters, 
               <FloatingSelect
                 id="create-service-group"
                 label="Services dropdown group"
-                value={createForm.data.service_group_id}
-                onChange={(e) => createForm.setData("service_group_id", e.target.value)}
+                value={placementValue(createForm.data)}
+                onChange={(e) => applyPlacement(createForm, e.target.value)}
                 error={createForm.errors.service_group_id}
               >
-                <GroupOptions groups={serviceGroups} />
+                <GroupOptions groups={serviceGroups} types={serviceTypes} />
               </FloatingSelect>
               <p className="mt-1 text-[12px] text-[#0A1F1C]/40">{GROUP_HELP}</p>
             </div>
@@ -792,11 +858,11 @@ export default function Index({ services, serviceTypes, serviceGroups, filters, 
               <FloatingSelect
                 id="edit-service-group"
                 label="Services dropdown group"
-                value={editForm.data.service_group_id}
-                onChange={(e) => editForm.setData("service_group_id", e.target.value)}
+                value={placementValue(editForm.data)}
+                onChange={(e) => applyPlacement(editForm, e.target.value)}
                 error={editForm.errors.service_group_id}
               >
-                <GroupOptions groups={serviceGroups} />
+                <GroupOptions groups={serviceGroups} types={serviceTypes} />
               </FloatingSelect>
               <p className="mt-1 text-[12px] text-[#0A1F1C]/40">{GROUP_HELP}</p>
             </div>

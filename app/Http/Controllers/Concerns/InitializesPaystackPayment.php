@@ -44,10 +44,13 @@ trait InitializesPaystackPayment
      *         because the point is to take a further, separate payment;
      *         the caller is responsible for having checked the payable is
      *         in a state that may take one.
+     * @param  string  $paymentType  Payment::type — 'full' normally; 'balance'
+     *         for what is left on an order that was already part-paid (the
+     *         invoice page, Client\InvoicePageController).
      * @param  array<string, mixed>  $meta  Stored on the Payment row
      *         (Payment::markSuccessful() reads addon_service_ids from it).
      */
-    protected function initializePaystackPayment(Request $request, $payable, string $type, ?float $amount = null, array $meta = []): Response
+    protected function initializePaystackPayment(Request $request, $payable, string $type, ?float $amount = null, array $meta = [], string $paymentType = 'full'): Response
     {
         abort_unless(array_key_exists($type, Payment::PAYABLE_TYPES), 404);
 
@@ -106,7 +109,7 @@ trait InitializesPaystackPayment
             'payable_type' => get_class($payable),
             'payable_id' => $payable->id,
             ...Payment::chargeColumns($charges),
-            'type' => 'full',
+            'type' => $paymentType,
             'provider' => 'paystack',
             'status' => 'pending',
             'transaction_ref' => $transactionRef,

@@ -161,7 +161,7 @@ export function SecondaryNav({
                                 {item.icon && (
                                     <item.icon className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
                                 )}
-                                {item.title}
+                                <span>{item.title}</span>
                                 <NavCounts href={item.href} />
                             </Link>
                         </Button>

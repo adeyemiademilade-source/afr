@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Head, Link, router, useForm } from "@inertiajs/react";
 import { route } from "ziggy-js";
 
@@ -136,6 +136,41 @@ export default function VendorJobShow({ job }: { job: Job }) {
   const [notesDraft, setNotesDraft] = useState(job.progress_notes ?? "");
 
   const uploadForm = useForm<{ title: string; file: File | null }>({ title: "", file: null });
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  // The server refuses uploads until the assignment is accepted (and after it is
+  // declined) — say so up front instead of leaving a button that silently fails.
+  const workLocked = job.acceptance_status === "pending" || job.acceptance_status === "declined";
+  const uploadLocked = workLocked;
+  const UPLOAD_EXTENSIONS = ["pdf", "doc", "docx", "xls", "xlsx", "jpg", "jpeg", "png", "zip"];
+  const UPLOAD_MAX_MB = 20;
+
+  function clearFileInput() {
+    // The input is uncontrolled: resetting form state alone leaves the old
+    // filename showing, and re-picking that same file would not fire onChange.
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  function chooseFile(file: File | null) {
+    uploadForm.clearErrors("file");
+    if (!file) {
+      uploadForm.setData("file", null);
+      return;
+    }
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+    if (!UPLOAD_EXTENSIONS.includes(ext)) {
+      uploadForm.setData("file", null);
+      uploadForm.setError("file", `That file type isn't allowed. Use: ${UPLOAD_EXTENSIONS.join(", ")}.`);
+      clearFileInput();
+      return;
+    }
+    if (file.size > UPLOAD_MAX_MB * 1024 * 1024) {
+      uploadForm.setData("file", null);
+      uploadForm.setError("file", `That file is larger than ${UPLOAD_MAX_MB} MB.`);
+      clearFileInput();
+      return;
+    }
+    uploadForm.setData("file", file);
+  }
   const reportForm = useForm({ content: "" });
   const quoteForm = useForm<{ lines: QuoteLine[]; quote_notes: string }>({
     lines:
@@ -184,7 +219,10 @@ export default function VendorJobShow({ job }: { job: Job }) {
     uploadForm.post(route("admin.vendor.jobs.files.store", job.id), {
       forceFormData: true,
       preserveScroll: true,
-      onSuccess: () => uploadForm.reset(),
+      onSuccess: () => {
+        uploadForm.reset();
+        clearFileInput();
+      },
     });
   }
 
@@ -236,10 +274,12 @@ export default function VendorJobShow({ job }: { job: Job }) {
       </Link>
 
       {job.acceptance_status === "pending" && (
-        <div className="mb-5 rounded-2xl border border-[#C9A227]/40 bg-[#FBF3E1] p-4 text-[#8A6D1D]">
-          <div className="text-[14px] font-semibold">New assignment — please respond</div>
-          <p className="mt-1 text-[12.5px]">
-            Confirm you're available and accept the scope{job.due_at ? " and delivery date" : ""} below. You can start work once you accept.
+        <div className="mb-5 rounded-2xl border-2 border-[#C9A227] bg-[#FBF3E1] p-4 text-[#8A6D1D] shadow-sm md:p-5">
+          <div className="text-[11px] font-bold uppercase tracking-wide text-[#B3401F]">Action required</div>
+          <div className="mt-0.5 text-[15px] font-semibold md:text-[16px]">Accept or decline this job</div>
+          <p className="mt-1 text-[12.5px] md:text-[13px]">
+            Check the scope{job.due_at ? " and delivery date" : ""} below, then choose <strong>Accept job</strong> if you can do it, or{" "}
+            <strong>Decline job</strong> if you can't. Status updates, files, reports and your invoice stay locked until you accept.
           </p>
           <dl className="mt-2 space-y-1 text-[13px]">
             <div>
@@ -279,16 +319,20 @@ export default function VendorJobShow({ job }: { job: Job }) {
               </div>
             </div>
           ) : (
-            <div className="mt-3 flex gap-2">
+            <div className="mt-4 flex flex-wrap gap-2">
               <button
                 disabled={respondForm.processing}
                 onClick={() => respond("accepted")}
-                className="rounded-lg bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50"
+                className="rounded-lg bg-[#0B6E4F] px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
               >
-                Accept assignment
+                {respondForm.processing ? "Saving…" : "Accept job"}
               </button>
-              <button onClick={() => setDeclining(true)} className="rounded-lg border border-[#B3401F] px-3 py-1.5 text-[12.5px] font-semibold text-[#B3401F]">
-                Decline
+              <button
+                disabled={respondForm.processing}
+                onClick={() => setDeclining(true)}
+                className="rounded-lg border border-[#B3401F] bg-white px-4 py-2 text-[13px] font-semibold text-[#B3401F] disabled:opacity-50"
+              >
+                Decline job
               </button>
             </div>
           )}
@@ -381,7 +425,7 @@ export default function VendorJobShow({ job }: { job: Job }) {
               <button
                 key={status}
                 onClick={() => updateStatus(status)}
-                disabled={job.status === status}
+                disabled={workLocked || job.status === status}
                 className={`rounded-lg px-3 py-1.5 text-[12.5px] font-medium ${
                   job.status === status
                     ? "cursor-default bg-[#0A1F1C]/5 text-[#0A1F1C]/30"
@@ -398,21 +442,38 @@ export default function VendorJobShow({ job }: { job: Job }) {
       <div className="mt-4 grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-2">
         {/* Deliverable files */}
         <SectionCard title="Upload files">
+          {uploadLocked && (
+            <p className="mb-2 rounded-lg bg-[#FBF3E1] px-3 py-2 text-[12.5px] text-[#8A6D1D]">
+              {job.acceptance_status === "declined"
+                ? "You declined this assignment, so files can't be uploaded."
+                : "Accept this assignment (see the banner above) to start uploading files."}
+            </p>
+          )}
           <form onSubmit={submitFile} className="space-y-2">
             <input
               type="text"
               placeholder="File label (optional) — e.g. Signed survey report"
               value={uploadForm.data.title}
               onChange={(e) => uploadForm.setData("title", e.target.value)}
-              className="w-full rounded-lg border border-[#0A1F1C]/15 px-2.5 py-1.5 text-[12.5px] md:px-3 md:py-2 md:text-[13.5px]"
+              disabled={uploadLocked}
+              className="w-full rounded-lg border border-[#0A1F1C]/15 px-2.5 py-1.5 text-[12.5px] disabled:opacity-50 md:px-3 md:py-2 md:text-[13.5px]"
             />
+            {uploadForm.errors.title && <p className="text-[12px] text-[#B3401F]">{uploadForm.errors.title}</p>}
             <input
+              ref={fileInputRef}
               type="file"
-              onChange={(e) => uploadForm.setData("file", e.target.files?.[0] ?? null)}
-              className="w-full text-[13px]"
+              accept={UPLOAD_EXTENSIONS.map((x) => `.${x}`).join(",")}
+              onChange={(e) => chooseFile(e.target.files?.[0] ?? null)}
+              disabled={uploadLocked}
+              className="w-full text-[13px] disabled:opacity-50"
             />
+            <p className="text-[11.5px] text-[#0A1F1C]/45">
+              PDF, Word, Excel, JPG, PNG or ZIP — up to {UPLOAD_MAX_MB} MB.
+            </p>
+            {uploadForm.errors.file && <p className="text-[12px] text-[#B3401F]">{uploadForm.errors.file}</p>}
             <button
-              disabled={uploadForm.processing || !uploadForm.data.file}
+              type="submit"
+              disabled={uploadLocked || uploadForm.processing || !uploadForm.data.file}
               className="rounded-lg bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50"
             >
               {uploadForm.processing ? "Uploading…" : "Upload"}
@@ -449,7 +510,7 @@ export default function VendorJobShow({ job }: { job: Job }) {
               rows={3}
             />
             <button
-              disabled={reportForm.processing || !reportForm.data.content.trim()}
+              disabled={workLocked || reportForm.processing || !reportForm.data.content.trim()}
               className="rounded-lg bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50"
             >
               {reportForm.processing ? "Submitting…" : "Submit report"}
@@ -548,7 +609,7 @@ export default function VendorJobShow({ job }: { job: Job }) {
               />
 
               <button
-                disabled={quoteForm.processing || quoteForm.data.lines.every((l) => !l.description || !l.price)}
+                disabled={workLocked || quoteForm.processing || quoteForm.data.lines.every((l) => !l.description || !l.price)}
                 className="rounded-lg bg-[#373461] px-3 py-1.5 text-[12.5px] font-semibold text-white md:px-4 md:py-2 md:text-[13.5px] disabled:opacity-50"
               >
                 {quoteForm.processing ? "Submitting…" : job.quoted_at ? "Resubmit invoice" : "Submit invoice"}

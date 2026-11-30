@@ -5,9 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ServiceType;
 use App\Models\Vendor;
-use App\Models\VendorCategory;
 use App\Models\VendorDocument;
-use App\Models\VendorType;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -129,10 +127,6 @@ class VendorProfileController extends Controller
                 'name' => $d->original_filename,
                 'uploaded_at' => $d->created_at,
             ])->values(),
-            // Picklists for the category & service type selects — see
-            // VendorCategorySeeder/VendorTypeSeeder.
-            'vendorCategories' => VendorCategory::where('is_active', true)->orderBy('sort_order')->pluck('name'),
-            'vendorTypes' => VendorType::where('is_active', true)->orderBy('sort_order')->pluck('name'),
         ]);
     }
 

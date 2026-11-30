@@ -159,7 +159,7 @@ function ExtensionPickerInner({
                     }
                 >
                     {checking ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
-                    {copy.checkLabel}
+                    <span>{copy.checkLabel}</span>
                 </button>
             </form>
 

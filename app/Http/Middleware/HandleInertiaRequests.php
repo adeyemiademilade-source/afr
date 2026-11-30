@@ -91,6 +91,9 @@ class HandleInertiaRequests extends Middleware
             ...($request->routeIs('admin.*') ? [] : [
                 'packages' => fn () => \App\Support\SharedCatalog::packages(),
                 'services' => fn () => \App\Support\SharedCatalog::services(),
+                // Types with no services yet — listed in the header Services
+                // dropdown under their primary category (buildPhases).
+                'navTypes' => fn () => \App\Support\SharedCatalog::navTypes(),
                 // Session cart — see App\Support\SessionCart / resources/js/lib/cart.js.
                 'cart' => fn () => \App\Support\SessionCart::get(),
                 // Feeds header-3.jsx (the utility stripe + nav mega-menu),

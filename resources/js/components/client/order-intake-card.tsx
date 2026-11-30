@@ -183,7 +183,7 @@ export default function OrderIntakeCard({
             ) : (
               <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
             )}
-            {saving ? "Saving…" : "Save changes"}
+            <span>{saving ? "Saving…" : "Save changes"}</span>
           </button>
           <button
             type="button"

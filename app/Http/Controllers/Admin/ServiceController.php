@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Service;
 use App\Models\ServiceGroup;
+use App\Models\ServiceOrder;
 use App\Models\ServiceType;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -55,9 +58,14 @@ class ServiceController extends Controller
             'services' => $services,
             // Closures: a live-search partial reload (`only: services, filters`)
             // then skips these instead of recomputing them on every keystroke.
-            'serviceTypes' => fn () => ServiceType::where('is_active', true)->orderBy('name')->get(['id', 'name', 'intake_schema']),
+            // servicePhase = the primary category, so the "Services dropdown
+            // group" select can list each type under it (see GroupOptions).
+            'serviceTypes' => fn () => ServiceType::where('is_active', true)
+                ->with('servicePhase:id,name,is_active')
+                ->orderBy('name')
+                ->get(['id', 'name', 'intake_schema', 'service_phase_id']),
             'serviceGroups' => fn () => $this->groupOptions(),
-            'filters' => $request->only(['search', 'service_type_id', 'service_group_id']),
+            'filters' => $request->only(['search', 'service_type_id', 'service_group_id', 'with_trashed']),
             'analytics' => fn () => $this->analytics(),
         ]);
     }
@@ -234,6 +242,40 @@ class ServiceController extends Controller
         return back();
     }
 
+    /**
+     * Permanently delete an ARCHIVED service (the Archive action only
+     * soft-deletes). Refused while any order was ever placed for it —
+     * service_orders.service_id is a restrict FK and order history must
+     * keep pointing at a real service — so those stay archived instead.
+     * Package links (package_service) are removed with it; quote
+     * snapshots are plain JSON and are unaffected.
+     */
+    public function forceDelete(int $service): RedirectResponse
+    {
+        $service = Service::withTrashed()->findOrFail($service);
+
+        if (! $service->trashed()) {
+            return back()->with('error', 'Archive this service first, then delete it permanently.');
+        }
+
+        if (ServiceOrder::withTrashed()->where('service_id', $service->id)->exists()) {
+            return back()->with('error', "{$service->name} has client orders, so it can't be deleted permanently. Leave it archived to keep the order history intact.");
+        }
+
+        try {
+            DB::transaction(function () use ($service) {
+                $service->packages()->detach();
+                $service->forceDelete();
+            });
+        } catch (QueryException $e) {
+            report($e);
+
+            return back()->with('error', "{$service->name} is still used elsewhere and can't be deleted permanently.");
+        }
+
+        return back()->with('status', 'Service deleted permanently.');
+    }
+
     public function toggleActive(Service $service): RedirectResponse
     {
         $service->update(['is_active' => ! $service->is_active]);
@@ -265,11 +307,21 @@ class ServiceController extends Controller
         };
     }
 
+    /**
+     * Next free SVC-### reference. Starts from the highest id + 1, but skips
+     * any reference already taken (including soft-deleted rows) — services
+     * created by migrations/imports can hold references that no longer line
+     * up with their ids, which made services.reference collide on insert.
+     */
     private function nextReference(): string
     {
-        $last = Service::withTrashed()->max('id') ?? 0;
+        $next = (int) (Service::withTrashed()->max('id') ?? 0) + 1;
 
-        return sprintf('SVC-%03d', $last + 1);
+        do {
+            $reference = sprintf('SVC-%03d', $next++);
+        } while (Service::withTrashed()->where('reference', $reference)->exists());
+
+        return $reference;
     }
 
     /**

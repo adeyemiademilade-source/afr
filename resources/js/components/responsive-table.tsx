@@ -150,7 +150,7 @@ function MenuItem({ action, plain = false }: { action: RowAction; plain?: boolea
       <DropdownMenuSub>
         <DropdownMenuSubTrigger className={ITEM_CLASS}>
           {!plain && <MenuIcon action={action} />}
-          {action.label}
+          <span>{action.label}</span>
         </DropdownMenuSubTrigger>
         <DropdownMenuSubContent className="min-w-40">
           {action.children
@@ -168,7 +168,7 @@ function MenuItem({ action, plain = false }: { action: RowAction; plain?: boolea
       <DropdownMenuItem asChild variant={variant} disabled={action.disabled} className={ITEM_CLASS}>
         <Link href={action.href}>
           {!plain && <MenuIcon action={action} />}
-          {action.label}
+          <span>{action.label}</span>
         </Link>
       </DropdownMenuItem>
     );
@@ -182,7 +182,7 @@ function MenuItem({ action, plain = false }: { action: RowAction; plain?: boolea
       className={ITEM_CLASS}
     >
       {!plain && <MenuIcon action={action} />}
-      {action.label}
+      <span>{action.label}</span>
     </DropdownMenuItem>
   );
 }

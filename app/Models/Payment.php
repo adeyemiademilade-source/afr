@@ -207,7 +207,7 @@ class Payment extends Model
         }
         
         $moduleLabel = match ($this->payable_type) {
-            Engagement::class => 'Business Registration',
+            Engagement::class => $this->payable->package_id === null ? 'Service Bundle' : 'Business Registration',
             ServiceOrder::class => 'Service Order',
             default => 'Order',
         };
@@ -226,6 +226,14 @@ class Payment extends Model
      */
     public function invoiceLines(): array
     {
+        // A bundle edited after this payment keeps the itemisation it was paid
+        // against (saved by ClientBillingController::updateBundle).
+        $snapshot = $this->meta['invoice_lines'] ?? null;
+
+        if (is_array($snapshot) && $snapshot !== []) {
+            return $snapshot;
+        }
+
         $single = [[
             'name' => $this->payableLabel(),
             'detail' => null,
@@ -239,7 +247,7 @@ class Payment extends Model
             $orders = $payable->serviceOrders()->with('service')
                 ->where('status', '!=', 'cancelled')->get();
 
-            if ($orders->isNotEmpty() && round((float) $orders->sum('amount'), 2) === round((float) $this->amount, 2)) {
+            if ($orders->isNotEmpty() && round((float) $orders->sum('amount'), 2) === round((float) ($this->subtotal ?? $this->amount), 2)) {
                 return $orders->map(fn (ServiceOrder $o) => [
                     'name' => $o->service?->name ?? 'Service',
                     'detail' => $o->reference,

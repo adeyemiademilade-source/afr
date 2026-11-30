@@ -50,7 +50,9 @@ return [
     |
     */
 
-    'expiration' => null,
+    // Mobile-app tokens last 90 days by default (minutes); each device logs in
+    // again after that. Override with SANCTUM_TOKEN_EXPIRATION; null = never.
+    'expiration' => env('SANCTUM_TOKEN_EXPIRATION', 60 * 24 * 90),
 
     /*
     |--------------------------------------------------------------------------

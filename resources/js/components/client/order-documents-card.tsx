@@ -435,7 +435,7 @@ export function ClientDocumentsCard({
                     ) : (
                       <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
                     )}
-                    {answeringId === r.id ? "Uploading…" : "Upload"}
+                    <span>{answeringId === r.id ? "Uploading…" : "Upload"}</span>
                   </button>
                 )}
               </li>
@@ -517,7 +517,7 @@ export function ClientDocumentsCard({
               ) : (
                 <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
               )}
-              {busy ? "Uploading…" : "Upload"}
+              <span>{busy ? "Uploading…" : "Upload"}</span>
             </button>
             <span className="text-[11.5px] text-[#0A1F1C]/65 md:text-[12.5px]">PDF, JPG or PNG, up to 10 MB.</span>
           </div>

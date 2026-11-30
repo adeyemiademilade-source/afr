@@ -449,7 +449,7 @@ export default function OrderModal({ onClose, initialSnapshot = null }: OrderMod
                   style={{ background: BRAND }}
                 >
                   {checking && <Loader2 size={16} className="animate-spin" />}
-                  I've verified — continue
+                  <span>I've verified — continue</span>
                 </button>
                 <button
                   onClick={resendVerification}
@@ -457,7 +457,7 @@ export default function OrderModal({ onClose, initialSnapshot = null }: OrderMod
                   className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#0A1F1C]/15 py-3.5 text-[15px] font-semibold text-[#0A1F1C] transition hover:bg-[#0A1F1C]/5 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {resending && <Loader2 size={16} className="animate-spin" />}
-                  Resend verification email
+                  <span>Resend verification email</span>
                 </button>
                 <button
                   type="button"

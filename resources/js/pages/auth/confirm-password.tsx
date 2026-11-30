@@ -60,7 +60,7 @@ export default function ConfirmPassword({ page, sections }: Props) {
                                     data-test="confirm-password-button"
                                 >
                                     {processing && <Spinner />}
-                                    {form.submit_label}
+                                    <span>{form.submit_label}</span>
                                 </Button>
                             </div>
                         </div>

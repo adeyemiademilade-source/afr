@@ -184,7 +184,7 @@ class Vendor extends Model
     public function agreementIsOutdated(): bool
     {
         return $this->hasAcceptedAgreement()
-            && ($this->attributes['agreement_version'] ?? null) !== VendorAgreement::VERSION;
+            && ($this->attributes['agreement_version'] ?? null) !== VendorAgreement::version();
     }
 
     /**

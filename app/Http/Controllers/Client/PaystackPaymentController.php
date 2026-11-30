@@ -107,6 +107,14 @@ class PaystackPaymentController extends Controller
      */
     protected function returnRoute(Payment $payment): string
     {
+        // A payment started from the invoice page returns to it (a relative
+        // path stored in the payment's meta when it was created).
+        $returnTo = $payment->meta['return_to'] ?? null;
+
+        if (is_string($returnTo) && str_starts_with($returnTo, '/') && ! str_starts_with($returnTo, '//')) {
+            return url($returnTo);
+        }
+
         return match ($payment->payable_type) {
             Engagement::class => match (true) {
                 // Paid from a quote invoice: straight to My Orders.

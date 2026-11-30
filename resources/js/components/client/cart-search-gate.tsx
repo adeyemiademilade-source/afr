@@ -282,7 +282,7 @@ export default function CartSearchGate({
                                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#0A1F1C]/10 px-3.5 py-2.5">
                                         <span className="flex min-w-0 items-center gap-1.5 break-all text-[14px] font-semibold text-[#0A1F1C]">
                                             <CheckCircle2 size={15} className="shrink-0 text-[#2F7A4D]" />
-                                            {domainResult.name}
+                                            <span>{domainResult.name}</span>
                                             {domainResult.price != null && (
                                                 <span className="ml-1 text-[12.5px] font-medium text-[#0A1F1C]/50">{formatNaira(domainResult.price)}</span>
                                             )}

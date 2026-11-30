@@ -13,3 +13,7 @@ Route::get('/cac/name-search', [CacNameSearchController::class, 'show'])
 
 Route::get('/cac/verify-company', [CacNameSearchController::class, 'verify'])
     ->name('cac.verify-company');
+
+// Mobile app API (React Native: clients and vendors). Token-authenticated
+// with Sanctum; see routes/api_v1.php.
+Route::prefix('v1')->name('api.v1.')->group(base_path('routes/api_v1.php'));

@@ -11,6 +11,7 @@ use App\Models\JobAssignmentReport;
 use App\Models\ServiceOrder;
 use App\Models\Vendor;
 use App\Models\VendorPayment;
+use App\Support\VendorDeliverables;
 use App\Support\VendorJobs;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -216,7 +217,7 @@ class VendorJobController extends Controller
 
         $path = $request->file('file')->store('vendor-deliverables', 'local');
 
-        JobAssignmentFile::create([
+        $upload = JobAssignmentFile::create([
             'job_assignment_id' => $jobAssignment->id,
             'uploaded_by' => $request->user()->id,
             'file_path' => $path,
@@ -225,6 +226,15 @@ class VendorJobController extends Controller
             'size_bytes' => $request->file('file')->getSize(),
             'title' => $validated['title'] ?? null,
         ]);
+
+        // Also file it on the order itself so the Admin > Documents page, the
+        // assigned advisor and the client can see it. The vendor's upload has
+        // already succeeded, so a problem here is logged, not shown to them.
+        try {
+            VendorDeliverables::publish($upload);
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return back()->with('status', 'File uploaded.');
     }

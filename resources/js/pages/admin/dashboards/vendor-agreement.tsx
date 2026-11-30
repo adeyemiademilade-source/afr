@@ -55,11 +55,11 @@ export default function VendorAgreement({ agreement, vendor }: Props) {
 
       <div className="max-w-3xl space-y-4 rounded-2xl border border-[#0A1F1C]/8 bg-white p-4 md:p-6">
         {agreement.clauses.map((c, i) => (
-          <section key={c.title}>
+          <section key={i}>
             <h2 className="text-[14px] font-semibold text-[#0A1F1C]">
               {i + 1}. {c.title}
             </h2>
-            <p className="mt-1 text-[13.5px] leading-relaxed text-[#0A1F1C]/75">{c.body}</p>
+            <p className="mt-1 whitespace-pre-line text-[13.5px] leading-relaxed text-[#0A1F1C]/75">{c.body}</p>
           </section>
         ))}
 

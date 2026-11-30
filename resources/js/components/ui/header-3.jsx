@@ -802,7 +802,7 @@ export default function FormationHeader({ content: contentProp }) {
                         : "text-[#0A1F1C]/75 hover:bg-[#0A1F1C]/5 hover:text-[#0A1F1C]"
                       }`}
                   >
-                    {item.label}
+                    <span>{item.label}</span>
                     {item.groups && (
                       <ChevronDown
                         size={14}

@@ -89,7 +89,7 @@ export function PayNowButton({
       ) : (
         <CreditCard className="h-4 w-4 shrink-0" aria-hidden="true" />
       )}
-      {busy ? "Redirecting…" : label}
+      <span>{busy ? "Redirecting…" : label}</span>
     </button>
   );
 }
@@ -278,7 +278,7 @@ export default function OrderPaymentCard({
                   ) : (
                     <Landmark className="h-4 w-4 shrink-0" aria-hidden="true" />
                   )}
-                  {transfer.processing ? "Submitting…" : "I've made the transfer"}
+                  <span>{transfer.processing ? "Submitting…" : "I've made the transfer"}</span>
                 </button>
               </form>
             </>

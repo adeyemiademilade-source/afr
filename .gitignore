@@ -9,6 +9,7 @@
 /resources/js/actions
 /resources/js/routes
 /resources/js/wayfinder
+/public/uploads
 /vendor
 .DS_Store
 .env

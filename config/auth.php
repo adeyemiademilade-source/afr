@@ -103,6 +103,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Email Verification Link Lifetime
+    |--------------------------------------------------------------------------
+    |
+    | How long, in minutes, the link in a verification email stays valid
+    | (App\Notifications\QueuedVerifyEmail). A signed link that has expired
+    | is rejected with "Invalid signature", and a vendor or client often
+    | opens the email hours after it was sent — so the default is a day, not
+    | the framework's 60 minutes. Override with AUTH_VERIFICATION_EXPIRE.
+    |
+    */
+
+    'verification' => [
+        'expire' => (int) env('AUTH_VERIFICATION_EXPIRE', 1440),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Password Confirmation Timeout
     |--------------------------------------------------------------------------
     |

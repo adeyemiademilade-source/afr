@@ -18,6 +18,7 @@ use Laravel\Fortify\Fortify;
 
 use App\Http\Responses\LoginResponse;
 use App\Support\AuthPageContent;
+use App\Http\Responses\Concerns\RedirectsToRoleDashboard;
 use App\Http\Responses\InlineAwareRegisterResponse;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
 use Laravel\Fortify\Contracts\RegisterResponse as RegisterResponseContract;
@@ -112,7 +113,24 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', array_merge(
             AuthPageContent::props('verify-email'),
-            ['status' => $request->session()->get('status')],
+            [
+                'status' => $request->session()->get('status'),
+                // Shown on the page so people can see which inbox to check…
+                'email' => $request->user()?->email,
+                // …and where to send them once verification is detected
+                // (the page polls /email/verification-status, like the
+                // register modal does).
+                'redirectUrl' => $request->user()
+                    ? route((new class {
+                        use RedirectsToRoleDashboard;
+
+                        public function routeFor($user): string
+                        {
+                            return $this->dashboardRouteFor($user);
+                        }
+                    })->routeFor($request->user()))
+                    : url('/'),
+            ],
         )));
 
         Fortify::registerView(fn () => Inertia::render('auth/register', AuthPageContent::props('register')));

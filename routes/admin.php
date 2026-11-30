@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\BusinessEnquiryController;
 use App\Http\Controllers\Admin\CacNameSearchController;
 use App\Http\Controllers\Admin\CallBookingController;
 use App\Http\Controllers\Admin\NewsletterSubscriberController;
+use App\Http\Controllers\Admin\ClientBillingController;
 use App\Http\Controllers\Admin\ClientController;
 use App\Http\Controllers\Admin\ComplianceObligationController;
 use App\Http\Controllers\Admin\DigitalMarketingOrderController;
@@ -32,10 +33,13 @@ use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\QuoteInvoiceController;
 use App\Http\Controllers\Admin\QuoteRequestController;
 use App\Http\Controllers\Admin\ServiceController;
+use App\Http\Controllers\Admin\ServiceGroupController;
+use App\Http\Controllers\Admin\ServicePhaseController;
 use App\Http\Controllers\Admin\ServiceTypeController;
 use App\Http\Controllers\Admin\ModulePermissionController;
 use App\Http\Controllers\Admin\VirtualAddressOrderController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\VendorAgreementAdminController;
 use App\Http\Controllers\Admin\VendorAgreementController;
 use App\Http\Controllers\Admin\VendorController;
 use App\Http\Controllers\Admin\VendorDashboardController;
@@ -127,11 +131,38 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::get('vendor', [VendorDashboardController::class, 'index'])
             ->middleware('role:vendor')->name('vendor.dashboard');
 
-        // Clients — no create/store; a client record is only ever produced
-        // via the public registration flow (RegisterModal signup).
+        // Clients — normally produced by the public registration flow
+        // (RegisterModal signup), but an admin can also onboard one by hand:
+        // create/store build the login + CRM record and email the welcome
+        // message. The billing routes below put services on a client's
+        // account, record payments and email invoices.
         Route::resource('clients', ClientController::class)
-            ->only(['index', 'show', 'update', 'destroy'])
+            ->only(['index', 'create', 'store', 'show', 'update', 'destroy'])
             ->middleware('module:clients');
+
+        Route::post('clients/{client}/resend-welcome', [ClientController::class, 'resendWelcome'])
+            ->middleware('module:clients')
+            ->name('clients.resend-welcome');
+
+        Route::post('clients/{client}/orders', [ClientBillingController::class, 'addService'])
+            ->middleware('module:clients')
+            ->name('clients.orders.store');
+
+        Route::post('clients/{client}/orders/{order}/payments', [ClientBillingController::class, 'recordPayment'])
+            ->middleware('module:clients')
+            ->name('clients.orders.payments.store');
+
+        Route::put('clients/{client}/bundles/{engagement}', [ClientBillingController::class, 'updateBundle'])
+            ->middleware('module:clients')
+            ->name('clients.bundles.update');
+
+        Route::post('clients/{client}/bundles/{engagement}/payments', [ClientBillingController::class, 'recordBundlePayment'])
+            ->middleware('module:clients')
+            ->name('clients.bundles.payments.store');
+
+        Route::post('clients/{client}/invoices', [ClientBillingController::class, 'sendInvoice'])
+            ->middleware('module:clients')
+            ->name('clients.invoices.send');
 
         Route::patch('clients/{client}/assign-advisor', [ClientController::class, 'assignAdvisor'])
             ->middleware('module:clients')
@@ -161,6 +192,14 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
         Route::resource('vendors', VendorController::class)
             ->only(['index', 'show', 'store', 'update', 'destroy'])
             ->middleware('module:vendors');
+        // Edit the partnership agreement vendors accept at onboarding step 3.
+        // Admin only — these are the legal terms.
+        Route::get('vendor-agreement', [VendorAgreementAdminController::class, 'edit'])
+            ->middleware(['module:vendors', 'role:admin'])
+            ->name('vendor-agreement.edit');
+        Route::put('vendor-agreement', [VendorAgreementAdminController::class, 'update'])
+            ->middleware(['module:vendors', 'role:admin'])
+            ->name('vendor-agreement.update');
         Route::post('vendors/{vendor}/create-login', [VendorController::class, 'createLogin'])
             ->middleware('module:vendors')
             ->name('vendors.create-login');
@@ -227,6 +266,19 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
             ->only(['index', 'store', 'update', 'destroy'])
             ->middleware('module:service-types');
 
+        // The header Services dropdown's structure: primary categories
+        // (START / OPERATE / GROW) and the groups inside them. Managed from the
+        // Service Types screen (Manage categories / Dropdown groups), so they
+        // share its `service-types` module permission.
+        Route::resource('service-phases', ServicePhaseController::class)
+            ->parameters(['service-phases' => 'servicePhase'])
+            ->only(['store', 'update', 'destroy'])
+            ->middleware('module:service-types');
+        Route::resource('service-groups', ServiceGroupController::class)
+            ->parameters(['service-groups' => 'serviceGroup'])
+            ->only(['store', 'update', 'destroy'])
+            ->middleware('module:service-types');
+
         // Pages — the unified content module for every marketing page
         // (home, about, services, packages, team, blog, faqs, contacts,
         // business-registration, document-templates). 'create'/'show'
@@ -276,6 +328,9 @@ Route::middleware(['auth', 'verified', 'role:admin,staff,agent,vendor'])
             ->middleware('module:services');
         Route::patch('services/{service}/restore', [ServiceController::class, 'restore'])
             ->name('services.restore')
+            ->middleware('module:services');
+        Route::delete('services/{service}/force', [ServiceController::class, 'forceDelete'])
+            ->name('services.force-delete')
             ->middleware('module:services');
         Route::patch('services/{service}/toggle-active', [ServiceController::class, 'toggleActive'])
             ->name('services.toggle-active')

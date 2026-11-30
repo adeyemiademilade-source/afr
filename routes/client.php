@@ -7,6 +7,7 @@ use App\Http\Controllers\Client\PaymentController;
 use App\Http\Controllers\Client\QuoteInvoiceController;
 use App\Http\Controllers\Client\PaystackPaymentController;
 use App\Http\Controllers\Client\InvoiceController;
+use App\Http\Controllers\Client\InvoicePageController;
 use App\Http\Controllers\Client\ServiceOrderController;
 use App\Http\Controllers\Client\OrderWizardController;
 use App\Http\Controllers\Client\DocumentController;
@@ -42,6 +43,25 @@ Route::middleware(['auth', 'verified', 'role:client'])
             ->where('token', '[A-Za-z0-9]{48}')
             ->middleware('throttle:portal-order')
             ->name('quote-invoices.pay');
+        Route::post('quote-invoices/{token}/transfer', [QuoteInvoiceController::class, 'transfer'])
+            ->where('token', '[A-Za-z0-9]{48}')
+            ->middleware('throttle:portal-order')
+            ->name('quote-invoices.transfer');
+
+        // The invoice page behind the admin's invoice email: itemised, and with
+        // online (card) and bank-transfer payment for whatever is still unpaid —
+        // including a balance. See Client\InvoicePageController.
+        Route::get('invoices/{reference}', [InvoicePageController::class, 'show'])
+            ->where('reference', 'INV-[A-Za-z0-9-]+')
+            ->name('invoices.show');
+        Route::post('invoices/{reference}/online', [InvoicePageController::class, 'payOnline'])
+            ->where('reference', 'INV-[A-Za-z0-9-]+')
+            ->middleware('throttle:portal-order')
+            ->name('invoices.pay.online');
+        Route::post('invoices/{reference}/transfer', [InvoicePageController::class, 'payTransfer'])
+            ->where('reference', 'INV-[A-Za-z0-9-]+')
+            ->middleware('throttle:portal-order')
+            ->name('invoices.pay.transfer');
 
         // Post-payment intake collection for a cart checkout — see
         // CartController::intake()'s doc comment. PaystackPaymentController

@@ -112,12 +112,12 @@ export function VerifyEmailModal({ redirectUrl }: Props) {
                 <div className="flex flex-col gap-3 pt-2">
                     <Button onClick={checkNow} disabled={checking} className="w-full">
                         {checking && <Spinner />}
-                        I've verified — continue
+                        <span>I've verified — continue</span>
                     </Button>
 
                     <Button onClick={resend} disabled={resending} variant="secondary" className="w-full">
                         {resending && <Spinner />}
-                        Resend verification email
+                        <span>Resend verification email</span>
                     </Button>
 
                     <TextLink href={logout()} className="mx-auto block text-sm">

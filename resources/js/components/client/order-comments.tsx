@@ -113,7 +113,7 @@ export default function CommentThread({
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11.5px] text-[#0A1F1C]/65 md:text-[12px]">
             <span className="font-semibold text-[#0A1F1C]">{c.is_mine ? "You" : c.author}</span>
             <span className="flex items-center gap-3">
-              {formatDate(c.created_at)}
+              <span>{formatDate(c.created_at)}</span>
               {c.is_mine && (
                 <button
                   type="button"
@@ -152,7 +152,7 @@ export default function CommentThread({
             ) : (
               <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
             )}
-            {busy ? "Posting…" : "Post comment"}
+            <span>{busy ? "Posting…" : "Post comment"}</span>
           </button>
           {!hasComments && (
             <button
